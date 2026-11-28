@@ -29,6 +29,8 @@
 
 **Demis et talonneur 9, 10, 2 (spécification du propriétaire, G63 et G64 codés) :** [`18_DEMIS_ET_TALONNEUR.md`](18_DEMIS_ET_TALONNEUR.md). Pénalité jouée vite, drop décidé par le porteur, sortie de regroupement, coups de pied d'attaque, talonnage et lancer, tous obtenus par les caractéristiques et la perception, jamais par le numéro.
 
+**Le 5 de devant 1 à 5 (spécification du propriétaire, G71 codé) :** [`19_CINQ_DE_DEVANT.md`](19_CINQ_DE_DEVANT.md). Puissance au regroupement venue du corps et de la technique de déblayage (plus du numéro), percussions qui fixent, premier attaquant, poussée en mêlée, courage défensif.
+
 ## Décision d'architecture : **30 agents individuels, pas d'IA collective**
 
 **Fait autorité :** [`07_AGENT_INDIVIDUEL_PLACEMENT.md`](07_AGENT_INDIVIDUEL_PLACEMENT.md).

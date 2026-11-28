@@ -194,6 +194,9 @@
     grattage:      [45, 62, 45, 40, 40, 62, 78, 55, 35, 25, 20, 40, 35, 20, 30],
     arriveeRuck:   [45, 55, 45, 50, 50, 66, 76, 62, 60, 35, 35, 50, 45, 35, 35],
     courseSoutien: [40, 50, 40, 45, 45, 58, 72, 68, 65, 55, 60, 55, 60, 60, 65],
+    // Technique de déblayage (doc 19) : entrer bas et lié, sortir le contestataire, tenir le regroupement. Le 5 de devant en fait
+    // son métier (« tâches ingrates ») ; les trois-quarts beaucoup moins. Hypothèses à calibrer.
+    deblayage:     [72, 64, 72, 70, 70, 64, 58, 64, 35, 30, 30, 48, 42, 30, 35],
   };
   // MORPHOLOGIE d'un joueur GÉNÉRÉ (doc 15 § 3.1) : taille (cm) et masse (kg) moyennes du profil de son poste de formation
   // (ordres de grandeur du rugby d'élite), autour desquelles chaque joueur varie (écart-type 4 cm et 6 kg). Des DONNÉES de
@@ -231,7 +234,8 @@
           discipline: PROFILS[n].discipline,
           couloir: COULOIR_BASE[n],
           // Données du joueur généré (explicites) ; un joueur de club ne les a pas et les tire de ses propres attributs.
-          caracteristiques: { grattage: defautJeuAuSol('grattage', n), arriveeRuck: defautJeuAuSol('arriveeRuck', n), courseSoutien: defautJeuAuSol('courseSoutien', n) },
+          caracteristiques: { grattage: defautJeuAuSol('grattage', n), arriveeRuck: defautJeuAuSol('arriveeRuck', n), courseSoutien: defautJeuAuSol('courseSoutien', n),
+            deblayage: defautJeuAuSol('deblayage', n) },
           // Profil morphologique du joueur généré (moyennes du poste ; chaque joueur varie autour).
           morphoProfil: morphoProfil(n),
         };
@@ -546,7 +550,9 @@
   // Dérivation depuis les attributs PROPRES du joueur (aucun numéro lu).
   const deriveJeuAuSol = (cle, j) => cle === 'grattage' ? 0.4 * j.plaquage + 0.3 * j.puissance + 0.3 * j.decision - 8
     : cle === 'arriveeRuck' ? 0.5 * j.vitesse + 0.3 * j.endurance + 0.2 * j.decision
+      : cle === 'deblayage' ? 0.45 * j.puissance + 0.35 * j.plaquage + 0.2 * j.endurance - 5
       : 0.4 * j.vitesse + 0.3 * j.endurance + 0.3 * j.decision; // courseSoutien
+  // `attributsPropres` : null pour un joueur généré, sinon les attributs propres d'où dériver le jeu au sol.
   function caracteristiquesDetaillees(j, explicites, tirage, attributsPropres, defautsMorpho) {
     const e = explicites || {};
     const v = (cle, derivee) => (typeof e[cle] === 'number' ? borne(e[cle]) : borne(derivee));
@@ -559,9 +565,10 @@
       precisionPied: v('precisionPied', j.jeuPied * 0.9 + j.adresse * 0.1),
       piedRasant: v('piedRasant', j.jeuPied),
       distancePied: v('distancePied', j.jeuPied),
-      grattage: v('grattage', attributsPropres ? deriveJeuAuSol('grattage', j) : defautJeuAuSol('grattage', j.numero)),
-      arriveeRuck: v('arriveeRuck', attributsPropres ? deriveJeuAuSol('arriveeRuck', j) : defautJeuAuSol('arriveeRuck', j.numero)),
-      courseSoutien: v('courseSoutien', attributsPropres ? deriveJeuAuSol('courseSoutien', j) : defautJeuAuSol('courseSoutien', j.numero)),
+      grattage: v('grattage', attributsPropres ? deriveJeuAuSol('grattage', attributsPropres) : defautJeuAuSol('grattage', j.numero)),
+      arriveeRuck: v('arriveeRuck', attributsPropres ? deriveJeuAuSol('arriveeRuck', attributsPropres) : defautJeuAuSol('arriveeRuck', j.numero)),
+      courseSoutien: v('courseSoutien', attributsPropres ? deriveJeuAuSol('courseSoutien', attributsPropres) : defautJeuAuSol('courseSoutien', j.numero)),
+      deblayage: v('deblayage', attributsPropres ? deriveJeuAuSol('deblayage', attributsPropres) : defautJeuAuSol('deblayage', j.numero)),
     };
     // Morphologie (cm, kg) : hors de l'échelle 0-100, donc pas de `v()` (qui borne) ; explicite > défaut calculé ailleurs.
     const mesure = (cle, lo, hi, defaut) => (typeof e[cle] === 'number' && Number.isFinite(e[cle]) ? Math.max(lo, Math.min(hi, e[cle])) : defaut);
@@ -654,7 +661,11 @@
     const tirage = graine == null ? null : tirerPersonnalite(graine, j.team, j.numero, c && (c.joueurId != null ? c.joueurId : c.id));
     // Joueur venu avec ses propres attributs (club, remplaçant) : ses valeurs de jeu au sol se dérivent de LUI, pas du maillot.
     const attributsPropres = !!(c && c.vitesse != null && c.plaquage != null);
-    j.car = caracteristiquesDetaillees(j, c && c.caracteristiques, tirage, attributsPropres, defautMorpho(j, c, graine));
+    // Dérivation sur les attributs PROPRES (la config), pas sur ceux du moteur qui portent la forme du jour (±5 tirés à chaque
+    // reprise) : deux joueurs aux mêmes attributs ont le même jeu au sol, quel que soit leur maillot.
+    const source = attributsPropres ? Object.assign({}, j, Object.fromEntries(['vitesse', 'plaquage', 'puissance', 'endurance', 'decision']
+      .filter((k) => typeof c[k] === 'number').map((k) => [k, c[k]]))) : j;
+    j.car = caracteristiquesDetaillees(j, c && c.caracteristiques, tirage, attributsPropres ? source : null, defautMorpho(j, c, graine));
     j.gestes = gestesMaitrises(j.car, c && c.gestes);
     return j;
   }
@@ -1027,14 +1038,16 @@
     return Math.max(0.65, Math.min(1.35, 1 + ecart));
   }
 
-  // Force de poussée d'un joueur dans le maul : les avants (1-8) poussent
-  // nettement plus fort que les arrières ; modulée par le plaquage (contact)
-  // ET l'attribut "puissance" (0-100, cf. profils Mode Club) s'il est fourni
-  // — sinon comportement historique inchangé (puissance neutre = 60).
+  // Poids d'un joueur dans un regroupement (ruck, maul). Il venait du NUMÉRO (80 pour un avant, 40 pour un trois-quarts : un
+  // trois-quarts de 105 kg comptait pour moitié, un pilier remplaçant aligné à l'aile pour un ailier). Il vient désormais du
+  // CORPS du joueur (masse : 120 kg ~ 95, 112 kg ~ 80, 91 kg ~ 40, 82 kg ~ 22, mêmes moyennes avants / trois-quarts qu'avant
+  // pour les joueurs générés) et de sa TECHNIQUE de déblayage, en plus de sa puissance et de son plaquage comme avant.
   function forceMaul(j) {
-    const base = j.numero <= 8 ? 80 : 40;
+    const masse = j.car && Number.isFinite(j.car.masse) ? j.car.masse : null;
+    const base = masse == null ? (j.numero <= 8 ? 80 : 40) : Math.max(20, Math.min(105, 40 + (masse - 91.4) * 1.92));
     const puissance = typeof j.puissance === 'number' ? j.puissance : 60;
-    return base + (j.plaquage - 60) * 0.2 + (puissance - 60) * 0.25;
+    const deblayage = j.car && typeof j.car.deblayage === 'number' ? j.car.deblayage : 55;
+    return base + (j.plaquage - 60) * 0.2 + (puissance - 60) * 0.25 + (deblayage - 55) * 0.15;
   }
 
   // --- Chronologie du match (TODO_AUDIT.md P1-52) --------------------------
@@ -9997,5 +10010,5 @@
   return { MatchEngine, Referee, LONGUEUR, LARGEUR, creerRng, distance, DEFAULT_CONFIG, fusionnerConfig, TRAITS_PERSONNALITE, inattention, probaEchappeVersAvant,
     tirerSauteurPondere, forceTouche, probaVolTouche, COEF_LISIBILITE_TOUCHE,
     effetPousseeMelee, dureeSortieRuck, GAIN_SERVICE_RAPIDE_RUCK,
-    CHRONOLOGIE_MAX, TYPES_CHRONOLOGIE, organiserAvantsRuck };
+    CHRONOLOGIE_MAX, TYPES_CHRONOLOGIE, organiserAvantsRuck, forceMaul };
 });

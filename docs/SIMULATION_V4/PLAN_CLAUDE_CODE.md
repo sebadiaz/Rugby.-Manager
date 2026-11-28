@@ -460,6 +460,11 @@ Ces trois tâches étendent l'architecture **individuelle** des tâches G04–G2
   G56 porteur avant ; G57 mêlée et sortie ; G58 touche et maul ; G59 transitions ; G60 fatigue ; G61 instrumentation des
   décisions ; G62 validation 6/7/8 sur 30 graines.
 
+### RM4-G71 à G76 — Le 5 de devant (G71 fait) (spécification : `19_CINQ_DE_DEVANT.md`)
+- **Règle :** aucun comportement ni résultat par numéro ; corps, caractéristiques, perception. Pas de bagarre (loi 9).
+- **Tâches :** G71 poids au regroupement par la masse et le déblayage (fait) ; G72 percussion qui fixe ; G73 premier attaquant ;
+  G74 poussée en mêlée ; G75 courage défensif ; G76 validation 1 à 5 sur 30 graines.
+
 ### RM4-G63 à G70 — Demis et talonneur (G63, G64 faits) (spécification : `18_DEMIS_ET_TALONNEUR.md`)
 - **Règle :** aucun comportement par numéro ; caractéristiques individuelles, gestes maîtrisés, perception.
 - **Tâches :** G63 pénalité jouée vite (fait) ; G64 drop décidé par le porteur (fait) ; G65 sortie de regroupement ;
