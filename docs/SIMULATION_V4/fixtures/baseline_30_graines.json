@@ -1,825 +1,825 @@
 {
  "entete": {
-  "sha": "b70e6d366048f89f85835a7083548339d9715f02",
+  "sha": "6d79119af5ad6a285b95431de96b16e937d01ae3",
   "shaMain": "a98130846a8ec45681242d80c2ceaf801819a021",
   "branche": "claude/sharp-faraday-2c0k9h",
   "graines": "1..30",
   "dureeSecondes": 4800,
   "dt": 0.1,
   "node": "v22.23.4",
-  "dureeCalculS": 181
+  "dureeCalculS": 90
  },
  "resume": {
   "essais": {
-   "moyenne": 7.03,
-   "ecartType": 2.29,
-   "min": 3,
+   "moyenne": 7.4,
+   "ecartType": 2.12,
+   "min": 5,
    "max": 12
   },
   "points": {
-   "moyenne": 58.8,
-   "ecartType": 14.58,
-   "min": 25,
-   "max": 92
+   "moyenne": 60.73,
+   "ecartType": 14.05,
+   "min": 43,
+   "max": 90
   },
   "passes": {
-   "moyenne": 416.13,
-   "ecartType": 38.37,
-   "min": 345,
-   "max": 479
+   "moyenne": 410.43,
+   "ecartType": 44.01,
+   "min": 325,
+   "max": 585
   },
   "passesTentees": {
-   "moyenne": 420.47,
-   "ecartType": 38.41,
-   "min": 351,
-   "max": 481
+   "moyenne": 414.37,
+   "ecartType": 44.18,
+   "min": 330,
+   "max": 588
   },
   "courses": {
-   "moyenne": 271.27,
-   "ecartType": 23.7,
-   "min": 214,
-   "max": 321
+   "moyenne": 264.9,
+   "ecartType": 24.51,
+   "min": 222,
+   "max": 347
   },
   "metresGagnes": {
-   "moyenne": 1065,
-   "ecartType": 97.54,
-   "min": 898.011,
-   "max": 1273.586
+   "moyenne": 1098.66,
+   "ecartType": 119.98,
+   "min": 902.361,
+   "max": 1375.596
   },
   "coupsDePied": {
-   "moyenne": 64.87,
-   "ecartType": 8.23,
-   "min": 51,
+   "moyenne": 62.93,
+   "ecartType": 7.61,
+   "min": 48,
    "max": 82
   },
   "plaquagesTentes": {
-   "moyenne": 353.17,
-   "ecartType": 31.41,
-   "min": 266,
-   "max": 416
+   "moyenne": 342.93,
+   "ecartType": 32.5,
+   "min": 282,
+   "max": 439
   },
   "plaquagesReussis": {
-   "moyenne": 306.07,
-   "ecartType": 27.61,
-   "min": 241,
-   "max": 367
+   "moyenne": 297.4,
+   "ecartType": 29.59,
+   "min": 239,
+   "max": 386
   },
   "rucks": {
-   "moyenne": 215.1,
-   "ecartType": 21.64,
-   "min": 161,
-   "max": 253
+   "moyenne": 212.1,
+   "ecartType": 22.19,
+   "min": 170,
+   "max": 288
   },
   "melees": {
-   "moyenne": 17.4,
-   "ecartType": 2.67,
-   "min": 12,
+   "moyenne": 18.07,
+   "ecartType": 3.03,
+   "min": 11,
    "max": 23
   },
   "touches": {
-   "moyenne": 28.57,
-   "ecartType": 4.79,
+   "moyenne": 28.43,
+   "ecartType": 3.9,
    "min": 19,
    "max": 37
   },
   "mauls": {
-   "moyenne": 8.33,
-   "ecartType": 2.56,
-   "min": 5,
+   "moyenne": 7.63,
+   "ecartType": 2.87,
+   "min": 1,
    "max": 14
   },
   "penalitesConcedees": {
-   "moyenne": 22.63,
-   "ecartType": 2.98,
-   "min": 17,
-   "max": 30
+   "moyenne": 22.97,
+   "ecartType": 4.51,
+   "min": 14,
+   "max": 31
   },
   "turnovers": {
-   "moyenne": 18.9,
-   "ecartType": 4,
-   "min": 8,
-   "max": 26
+   "moyenne": 18.27,
+   "ecartType": 3.64,
+   "min": 12,
+   "max": 25
   },
   "enAvants": {
-   "moyenne": 13.9,
-   "ecartType": 2.18,
-   "min": 10,
+   "moyenne": 14.07,
+   "ecartType": 2.85,
+   "min": 8,
    "max": 19
   },
   "cartonsJaunes": {
-   "moyenne": 0.7,
-   "ecartType": 0.94,
+   "moyenne": 0.87,
+   "ecartType": 0.81,
    "min": 0,
    "max": 3
   },
   "tempsJeuEffectifMin": {
-   "moyenne": 34.88,
-   "ecartType": 2.22,
-   "min": 29.76,
-   "max": 38.92
+   "moyenne": 34.26,
+   "ecartType": 2.86,
+   "min": 28.928,
+   "max": 44.845
   },
   "possessionA": {
-   "moyenne": 48.5,
-   "ecartType": 5.27,
-   "min": 35,
-   "max": 62
+   "moyenne": 48.63,
+   "ecartType": 4.19,
+   "min": 41,
+   "max": 58
   },
   "essaisDuN15": {
-   "moyenne": 0.27,
-   "ecartType": 0.44,
+   "moyenne": 0.37,
+   "ecartType": 0.55,
    "min": 0,
-   "max": 1
+   "max": 2
   }
  },
  "parGraine": [
   {
    "seed": 1,
-   "essais": 4,
-   "points": 36,
-   "passes": 470,
-   "passesTentees": 473,
-   "courses": 321,
-   "metresGagnes": 1149.038,
-   "coupsDePied": 63,
-   "plaquagesTentes": 416,
-   "plaquagesReussis": 367,
-   "rucks": 253,
-   "melees": 17,
-   "touches": 33,
-   "mauls": 11,
-   "penalitesConcedees": 25,
-   "turnovers": 20,
-   "enAvants": 13,
+   "essais": 12,
+   "points": 78,
+   "passes": 325,
+   "passesTentees": 330,
+   "courses": 222,
+   "metresGagnes": 941.505,
+   "coupsDePied": 54,
+   "plaquagesTentes": 290,
+   "plaquagesReussis": 251,
+   "rucks": 170,
+   "melees": 22,
+   "touches": 27,
+   "mauls": 7,
+   "penalitesConcedees": 17,
+   "turnovers": 17,
+   "enAvants": 19,
    "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 38.92,
-   "possessionA": 41,
+   "tempsJeuEffectifMin": 28.928,
+   "possessionA": 49,
    "essaisDuN15": 0
   },
   {
    "seed": 2,
-   "essais": 9,
-   "points": 67,
-   "passes": 463,
-   "passesTentees": 470,
-   "courses": 291,
-   "metresGagnes": 1187.443,
-   "coupsDePied": 64,
-   "plaquagesTentes": 379,
-   "plaquagesReussis": 324,
-   "rucks": 229,
-   "melees": 17,
-   "touches": 27,
+   "essais": 6,
+   "points": 48,
+   "passes": 384,
+   "passesTentees": 384,
+   "courses": 247,
+   "metresGagnes": 1093.081,
+   "coupsDePied": 63,
+   "plaquagesTentes": 312,
+   "plaquagesReussis": 270,
+   "rucks": 199,
+   "melees": 18,
+   "touches": 32,
    "mauls": 5,
-   "penalitesConcedees": 24,
-   "turnovers": 15,
-   "enAvants": 17,
-   "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 35.725,
-   "possessionA": 57,
-   "essaisDuN15": 0
-  },
-  {
-   "seed": 3,
-   "essais": 11,
-   "points": 80,
-   "passes": 479,
-   "passesTentees": 481,
-   "courses": 300,
-   "metresGagnes": 1273.586,
-   "coupsDePied": 74,
-   "plaquagesTentes": 389,
-   "plaquagesReussis": 329,
-   "rucks": 231,
-   "melees": 12,
-   "touches": 31,
-   "mauls": 8,
-   "penalitesConcedees": 22,
-   "turnovers": 16,
-   "enAvants": 11,
-   "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 36.88,
-   "possessionA": 35,
+   "penalitesConcedees": 31,
+   "turnovers": 21,
+   "enAvants": 16,
+   "cartonsJaunes": 1,
+   "tempsJeuEffectifMin": 33.517,
+   "possessionA": 46,
    "essaisDuN15": 1
   },
   {
-   "seed": 4,
-   "essais": 5,
-   "points": 52,
-   "passes": 447,
-   "passesTentees": 456,
-   "courses": 281,
-   "metresGagnes": 1218.703,
-   "coupsDePied": 57,
-   "plaquagesTentes": 377,
-   "plaquagesReussis": 323,
-   "rucks": 226,
-   "melees": 17,
-   "touches": 35,
-   "mauls": 9,
-   "penalitesConcedees": 22,
-   "turnovers": 26,
-   "enAvants": 12,
+   "seed": 3,
+   "essais": 9,
+   "points": 68,
+   "passes": 429,
+   "passesTentees": 433,
+   "courses": 272,
+   "metresGagnes": 1375.596,
+   "coupsDePied": 58,
+   "plaquagesTentes": 355,
+   "plaquagesReussis": 297,
+   "rucks": 218,
+   "melees": 14,
+   "touches": 32,
+   "mauls": 5,
+   "penalitesConcedees": 31,
+   "turnovers": 25,
+   "enAvants": 13,
    "cartonsJaunes": 1,
-   "tempsJeuEffectifMin": 35.41,
-   "possessionA": 49,
+   "tempsJeuEffectifMin": 35.208,
+   "possessionA": 45,
    "essaisDuN15": 0
   },
   {
-   "seed": 5,
-   "essais": 7,
-   "points": 56,
-   "passes": 458,
-   "passesTentees": 460,
-   "courses": 286,
-   "metresGagnes": 1027.979,
-   "coupsDePied": 59,
-   "plaquagesTentes": 363,
-   "plaquagesReussis": 308,
-   "rucks": 231,
-   "melees": 17,
-   "touches": 27,
-   "mauls": 10,
+   "seed": 4,
+   "essais": 6,
+   "points": 43,
+   "passes": 415,
+   "passesTentees": 419,
+   "courses": 260,
+   "metresGagnes": 1097.45,
+   "coupsDePied": 65,
+   "plaquagesTentes": 342,
+   "plaquagesReussis": 297,
+   "rucks": 204,
+   "melees": 22,
+   "touches": 33,
+   "mauls": 6,
    "penalitesConcedees": 22,
-   "turnovers": 15,
-   "enAvants": 14,
+   "turnovers": 19,
+   "enAvants": 17,
+   "cartonsJaunes": 3,
+   "tempsJeuEffectifMin": 33.483,
+   "possessionA": 41,
+   "essaisDuN15": 1
+  },
+  {
+   "seed": 5,
+   "essais": 10,
+   "points": 81,
+   "passes": 398,
+   "passesTentees": 402,
+   "courses": 256,
+   "metresGagnes": 1138.443,
+   "coupsDePied": 48,
+   "plaquagesTentes": 335,
+   "plaquagesReussis": 285,
+   "rucks": 198,
+   "melees": 23,
+   "touches": 19,
+   "mauls": 6,
+   "penalitesConcedees": 17,
+   "turnovers": 12,
+   "enAvants": 19,
    "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 36.738,
-   "possessionA": 54,
+   "tempsJeuEffectifMin": 31.943,
+   "possessionA": 46,
    "essaisDuN15": 1
   },
   {
    "seed": 6,
-   "essais": 8,
-   "points": 63,
-   "passes": 370,
-   "passesTentees": 374,
-   "courses": 246,
-   "metresGagnes": 951.434,
-   "coupsDePied": 56,
-   "plaquagesTentes": 325,
-   "plaquagesReussis": 286,
-   "rucks": 199,
-   "melees": 20,
+   "essais": 7,
+   "points": 64,
+   "passes": 460,
+   "passesTentees": 463,
+   "courses": 305,
+   "metresGagnes": 1156.154,
+   "coupsDePied": 70,
+   "plaquagesTentes": 408,
+   "plaquagesReussis": 357,
+   "rucks": 237,
+   "melees": 17,
    "touches": 25,
-   "mauls": 8,
-   "penalitesConcedees": 23,
+   "mauls": 12,
+   "penalitesConcedees": 22,
    "turnovers": 19,
    "enAvants": 16,
-   "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 32.722,
-   "possessionA": 44,
-   "essaisDuN15": 0
+   "cartonsJaunes": 1,
+   "tempsJeuEffectifMin": 37.797,
+   "possessionA": 46,
+   "essaisDuN15": 1
   },
   {
    "seed": 7,
-   "essais": 5,
-   "points": 55,
-   "passes": 382,
-   "passesTentees": 385,
-   "courses": 268,
-   "metresGagnes": 1053.726,
-   "coupsDePied": 64,
-   "plaquagesTentes": 345,
-   "plaquagesReussis": 299,
-   "rucks": 220,
-   "melees": 14,
-   "touches": 32,
-   "mauls": 6,
-   "penalitesConcedees": 26,
-   "turnovers": 18,
-   "enAvants": 13,
-   "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 35.507,
-   "possessionA": 46,
+   "essais": 10,
+   "points": 78,
+   "passes": 369,
+   "passesTentees": 374,
+   "courses": 246,
+   "metresGagnes": 1079.99,
+   "coupsDePied": 66,
+   "plaquagesTentes": 329,
+   "plaquagesReussis": 291,
+   "rucks": 203,
+   "melees": 20,
+   "touches": 30,
+   "mauls": 8,
+   "penalitesConcedees": 18,
+   "turnovers": 19,
+   "enAvants": 12,
+   "cartonsJaunes": 1,
+   "tempsJeuEffectifMin": 32.783,
+   "possessionA": 50,
    "essaisDuN15": 0
   },
   {
    "seed": 8,
-   "essais": 11,
-   "points": 90,
-   "passes": 378,
-   "passesTentees": 382,
-   "courses": 239,
-   "metresGagnes": 940.412,
-   "coupsDePied": 51,
-   "plaquagesTentes": 319,
-   "plaquagesReussis": 280,
-   "rucks": 186,
-   "melees": 21,
-   "touches": 19,
-   "mauls": 6,
-   "penalitesConcedees": 26,
-   "turnovers": 16,
-   "enAvants": 15,
-   "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 30.285,
-   "possessionA": 49,
-   "essaisDuN15": 1
-  },
-  {
-   "seed": 9,
-   "essais": 8,
-   "points": 67,
-   "passes": 436,
-   "passesTentees": 442,
-   "courses": 283,
-   "metresGagnes": 1170.824,
-   "coupsDePied": 66,
-   "plaquagesTentes": 352,
-   "plaquagesReussis": 311,
-   "rucks": 221,
-   "melees": 17,
-   "touches": 23,
-   "mauls": 6,
-   "penalitesConcedees": 20,
-   "turnovers": 26,
-   "enAvants": 10,
-   "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 35.295,
-   "possessionA": 52,
-   "essaisDuN15": 1
-  },
-  {
-   "seed": 10,
    "essais": 6,
    "points": 52,
-   "passes": 454,
-   "passesTentees": 457,
-   "courses": 302,
-   "metresGagnes": 908.534,
-   "coupsDePied": 70,
-   "plaquagesTentes": 382,
-   "plaquagesReussis": 345,
-   "rucks": 242,
-   "melees": 17,
-   "touches": 28,
-   "mauls": 10,
-   "penalitesConcedees": 22,
-   "turnovers": 13,
+   "passes": 415,
+   "passesTentees": 421,
+   "courses": 274,
+   "metresGagnes": 1013.03,
+   "coupsDePied": 61,
+   "plaquagesTentes": 348,
+   "plaquagesReussis": 308,
+   "rucks": 227,
+   "melees": 19,
+   "touches": 32,
+   "mauls": 8,
+   "penalitesConcedees": 29,
+   "turnovers": 21,
    "enAvants": 13,
-   "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 37.228,
-   "possessionA": 53,
+   "cartonsJaunes": 2,
+   "tempsJeuEffectifMin": 33.945,
+   "possessionA": 58,
    "essaisDuN15": 0
   },
   {
-   "seed": 11,
-   "essais": 8,
-   "points": 70,
-   "passes": 357,
-   "passesTentees": 362,
-   "courses": 249,
-   "metresGagnes": 1090.614,
-   "coupsDePied": 53,
-   "plaquagesTentes": 322,
-   "plaquagesReussis": 279,
-   "rucks": 189,
-   "melees": 22,
-   "touches": 24,
-   "mauls": 8,
-   "penalitesConcedees": 24,
-   "turnovers": 20,
-   "enAvants": 13,
+   "seed": 9,
+   "essais": 7,
+   "points": 59,
+   "passes": 418,
+   "passesTentees": 421,
+   "courses": 277,
+   "metresGagnes": 1059.101,
+   "coupsDePied": 65,
+   "plaquagesTentes": 359,
+   "plaquagesReussis": 312,
+   "rucks": 210,
+   "melees": 21,
+   "touches": 26,
+   "mauls": 10,
+   "penalitesConcedees": 21,
+   "turnovers": 22,
+   "enAvants": 16,
    "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 31.397,
+   "tempsJeuEffectifMin": 35.943,
    "possessionA": 47,
    "essaisDuN15": 0
   },
   {
-   "seed": 12,
+   "seed": 10,
    "essais": 6,
-   "points": 54,
+   "points": 59,
    "passes": 405,
-   "passesTentees": 407,
-   "courses": 271,
-   "metresGagnes": 965.794,
-   "coupsDePied": 75,
-   "plaquagesTentes": 343,
-   "plaquagesReussis": 304,
-   "rucks": 205,
-   "melees": 19,
-   "touches": 24,
-   "mauls": 6,
-   "penalitesConcedees": 17,
-   "turnovers": 21,
-   "enAvants": 16,
+   "passesTentees": 409,
+   "courses": 251,
+   "metresGagnes": 903.154,
+   "coupsDePied": 63,
+   "plaquagesTentes": 329,
+   "plaquagesReussis": 285,
+   "rucks": 214,
+   "melees": 18,
+   "touches": 27,
+   "mauls": 7,
+   "penalitesConcedees": 26,
+   "turnovers": 16,
+   "enAvants": 14,
+   "cartonsJaunes": 1,
+   "tempsJeuEffectifMin": 34.727,
+   "possessionA": 55,
+   "essaisDuN15": 0
+  },
+  {
+   "seed": 11,
+   "essais": 6,
+   "points": 43,
+   "passes": 390,
+   "passesTentees": 393,
+   "courses": 260,
+   "metresGagnes": 1068.7,
+   "coupsDePied": 74,
+   "plaquagesTentes": 326,
+   "plaquagesReussis": 293,
+   "rucks": 212,
+   "melees": 20,
+   "touches": 31,
+   "mauls": 9,
+   "penalitesConcedees": 21,
+   "turnovers": 23,
+   "enAvants": 17,
    "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 33.657,
-   "possessionA": 49,
+   "tempsJeuEffectifMin": 35.192,
+   "possessionA": 51,
+   "essaisDuN15": 0
+  },
+  {
+   "seed": 12,
+   "essais": 11,
+   "points": 90,
+   "passes": 407,
+   "passesTentees": 413,
+   "courses": 283,
+   "metresGagnes": 1243.097,
+   "coupsDePied": 64,
+   "plaquagesTentes": 373,
+   "plaquagesReussis": 313,
+   "rucks": 210,
+   "melees": 14,
+   "touches": 24,
+   "mauls": 10,
+   "penalitesConcedees": 26,
+   "turnovers": 24,
+   "enAvants": 10,
+   "cartonsJaunes": 1,
+   "tempsJeuEffectifMin": 33.925,
+   "possessionA": 45,
    "essaisDuN15": 0
   },
   {
    "seed": 13,
-   "essais": 4,
-   "points": 39,
-   "passes": 412,
-   "passesTentees": 415,
-   "courses": 253,
-   "metresGagnes": 1017.462,
-   "coupsDePied": 67,
-   "plaquagesTentes": 340,
-   "plaquagesReussis": 297,
-   "rucks": 206,
-   "melees": 15,
-   "touches": 29,
-   "mauls": 8,
-   "penalitesConcedees": 25,
-   "turnovers": 21,
-   "enAvants": 14,
-   "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 34.132,
-   "possessionA": 48,
-   "essaisDuN15": 0
-  },
-  {
-   "seed": 14,
-   "essais": 4,
-   "points": 49,
-   "passes": 438,
-   "passesTentees": 441,
-   "courses": 290,
-   "metresGagnes": 932.658,
-   "coupsDePied": 63,
-   "plaquagesTentes": 371,
-   "plaquagesReussis": 323,
-   "rucks": 225,
-   "melees": 14,
-   "touches": 37,
-   "mauls": 8,
-   "penalitesConcedees": 30,
-   "turnovers": 23,
-   "enAvants": 11,
-   "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 35.71,
-   "possessionA": 43,
-   "essaisDuN15": 0
-  },
-  {
-   "seed": 15,
-   "essais": 8,
-   "points": 63,
-   "passes": 381,
-   "passesTentees": 393,
-   "courses": 244,
-   "metresGagnes": 1204.946,
-   "coupsDePied": 57,
-   "plaquagesTentes": 334,
-   "plaquagesReussis": 280,
-   "rucks": 191,
-   "melees": 21,
-   "touches": 31,
-   "mauls": 14,
-   "penalitesConcedees": 22,
-   "turnovers": 23,
-   "enAvants": 16,
-   "cartonsJaunes": 3,
-   "tempsJeuEffectifMin": 33.39,
-   "possessionA": 54,
-   "essaisDuN15": 0
-  },
-  {
-   "seed": 16,
-   "essais": 12,
-   "points": 92,
-   "passes": 348,
-   "passesTentees": 352,
-   "courses": 214,
-   "metresGagnes": 967.005,
-   "coupsDePied": 61,
-   "plaquagesTentes": 266,
-   "plaquagesReussis": 241,
-   "rucks": 161,
-   "melees": 16,
-   "touches": 36,
-   "mauls": 13,
-   "penalitesConcedees": 21,
-   "turnovers": 18,
-   "enAvants": 14,
-   "cartonsJaunes": 2,
-   "tempsJeuEffectifMin": 29.76,
-   "possessionA": 44,
-   "essaisDuN15": 0
-  },
-  {
-   "seed": 17,
-   "essais": 7,
-   "points": 57,
-   "passes": 472,
-   "passesTentees": 479,
-   "courses": 295,
-   "metresGagnes": 1136.503,
-   "coupsDePied": 57,
-   "plaquagesTentes": 375,
-   "plaquagesReussis": 327,
-   "rucks": 250,
-   "melees": 15,
-   "touches": 30,
-   "mauls": 5,
-   "penalitesConcedees": 25,
-   "turnovers": 22,
-   "enAvants": 12,
-   "cartonsJaunes": 2,
-   "tempsJeuEffectifMin": 36.948,
-   "possessionA": 53,
-   "essaisDuN15": 0
-  },
-  {
-   "seed": 18,
    "essais": 6,
-   "points": 53,
-   "passes": 361,
-   "passesTentees": 364,
-   "courses": 243,
-   "metresGagnes": 898.011,
-   "coupsDePied": 53,
-   "plaquagesTentes": 315,
-   "plaquagesReussis": 274,
-   "rucks": 192,
-   "melees": 23,
-   "touches": 22,
+   "points": 47,
+   "passes": 439,
+   "passesTentees": 445,
+   "courses": 261,
+   "metresGagnes": 1168.743,
+   "coupsDePied": 66,
+   "plaquagesTentes": 344,
+   "plaquagesReussis": 288,
+   "rucks": 208,
+   "melees": 20,
+   "touches": 26,
    "mauls": 9,
-   "penalitesConcedees": 26,
-   "turnovers": 18,
-   "enAvants": 19,
-   "cartonsJaunes": 2,
-   "tempsJeuEffectifMin": 31.818,
+   "penalitesConcedees": 14,
+   "turnovers": 15,
+   "enAvants": 15,
+   "cartonsJaunes": 0,
+   "tempsJeuEffectifMin": 36.008,
    "possessionA": 52,
    "essaisDuN15": 0
   },
   {
-   "seed": 19,
-   "essais": 5,
-   "points": 46,
-   "passes": 402,
-   "passesTentees": 403,
-   "courses": 267,
-   "metresGagnes": 1158.355,
-   "coupsDePied": 77,
-   "plaquagesTentes": 356,
-   "plaquagesReussis": 312,
-   "rucks": 210,
-   "melees": 18,
-   "touches": 31,
-   "mauls": 12,
-   "penalitesConcedees": 25,
-   "turnovers": 17,
-   "enAvants": 16,
+   "seed": 14,
+   "essais": 8,
+   "points": 70,
+   "passes": 382,
+   "passesTentees": 386,
+   "courses": 238,
+   "metresGagnes": 1090.822,
+   "coupsDePied": 62,
+   "plaquagesTentes": 312,
+   "plaquagesReussis": 268,
+   "rucks": 193,
+   "melees": 17,
+   "touches": 29,
+   "mauls": 1,
+   "penalitesConcedees": 26,
+   "turnovers": 19,
+   "enAvants": 12,
    "cartonsJaunes": 1,
-   "tempsJeuEffectifMin": 35.723,
-   "possessionA": 49,
+   "tempsJeuEffectifMin": 30.872,
+   "possessionA": 52,
+   "essaisDuN15": 1
+  },
+  {
+   "seed": 15,
+   "essais": 6,
+   "points": 64,
+   "passes": 387,
+   "passesTentees": 389,
+   "courses": 278,
+   "metresGagnes": 915.751,
+   "coupsDePied": 60,
+   "plaquagesTentes": 366,
+   "plaquagesReussis": 331,
+   "rucks": 232,
+   "melees": 17,
+   "touches": 23,
+   "mauls": 8,
+   "penalitesConcedees": 21,
+   "turnovers": 12,
+   "enAvants": 13,
+   "cartonsJaunes": 2,
+   "tempsJeuEffectifMin": 35.13,
+   "possessionA": 48,
+   "essaisDuN15": 0
+  },
+  {
+   "seed": 16,
+   "essais": 7,
+   "points": 60,
+   "passes": 416,
+   "passesTentees": 419,
+   "courses": 267,
+   "metresGagnes": 945.051,
+   "coupsDePied": 51,
+   "plaquagesTentes": 334,
+   "plaquagesReussis": 299,
+   "rucks": 206,
+   "melees": 23,
+   "touches": 26,
+   "mauls": 13,
+   "penalitesConcedees": 20,
+   "turnovers": 14,
+   "enAvants": 18,
+   "cartonsJaunes": 2,
+   "tempsJeuEffectifMin": 32.938,
+   "possessionA": 46,
+   "essaisDuN15": 1
+  },
+  {
+   "seed": 17,
+   "essais": 5,
+   "points": 60,
+   "passes": 446,
+   "passesTentees": 455,
+   "courses": 277,
+   "metresGagnes": 1256.68,
+   "coupsDePied": 60,
+   "plaquagesTentes": 369,
+   "plaquagesReussis": 322,
+   "rucks": 231,
+   "melees": 16,
+   "touches": 23,
+   "mauls": 7,
+   "penalitesConcedees": 29,
+   "turnovers": 19,
+   "enAvants": 13,
+   "cartonsJaunes": 2,
+   "tempsJeuEffectifMin": 36.475,
+   "possessionA": 52,
+   "essaisDuN15": 0
+  },
+  {
+   "seed": 18,
+   "essais": 9,
+   "points": 73,
+   "passes": 366,
+   "passesTentees": 368,
+   "courses": 231,
+   "metresGagnes": 1126.866,
+   "coupsDePied": 61,
+   "plaquagesTentes": 282,
+   "plaquagesReussis": 239,
+   "rucks": 181,
+   "melees": 16,
+   "touches": 29,
+   "mauls": 3,
+   "penalitesConcedees": 19,
+   "turnovers": 15,
+   "enAvants": 11,
+   "cartonsJaunes": 0,
+   "tempsJeuEffectifMin": 30.862,
+   "possessionA": 42,
+   "essaisDuN15": 0
+  },
+  {
+   "seed": 19,
+   "essais": 6,
+   "points": 61,
+   "passes": 364,
+   "passesTentees": 366,
+   "courses": 236,
+   "metresGagnes": 1106.983,
+   "coupsDePied": 59,
+   "plaquagesTentes": 309,
+   "plaquagesReussis": 260,
+   "rucks": 183,
+   "melees": 18,
+   "touches": 28,
+   "mauls": 7,
+   "penalitesConcedees": 26,
+   "turnovers": 16,
+   "enAvants": 15,
+   "cartonsJaunes": 1,
+   "tempsJeuEffectifMin": 31.617,
+   "possessionA": 54,
    "essaisDuN15": 0
   },
   {
    "seed": 20,
    "essais": 5,
-   "points": 56,
-   "passes": 437,
-   "passesTentees": 443,
-   "courses": 288,
-   "metresGagnes": 1034.19,
+   "points": 45,
+   "passes": 378,
+   "passesTentees": 384,
+   "courses": 263,
+   "metresGagnes": 1158.748,
    "coupsDePied": 63,
-   "plaquagesTentes": 367,
-   "plaquagesReussis": 330,
-   "rucks": 240,
-   "melees": 17,
-   "touches": 22,
-   "mauls": 5,
-   "penalitesConcedees": 24,
-   "turnovers": 20,
-   "enAvants": 10,
+   "plaquagesTentes": 334,
+   "plaquagesReussis": 298,
+   "rucks": 217,
+   "melees": 21,
+   "touches": 32,
+   "mauls": 7,
+   "penalitesConcedees": 27,
+   "turnovers": 18,
+   "enAvants": 17,
    "cartonsJaunes": 1,
-   "tempsJeuEffectifMin": 35.732,
-   "possessionA": 51,
-   "essaisDuN15": 0
+   "tempsJeuEffectifMin": 34.622,
+   "possessionA": 52,
+   "essaisDuN15": 1
   },
   {
    "seed": 21,
-   "essais": 8,
-   "points": 73,
-   "passes": 432,
-   "passesTentees": 437,
-   "courses": 277,
-   "metresGagnes": 1008.638,
-   "coupsDePied": 71,
-   "plaquagesTentes": 369,
-   "plaquagesReussis": 315,
-   "rucks": 221,
-   "melees": 14,
-   "touches": 30,
-   "mauls": 10,
-   "penalitesConcedees": 22,
-   "turnovers": 13,
-   "enAvants": 12,
+   "essais": 5,
+   "points": 43,
+   "passes": 397,
+   "passesTentees": 402,
+   "courses": 261,
+   "metresGagnes": 1204.36,
+   "coupsDePied": 72,
+   "plaquagesTentes": 334,
+   "plaquagesReussis": 292,
+   "rucks": 215,
+   "melees": 21,
+   "touches": 29,
+   "mauls": 5,
+   "penalitesConcedees": 17,
+   "turnovers": 25,
+   "enAvants": 15,
    "cartonsJaunes": 1,
-   "tempsJeuEffectifMin": 35.517,
-   "possessionA": 50,
-   "essaisDuN15": 1
+   "tempsJeuEffectifMin": 34.042,
+   "possessionA": 49,
+   "essaisDuN15": 0
   },
   {
    "seed": 22,
    "essais": 6,
-   "points": 48,
-   "passes": 447,
-   "passesTentees": 451,
-   "courses": 297,
-   "metresGagnes": 1105.609,
-   "coupsDePied": 61,
-   "plaquagesTentes": 400,
-   "plaquagesReussis": 341,
-   "rucks": 230,
-   "melees": 18,
-   "touches": 27,
-   "mauls": 5,
-   "penalitesConcedees": 21,
-   "turnovers": 21,
-   "enAvants": 15,
-   "cartonsJaunes": 1,
-   "tempsJeuEffectifMin": 36.013,
-   "possessionA": 48,
+   "points": 44,
+   "passes": 585,
+   "passesTentees": 588,
+   "courses": 347,
+   "metresGagnes": 1283.769,
+   "coupsDePied": 82,
+   "plaquagesTentes": 439,
+   "plaquagesReussis": 386,
+   "rucks": 288,
+   "melees": 13,
+   "touches": 34,
+   "mauls": 9,
+   "penalitesConcedees": 22,
+   "turnovers": 19,
+   "enAvants": 12,
+   "cartonsJaunes": 0,
+   "tempsJeuEffectifMin": 44.845,
+   "possessionA": 46,
    "essaisDuN15": 0
   },
   {
    "seed": 23,
-   "essais": 7,
-   "points": 49,
-   "passes": 390,
-   "passesTentees": 394,
-   "courses": 264,
-   "metresGagnes": 1116.255,
-   "coupsDePied": 81,
-   "plaquagesTentes": 355,
-   "plaquagesReussis": 302,
-   "rucks": 210,
+   "essais": 5,
+   "points": 47,
+   "passes": 430,
+   "passesTentees": 432,
+   "courses": 270,
+   "metresGagnes": 1137.927,
+   "coupsDePied": 73,
+   "plaquagesTentes": 353,
+   "plaquagesReussis": 306,
+   "rucks": 221,
    "melees": 14,
-   "touches": 34,
-   "mauls": 8,
-   "penalitesConcedees": 17,
-   "turnovers": 19,
-   "enAvants": 12,
-   "cartonsJaunes": 3,
-   "tempsJeuEffectifMin": 35.128,
-   "possessionA": 43,
-   "essaisDuN15": 0
+   "touches": 37,
+   "mauls": 6,
+   "penalitesConcedees": 27,
+   "turnovers": 14,
+   "enAvants": 10,
+   "cartonsJaunes": 1,
+   "tempsJeuEffectifMin": 35.185,
+   "possessionA": 49,
+   "essaisDuN15": 1
   },
   {
    "seed": 24,
-   "essais": 10,
-   "points": 70,
-   "passes": 345,
-   "passesTentees": 351,
-   "courses": 239,
-   "metresGagnes": 1109.175,
-   "coupsDePied": 78,
-   "plaquagesTentes": 314,
-   "plaquagesReussis": 270,
+   "essais": 9,
+   "points": 73,
+   "passes": 378,
+   "passesTentees": 385,
+   "courses": 232,
+   "metresGagnes": 933.578,
+   "coupsDePied": 56,
+   "plaquagesTentes": 287,
+   "plaquagesReussis": 255,
    "rucks": 186,
-   "melees": 15,
-   "touches": 34,
-   "mauls": 6,
-   "penalitesConcedees": 20,
-   "turnovers": 21,
-   "enAvants": 14,
+   "melees": 20,
+   "touches": 27,
+   "mauls": 5,
+   "penalitesConcedees": 21,
+   "turnovers": 15,
+   "enAvants": 13,
    "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 32.93,
-   "possessionA": 48,
-   "essaisDuN15": 1
+   "tempsJeuEffectifMin": 29.993,
+   "possessionA": 46,
+   "essaisDuN15": 0
   },
   {
    "seed": 25,
-   "essais": 8,
-   "points": 63,
-   "passes": 402,
-   "passesTentees": 406,
-   "courses": 260,
-   "metresGagnes": 1119.242,
-   "coupsDePied": 60,
-   "plaquagesTentes": 331,
-   "plaquagesReussis": 278,
-   "rucks": 203,
-   "melees": 19,
-   "touches": 29,
-   "mauls": 10,
-   "penalitesConcedees": 20,
-   "turnovers": 15,
-   "enAvants": 16,
-   "cartonsJaunes": 1,
-   "tempsJeuEffectifMin": 35.297,
-   "possessionA": 53,
-   "essaisDuN15": 0
-  },
-  {
-   "seed": 26,
-   "essais": 10,
-   "points": 73,
-   "passes": 406,
-   "passesTentees": 408,
-   "courses": 261,
-   "metresGagnes": 1138.426,
-   "coupsDePied": 63,
-   "plaquagesTentes": 347,
-   "plaquagesReussis": 291,
-   "rucks": 205,
-   "melees": 16,
-   "touches": 34,
-   "mauls": 11,
-   "penalitesConcedees": 27,
-   "turnovers": 26,
-   "enAvants": 14,
+   "essais": 7,
+   "points": 51,
+   "passes": 439,
+   "passesTentees": 441,
+   "courses": 269,
+   "metresGagnes": 1281.432,
+   "coupsDePied": 79,
+   "plaquagesTentes": 348,
+   "plaquagesReussis": 299,
+   "rucks": 212,
+   "melees": 20,
+   "touches": 28,
+   "mauls": 4,
+   "penalitesConcedees": 19,
+   "turnovers": 16,
+   "enAvants": 18,
    "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 33.15,
-   "possessionA": 43,
-   "essaisDuN15": 1
-  },
-  {
-   "seed": 27,
-   "essais": 9,
-   "points": 67,
-   "passes": 429,
-   "passesTentees": 431,
-   "courses": 299,
-   "metresGagnes": 1017.182,
-   "coupsDePied": 62,
-   "plaquagesTentes": 403,
-   "plaquagesReussis": 353,
-   "rucks": 244,
-   "melees": 18,
-   "touches": 19,
-   "mauls": 13,
-   "penalitesConcedees": 20,
-   "turnovers": 21,
-   "enAvants": 12,
-   "cartonsJaunes": 2,
-   "tempsJeuEffectifMin": 37.738,
-   "possessionA": 43,
-   "essaisDuN15": 0
-  },
-  {
-   "seed": 28,
-   "essais": 5,
-   "points": 44,
-   "passes": 399,
-   "passesTentees": 403,
-   "courses": 254,
-   "metresGagnes": 1026.126,
-   "coupsDePied": 66,
-   "plaquagesTentes": 317,
-   "plaquagesReussis": 270,
-   "rucks": 194,
-   "melees": 18,
-   "touches": 29,
-   "mauls": 7,
-   "penalitesConcedees": 22,
-   "turnovers": 17,
-   "enAvants": 14,
-   "cartonsJaunes": 1,
-   "tempsJeuEffectifMin": 32.87,
-   "possessionA": 62,
-   "essaisDuN15": 1
-  },
-  {
-   "seed": 29,
-   "essais": 3,
-   "points": 25,
-   "passes": 444,
-   "passesTentees": 450,
-   "courses": 282,
-   "metresGagnes": 987.216,
-   "coupsDePied": 72,
-   "plaquagesTentes": 367,
-   "plaquagesReussis": 317,
-   "rucks": 234,
-   "melees": 22,
-   "touches": 30,
-   "mauls": 7,
-   "penalitesConcedees": 17,
-   "turnovers": 19,
-   "enAvants": 16,
-   "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 37.67,
+   "tempsJeuEffectifMin": 35.927,
    "possessionA": 50,
    "essaisDuN15": 0
   },
   {
-   "seed": 30,
+   "seed": 26,
+   "essais": 12,
+   "points": 90,
+   "passes": 429,
+   "passesTentees": 432,
+   "courses": 295,
+   "metresGagnes": 1171.58,
+   "coupsDePied": 65,
+   "plaquagesTentes": 371,
+   "plaquagesReussis": 322,
+   "rucks": 244,
+   "melees": 11,
+   "touches": 31,
+   "mauls": 11,
+   "penalitesConcedees": 18,
+   "turnovers": 16,
+   "enAvants": 9,
+   "cartonsJaunes": 1,
+   "tempsJeuEffectifMin": 36.762,
+   "possessionA": 43,
+   "essaisDuN15": 2
+  },
+  {
+   "seed": 27,
    "essais": 6,
-   "points": 55,
-   "passes": 440,
-   "passesTentees": 444,
-   "courses": 274,
-   "metresGagnes": 1034.961,
-   "coupsDePied": 82,
-   "plaquagesTentes": 356,
-   "plaquagesReussis": 306,
-   "rucks": 219,
-   "melees": 19,
-   "touches": 25,
-   "mauls": 6,
-   "penalitesConcedees": 22,
-   "turnovers": 8,
-   "enAvants": 17,
+   "points": 44,
+   "passes": 408,
+   "passesTentees": 412,
+   "courses": 267,
+   "metresGagnes": 1064.409,
+   "coupsDePied": 56,
+   "plaquagesTentes": 336,
+   "plaquagesReussis": 291,
+   "rucks": 211,
+   "melees": 18,
+   "touches": 24,
+   "mauls": 9,
+   "penalitesConcedees": 24,
+   "turnovers": 24,
+   "enAvants": 14,
    "cartonsJaunes": 0,
-   "tempsJeuEffectifMin": 36.992,
-   "possessionA": 45,
+   "tempsJeuEffectifMin": 33.025,
+   "possessionA": 41,
+   "essaisDuN15": 0
+  },
+  {
+   "seed": 28,
+   "essais": 9,
+   "points": 64,
+   "passes": 460,
+   "passesTentees": 467,
+   "courses": 290,
+   "metresGagnes": 1024.289,
+   "coupsDePied": 57,
+   "plaquagesTentes": 372,
+   "plaquagesReussis": 317,
+   "rucks": 221,
+   "melees": 18,
+   "touches": 25,
+   "mauls": 7,
+   "penalitesConcedees": 25,
+   "turnovers": 21,
+   "enAvants": 13,
+   "cartonsJaunes": 2,
+   "tempsJeuEffectifMin": 35.492,
+   "possessionA": 52,
+   "essaisDuN15": 1
+  },
+  {
+   "seed": 29,
+   "essais": 5,
+   "points": 50,
+   "passes": 406,
+   "passesTentees": 409,
+   "courses": 269,
+   "metresGagnes": 902.361,
+   "coupsDePied": 61,
+   "plaquagesTentes": 355,
+   "plaquagesReussis": 312,
+   "rucks": 227,
+   "melees": 15,
+   "touches": 31,
+   "mauls": 11,
+   "penalitesConcedees": 29,
+   "turnovers": 16,
+   "enAvants": 8,
+   "cartonsJaunes": 1,
+   "tempsJeuEffectifMin": 34.812,
+   "possessionA": 54,
+   "essaisDuN15": 0
+  },
+  {
+   "seed": 30,
+   "essais": 10,
+   "points": 73,
+   "passes": 388,
+   "passesTentees": 389,
+   "courses": 243,
+   "metresGagnes": 1017.215,
+   "coupsDePied": 54,
+   "plaquagesTentes": 337,
+   "plaquagesReussis": 278,
+   "rucks": 185,
+   "melees": 16,
+   "touches": 33,
+   "mauls": 14,
+   "penalitesConcedees": 24,
+   "turnovers": 16,
+   "enAvants": 14,
+   "cartonsJaunes": 0,
+   "tempsJeuEffectifMin": 31.867,
+   "possessionA": 52,
    "essaisDuN15": 0
   }
  ],
@@ -1019,194 +1019,194 @@
   {
    "seed": 2,
    "phase": "MELEE",
-   "temps": 380.8,
+   "temps": 441.8,
    "joueurs": [
     {
      "eq": "A",
      "n": 1,
-     "x": 52.37,
-     "y": 20.62
+     "x": 49.45,
+     "y": 29.38
     },
     {
      "eq": "A",
      "n": 2,
-     "x": 48.34,
-     "y": 34.1
+     "x": 49.41,
+     "y": 30.38
     },
     {
      "eq": "A",
      "n": 3,
-     "x": 49.48,
-     "y": 35.81
+     "x": 49.94,
+     "y": 33.29
     },
     {
      "eq": "A",
      "n": 4,
-     "x": 48.34,
-     "y": 26.22
+     "x": 48.75,
+     "y": 29.73
     },
     {
      "eq": "A",
      "n": 5,
-     "x": 47.19,
-     "y": 39.73
+     "x": 49.83,
+     "y": 30.32
     },
     {
      "eq": "A",
      "n": 6,
-     "x": 44.78,
-     "y": 26.51
+     "x": 49.56,
+     "y": 23.08
     },
     {
      "eq": "A",
      "n": 7,
-     "x": 46.91,
-     "y": 41.26
+     "x": 52.52,
+     "y": 33.9
     },
     {
      "eq": "A",
      "n": 8,
-     "x": 45.91,
-     "y": 39.66
+     "x": 47.46,
+     "y": 30.38
     },
     {
      "eq": "A",
      "n": 9,
-     "x": 52.36,
-     "y": 25.61
+     "x": 49.96,
+     "y": 32.87
     },
     {
      "eq": "A",
      "n": 10,
-     "x": 40.51,
-     "y": 32.66
+     "x": 43.55,
+     "y": 37.38
     },
     {
      "eq": "A",
      "n": 11,
-     "x": 37.73,
-     "y": 9.16
+     "x": 43.8,
+     "y": 15.8
     },
     {
      "eq": "A",
      "n": 12,
-     "x": 37.01,
-     "y": 24.66
+     "x": 46.57,
+     "y": 25.28
     },
     {
      "eq": "A",
      "n": 13,
-     "x": 41.97,
-     "y": 35.31
+     "x": 43.67,
+     "y": 51.53
     },
     {
      "eq": "A",
      "n": 14,
-     "x": 41.58,
-     "y": 60.6
+     "x": 43.55,
+     "y": 57
     },
     {
      "eq": "A",
      "n": 15,
-     "x": 40.31,
-     "y": 38.6
+     "x": 41.29,
+     "y": 31.94
     },
     {
      "eq": "B",
      "n": 1,
-     "x": 56.34,
-     "y": 29.46
+     "x": 55.05,
+     "y": 28.07
     },
     {
      "eq": "B",
      "n": 2,
-     "x": 58.65,
-     "y": 28.81
+     "x": 56.43,
+     "y": 31.34
     },
     {
      "eq": "B",
      "n": 3,
-     "x": 57.57,
-     "y": 34.58
+     "x": 55.19,
+     "y": 34.01
     },
     {
      "eq": "B",
      "n": 4,
-     "x": 55.58,
-     "y": 29.41
+     "x": 55.45,
+     "y": 27.89
     },
     {
      "eq": "B",
      "n": 5,
-     "x": 56.74,
-     "y": 37.45
+     "x": 58.72,
+     "y": 32.9
     },
     {
      "eq": "B",
      "n": 6,
-     "x": 56.5,
-     "y": 23.37
+     "x": 53.65,
+     "y": 28.78
     },
     {
      "eq": "B",
      "n": 7,
-     "x": 55.07,
-     "y": 40.9
+     "x": 57.89,
+     "y": 40.48
     },
     {
      "eq": "B",
      "n": 8,
-     "x": 53.34,
-     "y": 39.42
+     "x": 54.79,
+     "y": 30.52
     },
     {
      "eq": "B",
      "n": 9,
-     "x": 50.61,
-     "y": 37.06
+     "x": 51.05,
+     "y": 32.98
     },
     {
      "eq": "B",
      "n": 10,
-     "x": 57.01,
-     "y": 32.66
+     "x": 58.74,
+     "y": 33.75
     },
     {
      "eq": "B",
      "n": 11,
-     "x": 54.98,
-     "y": 31.5
+     "x": 58.86,
+     "y": 13.21
     },
     {
      "eq": "B",
      "n": 12,
-     "x": 55.56,
-     "y": 34
+     "x": 59.43,
+     "y": 28.64
     },
     {
      "eq": "B",
      "n": 13,
-     "x": 54.72,
-     "y": 32.39
+     "x": 65.19,
+     "y": 51.07
     },
     {
      "eq": "B",
      "n": 14,
-     "x": 57.35,
-     "y": 57.79
+     "x": 68.34,
+     "y": 57.74
     },
     {
      "eq": "B",
      "n": 15,
-     "x": 66.32,
-     "y": 34.98
+     "x": 67.97,
+     "y": 35.06
     }
    ],
    "ballon": {
-    "x": 51.95,
-    "y": 27.91
+    "x": 51.05,
+    "y": 32.98
    },
-   "possession": "A"
+   "possession": "B"
   },
   {
    "seed": 3,
@@ -1403,355 +1403,355 @@
   {
    "seed": 4,
    "phase": "MAUL",
-   "temps": 359.3,
+   "temps": 1059,
    "joueurs": [
     {
      "eq": "A",
      "n": 1,
-     "x": 93.81,
-     "y": 7.8
+     "x": 14.29,
+     "y": 17.25
     },
     {
      "eq": "A",
      "n": 2,
-     "x": 92.6,
-     "y": 0.51
+     "x": 14.84,
+     "y": 17.52
     },
     {
      "eq": "A",
      "n": 3,
-     "x": 94.02,
-     "y": 9.25
+     "x": 15.01,
+     "y": 23.14
     },
     {
      "eq": "A",
      "n": 4,
-     "x": 93.79,
-     "y": 10.6
+     "x": 14.83,
+     "y": 18.42
     },
     {
      "eq": "A",
      "n": 5,
-     "x": 93.21,
-     "y": 11.72
+     "x": 14.76,
+     "y": 22
     },
     {
      "eq": "A",
      "n": 6,
-     "x": 93.76,
-     "y": 11.8
+     "x": 14.82,
+     "y": 17.07
     },
     {
      "eq": "A",
      "n": 7,
-     "x": 93.52,
-     "y": 12.5
+     "x": 11.8,
+     "y": 41.25
     },
     {
      "eq": "A",
      "n": 8,
-     "x": 93.76,
-     "y": 13.2
+     "x": 14.59,
+     "y": 19.89
     },
     {
      "eq": "A",
      "n": 9,
-     "x": 92.64,
-     "y": 12.25
+     "x": 12.43,
+     "y": 28.46
     },
     {
      "eq": "A",
      "n": 10,
-     "x": 85,
-     "y": 13.5
+     "x": 12.43,
+     "y": 27.32
     },
     {
      "eq": "A",
      "n": 11,
-     "x": 85,
-     "y": 19.5
+     "x": 12.43,
+     "y": 7.4
     },
     {
      "eq": "A",
      "n": 12,
-     "x": 85,
-     "y": 25.5
+     "x": 12.27,
+     "y": 20.21
     },
     {
      "eq": "A",
      "n": 13,
-     "x": 85,
-     "y": 31.5
+     "x": 12.43,
+     "y": 38.74
     },
     {
      "eq": "A",
      "n": 14,
-     "x": 85,
-     "y": 63
+     "x": 9.14,
+     "y": 60.04
     },
     {
      "eq": "A",
      "n": 15,
-     "x": 85,
-     "y": 43.5
+     "x": 5.05,
+     "y": 13.08
     },
     {
      "eq": "B",
      "n": 1,
-     "x": 97.4,
-     "y": 5.5
+     "x": 17.21,
+     "y": 17.49
     },
     {
      "eq": "B",
      "n": 2,
-     "x": 95.84,
-     "y": 9.28
+     "x": 16.02,
+     "y": 17.02
     },
     {
      "eq": "B",
      "n": 3,
-     "x": 95.55,
-     "y": 10.7
+     "x": 21.28,
+     "y": 27.47
     },
     {
      "eq": "B",
      "n": 4,
-     "x": 95.57,
-     "y": 12.1
+     "x": 16.03,
+     "y": 18.42
     },
     {
      "eq": "B",
      "n": 5,
-     "x": 94.96,
-     "y": 13.2
+     "x": 25.83,
+     "y": 53.75
     },
     {
      "eq": "B",
      "n": 6,
-     "x": 95.01,
-     "y": 12.41
+     "x": 16.2,
+     "y": 17.72
     },
     {
      "eq": "B",
      "n": 7,
-     "x": 94.94,
-     "y": 12
+     "x": 23.02,
+     "y": 33.75
     },
     {
      "eq": "B",
      "n": 8,
-     "x": 95.56,
-     "y": 12.9
+     "x": 19.94,
+     "y": 24.2
     },
     {
      "eq": "B",
      "n": 9,
-     "x": 97.48,
-     "y": 3.5
+     "x": 16.89,
+     "y": 17.75
     },
     {
      "eq": "B",
      "n": 10,
-     "x": 100,
-     "y": 13.5
+     "x": 21.21,
+     "y": 28.53
     },
     {
      "eq": "B",
      "n": 11,
-     "x": 100,
-     "y": 19.5
+     "x": 15.28,
+     "y": 7.95
     },
     {
      "eq": "B",
      "n": 12,
-     "x": 100,
-     "y": 25.5
+     "x": 21.16,
+     "y": 24.41
     },
     {
      "eq": "B",
      "n": 13,
-     "x": 100,
-     "y": 31.5
+     "x": 24.29,
+     "y": 40.19
     },
     {
      "eq": "B",
      "n": 14,
-     "x": 100,
-     "y": 63
+     "x": 26.36,
+     "y": 59.5
     },
     {
      "eq": "B",
      "n": 15,
-     "x": 100,
-     "y": 43.5
+     "x": 23.33,
+     "y": 33.3
     }
    ],
    "ballon": {
-    "x": 93.52,
-    "y": 12.5
+    "x": 16.2,
+    "y": 17.72
    },
-   "possession": "A"
+   "possession": "B"
   },
   {
    "seed": 5,
    "phase": "COUP_ENVOI",
-   "temps": 564.9,
+   "temps": 301.7,
    "joueurs": [
     {
      "eq": "A",
      "n": 1,
-     "x": 60.4,
-     "y": 13.05
+     "x": 66.91,
+     "y": 31.36
     },
     {
      "eq": "A",
      "n": 2,
-     "x": 61.27,
-     "y": 50.37
+     "x": 66.85,
+     "y": 36.39
     },
     {
      "eq": "A",
      "n": 3,
-     "x": 61.46,
-     "y": 19.77
+     "x": 66.67,
+     "y": 47.89
     },
     {
      "eq": "A",
      "n": 4,
-     "x": 60.91,
-     "y": 40.89
+     "x": 67,
+     "y": 41.06
     },
     {
      "eq": "A",
      "n": 5,
-     "x": 60.4,
-     "y": 47.52
+     "x": 66.72,
+     "y": 61.33
     },
     {
      "eq": "A",
      "n": 6,
-     "x": 60.91,
-     "y": 26.13
+     "x": 67.93,
+     "y": 21.63
     },
     {
      "eq": "A",
      "n": 7,
-     "x": 60.44,
-     "y": 66.53
+     "x": 66.63,
+     "y": 57.52
     },
     {
      "eq": "A",
      "n": 8,
-     "x": 60.4,
-     "y": 37.28
+     "x": 66.81,
+     "y": 51.24
     },
     {
      "eq": "A",
      "n": 9,
-     "x": 60.71,
-     "y": 23.88
+     "x": 66.94,
+     "y": 19.01
     },
     {
      "eq": "A",
      "n": 10,
-     "x": 75.4,
-     "y": 34.79
+     "x": 71.72,
+     "y": 21.48
     },
     {
      "eq": "A",
      "n": 11,
-     "x": 60.39,
+     "x": 66.6,
      "y": 3.05
     },
     {
      "eq": "A",
      "n": 12,
-     "x": 60.95,
-     "y": 55.61
+     "x": 66.84,
+     "y": 8.98
     },
     {
      "eq": "A",
      "n": 13,
-     "x": 60.4,
-     "y": 61.87
+     "x": 67.08,
+     "y": 29.05
     },
     {
      "eq": "A",
      "n": 14,
-     "x": 61.7,
-     "y": 10.75
+     "x": 66.6,
+     "y": 66.95
     },
     {
      "eq": "A",
      "n": 15,
-     "x": 60.4,
-     "y": 32.65
+     "x": 66.75,
+     "y": 13.69
     },
     {
      "eq": "B",
      "n": 1,
-     "x": 97.6,
-     "y": 53.27
+     "x": 97.61,
+     "y": 48.94
     },
     {
      "eq": "B",
      "n": 2,
-     "x": 97.96,
-     "y": 17.98
+     "x": 97.87,
+     "y": 22.39
     },
     {
      "eq": "B",
      "n": 3,
-     "x": 97.66,
-     "y": 38.49
+     "x": 97.77,
+     "y": 43.25
     },
     {
      "eq": "B",
      "n": 4,
-     "x": 97.9,
-     "y": 47.55
+     "x": 97.65,
+     "y": 12.63
     },
     {
      "eq": "B",
      "n": 5,
-     "x": 97.89,
-     "y": 38.99
+     "x": 97.84,
+     "y": 38.21
     },
     {
      "eq": "B",
      "n": 6,
-     "x": 98.01,
-     "y": 27.19
+     "x": 98.35,
+     "y": 9.31
     },
     {
      "eq": "B",
      "n": 7,
-     "x": 97.6,
-     "y": 21.17
+     "x": 97.67,
+     "y": 29.87
     },
     {
      "eq": "B",
      "n": 8,
-     "x": 97.9,
-     "y": 13.3
+     "x": 97.81,
+     "y": 17.7
     },
     {
      "eq": "B",
      "n": 9,
-     "x": 97.7,
-     "y": 31.13
+     "x": 97.6,
+     "y": 39.95
     },
     {
      "eq": "B",
      "n": 10,
-     "x": 97.9,
-     "y": 8.73
+     "x": 97.82,
+     "y": 56.86
     },
     {
      "eq": "B",
      "n": 11,
-     "x": 97.6,
-     "y": 3.05
+     "x": 97.82,
+     "y": 24.86
     },
     {
      "eq": "B",
@@ -1762,8 +1762,8 @@
     {
      "eq": "B",
      "n": 13,
-     "x": 98.32,
-     "y": 56.15
+     "x": 97.62,
+     "y": 3.3
     },
     {
      "eq": "B",
@@ -1774,591 +1774,591 @@
     {
      "eq": "B",
      "n": 15,
-     "x": 97.75,
-     "y": 43.32
+     "x": 98.06,
+     "y": 51.87
     }
    ],
    "ballon": {
-    "x": 98.61,
-    "y": 12.54
+    "x": 97.82,
+    "y": 56.86
    },
    "possession": "B"
   },
   {
    "seed": 6,
    "phase": "PORTE",
-   "temps": 401.6,
+   "temps": 355.2,
    "joueurs": [
     {
      "eq": "A",
      "n": 1,
-     "x": 92.44,
-     "y": 15.14
+     "x": 61.79,
+     "y": 51.25
     },
     {
      "eq": "A",
      "n": 2,
-     "x": 84.05,
-     "y": 1.88
+     "x": 62.34,
+     "y": 55.04
     },
     {
      "eq": "A",
      "n": 3,
-     "x": 89.64,
-     "y": 16.6
+     "x": 60.61,
+     "y": 63.2
     },
     {
      "eq": "A",
      "n": 4,
-     "x": 88.94,
-     "y": 16.78
+     "x": 60.57,
+     "y": 65.7
     },
     {
      "eq": "A",
      "n": 5,
-     "x": 89.96,
-     "y": 17.22
+     "x": 63.5,
+     "y": 58.17
     },
     {
      "eq": "A",
      "n": 6,
-     "x": 88.94,
-     "y": 15.05
+     "x": 60.65,
+     "y": 43.2
     },
     {
      "eq": "A",
      "n": 7,
-     "x": 91.1,
-     "y": 14.84
+     "x": 60.5,
+     "y": 48
     },
     {
      "eq": "A",
      "n": 8,
-     "x": 89.81,
-     "y": 17.8
+     "x": 62.34,
+     "y": 60.04
     },
     {
      "eq": "A",
      "n": 9,
-     "x": 92.47,
-     "y": 15.98
+     "x": 57.93,
+     "y": 55.76
     },
     {
      "eq": "A",
      "n": 10,
-     "x": 78.99,
-     "y": 14.97
+     "x": 60.56,
+     "y": 66.46
     },
     {
      "eq": "A",
      "n": 11,
-     "x": 80.84,
-     "y": 20.42
+     "x": 60.17,
+     "y": 33.23
     },
     {
      "eq": "A",
      "n": 12,
-     "x": 78.97,
-     "y": 24.11
+     "x": 60.59,
+     "y": 38.2
     },
     {
      "eq": "A",
      "n": 13,
-     "x": 78.12,
-     "y": 32.39
+     "x": 64.51,
+     "y": 56.74
     },
     {
      "eq": "A",
      "n": 14,
-     "x": 77.58,
-     "y": 62.46
+     "x": 61.5,
+     "y": 65.98
     },
     {
      "eq": "A",
      "n": 15,
-     "x": 78.03,
-     "y": 42.36
+     "x": 47.11,
+     "y": 40.89
     },
     {
      "eq": "B",
      "n": 1,
-     "x": 97.88,
-     "y": 8.2
+     "x": 69.2,
+     "y": 43
     },
     {
      "eq": "B",
      "n": 2,
-     "x": 95.34,
-     "y": 14.52
+     "x": 67.56,
+     "y": 48.77
     },
     {
      "eq": "B",
      "n": 3,
-     "x": 95.49,
-     "y": 15.6
+     "x": 63.68,
+     "y": 57.18
     },
     {
      "eq": "B",
      "n": 4,
-     "x": 95.75,
-     "y": 17.67
+     "x": 68.03,
+     "y": 46.11
     },
     {
      "eq": "B",
      "n": 5,
-     "x": 94.94,
-     "y": 15.59
+     "x": 64.23,
+     "y": 57.2
     },
     {
      "eq": "B",
      "n": 6,
-     "x": 95.46,
-     "y": 15.05
+     "x": 70.54,
+     "y": 7
     },
     {
      "eq": "B",
      "n": 7,
-     "x": 95.39,
-     "y": 17.25
+     "x": 63.95,
+     "y": 56.26
     },
     {
      "eq": "B",
      "n": 8,
-     "x": 95.3,
-     "y": 16.71
+     "x": 68.47,
+     "y": 56.94
     },
     {
      "eq": "B",
      "n": 9,
-     "x": 97.95,
-     "y": 6.95
+     "x": 65.84,
+     "y": 56.38
     },
     {
      "eq": "B",
      "n": 10,
-     "x": 98.4,
-     "y": 15.03
+     "x": 66.17,
+     "y": 51.65
     },
     {
      "eq": "B",
      "n": 11,
-     "x": 98.51,
-     "y": 17.88
+     "x": 73.42,
+     "y": 28.12
     },
     {
      "eq": "B",
      "n": 12,
-     "x": 98.6,
-     "y": 23.86
+     "x": 69.76,
+     "y": 43.84
     },
     {
      "eq": "B",
      "n": 13,
-     "x": 98.38,
-     "y": 33.09
+     "x": 64.25,
+     "y": 58.22
     },
     {
      "eq": "B",
      "n": 14,
-     "x": 97.81,
-     "y": 61.73
+     "x": 70.69,
+     "y": 63
     },
     {
      "eq": "B",
      "n": 15,
-     "x": 98.9,
-     "y": 41.94
+     "x": 74,
+     "y": 35.39
     }
    ],
    "ballon": {
-    "x": 81.02,
-    "y": 20.36
+    "x": 66.17,
+    "y": 51.65
    },
-   "possession": "A"
+   "possession": "B"
   },
   {
    "seed": 7,
    "phase": "RUCK",
-   "temps": 325.1,
+   "temps": 311.9,
    "joueurs": [
     {
      "eq": "A",
      "n": 1,
-     "x": 25.86,
-     "y": 15.24
+     "x": 25.52,
+     "y": 46.18
     },
     {
      "eq": "A",
      "n": 2,
-     "x": 27.38,
-     "y": 21.54
+     "x": 33,
+     "y": 31.7
     },
     {
      "eq": "A",
      "n": 3,
-     "x": 27.5,
-     "y": 48.64
+     "x": 33,
+     "y": 36.7
     },
     {
      "eq": "A",
      "n": 4,
-     "x": 27.88,
-     "y": 20.14
+     "x": 36.5,
+     "y": 34.9
     },
     {
      "eq": "A",
      "n": 5,
-     "x": 23.32,
-     "y": 34.3
+     "x": 33.11,
+     "y": 41.27
     },
     {
      "eq": "A",
      "n": 6,
-     "x": 23.43,
-     "y": 15.05
+     "x": 33.55,
+     "y": 25.94
     },
     {
      "eq": "A",
      "n": 7,
-     "x": 26.67,
-     "y": 49.19
+     "x": 36.83,
+     "y": 33.53
     },
     {
      "eq": "A",
      "n": 8,
-     "x": 23.27,
-     "y": 29.84
+     "x": 33,
+     "y": 26.7
     },
     {
      "eq": "A",
      "n": 9,
-     "x": 25.76,
-     "y": 21.03
+     "x": 30,
+     "y": 34.2
     },
     {
      "eq": "A",
      "n": 10,
-     "x": 21.18,
-     "y": 27.84
+     "x": 28.75,
+     "y": 33.51
     },
     {
      "eq": "A",
      "n": 11,
-     "x": 26.88,
-     "y": 20.84
+     "x": 29.38,
+     "y": 8.64
     },
     {
      "eq": "A",
      "n": 12,
-     "x": 27.38,
-     "y": 22.24
+     "x": 28.93,
+     "y": 25.13
     },
     {
      "eq": "A",
      "n": 13,
-     "x": 17.78,
-     "y": 43.84
+     "x": 26.13,
+     "y": 41.22
     },
     {
      "eq": "A",
      "n": 14,
-     "x": 16.08,
-     "y": 51.84
+     "x": 30.56,
+     "y": 62.31
     },
     {
      "eq": "A",
      "n": 15,
-     "x": 17.11,
-     "y": 28.49
+     "x": 28.25,
+     "y": 33.86
     },
     {
      "eq": "B",
      "n": 1,
-     "x": 33.39,
-     "y": 32.92
+     "x": 39.34,
+     "y": 39.09
     },
     {
      "eq": "B",
      "n": 2,
-     "x": 31.88,
-     "y": 27.62
+     "x": 35.5,
+     "y": 34.9
     },
     {
      "eq": "B",
      "n": 3,
-     "x": 31.55,
-     "y": 21.4
+     "x": 35,
+     "y": 33.5
     },
     {
      "eq": "B",
      "n": 4,
-     "x": 26.38,
-     "y": 21.54
+     "x": 39.42,
+     "y": 29.15
     },
     {
      "eq": "B",
      "n": 5,
-     "x": 30.89,
-     "y": 17.18
+     "x": 39.23,
+     "y": 40.48
     },
     {
      "eq": "B",
      "n": 6,
-     "x": 30.02,
-     "y": 33.48
+     "x": 39.46,
+     "y": 28.61
     },
     {
      "eq": "B",
      "n": 7,
-     "x": 30.25,
-     "y": 19.52
+     "x": 39.28,
+     "y": 47.65
     },
     {
      "eq": "B",
      "n": 8,
-     "x": 28.97,
-     "y": 24.71
+     "x": 35.5,
+     "y": 35.6
     },
     {
      "eq": "B",
      "n": 9,
-     "x": 34.12,
-     "y": 26.09
+     "x": 36,
+     "y": 34.2
     },
     {
      "eq": "B",
      "n": 10,
-     "x": 29.58,
-     "y": 37.08
+     "x": 40.7,
+     "y": 31.32
     },
     {
      "eq": "B",
      "n": 11,
-     "x": 28.21,
-     "y": 9.05
+     "x": 43.09,
+     "y": 7.12
     },
     {
      "eq": "B",
      "n": 12,
-     "x": 29.6,
-     "y": 35.24
+     "x": 39.95,
+     "y": 45.65
     },
     {
      "eq": "B",
      "n": 13,
-     "x": 30.12,
-     "y": 13.1
+     "x": 39.65,
+     "y": 44.38
     },
     {
      "eq": "B",
      "n": 14,
-     "x": 33.14,
-     "y": 54.85
+     "x": 42.95,
+     "y": 63.85
     },
     {
      "eq": "B",
      "n": 15,
-     "x": 44.88,
-     "y": 30.75
+     "x": 39.38,
+     "y": 36.94
     }
    ],
    "ballon": {
-    "x": 26.88,
-    "y": 20.84
+    "x": 36,
+    "y": 34.2
    },
-   "possession": "A"
+   "possession": "B"
   },
   {
    "seed": 8,
    "phase": "MELEE",
-   "temps": 300.1,
+   "temps": 409.6,
    "joueurs": [
     {
      "eq": "A",
      "n": 1,
-     "x": 24.27,
-     "y": 12.55
+     "x": 65.43,
+     "y": 17.1
     },
     {
      "eq": "A",
      "n": 2,
-     "x": 24.27,
-     "y": 13.55
+     "x": 65.27,
+     "y": 13.37
     },
     {
      "eq": "A",
      "n": 3,
-     "x": 24.27,
-     "y": 14.55
+     "x": 67.24,
+     "y": 7.97
     },
     {
      "eq": "A",
      "n": 4,
-     "x": 23.27,
-     "y": 13.05
+     "x": 66.24,
+     "y": 6.47
     },
     {
      "eq": "A",
      "n": 5,
-     "x": 23.27,
-     "y": 14.05
+     "x": 62.34,
+     "y": 27.63
     },
     {
      "eq": "A",
      "n": 6,
-     "x": 23.27,
-     "y": 11.95
+     "x": 64.23,
+     "y": 21.19
     },
     {
      "eq": "A",
      "n": 7,
-     "x": 23.27,
-     "y": 15.15
+     "x": 67.82,
+     "y": 22.27
     },
     {
      "eq": "A",
      "n": 8,
-     "x": 22.27,
-     "y": 13.55
+     "x": 67.39,
+     "y": 20.11
     },
     {
      "eq": "A",
      "n": 9,
-     "x": 25.87,
-     "y": 16.15
+     "x": 67.36,
+     "y": 14.1
     },
     {
      "eq": "A",
      "n": 10,
-     "x": 19.62,
-     "y": 18.46
+     "x": 61.53,
+     "y": 18.61
     },
     {
      "eq": "A",
      "n": 11,
-     "x": 18.51,
-     "y": 8.83
+     "x": 61.38,
+     "y": 2.89
     },
     {
      "eq": "A",
      "n": 12,
-     "x": 21.92,
-     "y": 24.52
+     "x": 61.66,
+     "y": 24.12
     },
     {
      "eq": "A",
      "n": 13,
-     "x": 9.87,
-     "y": 36.55
+     "x": 60.36,
+     "y": 33.17
     },
     {
      "eq": "A",
      "n": 14,
-     "x": 7.37,
+     "x": 61.34,
      "y": 57
     },
     {
      "eq": "A",
      "n": 15,
-     "x": 5.87,
-     "y": 35
+     "x": 51.65,
+     "y": 37.4
     },
     {
      "eq": "B",
      "n": 1,
-     "x": 27.47,
-     "y": 12.55
+     "x": 71.19,
+     "y": 14.24
     },
     {
      "eq": "B",
      "n": 2,
-     "x": 29.86,
-     "y": 17.16
+     "x": 69.37,
+     "y": 23.88
     },
     {
      "eq": "B",
      "n": 3,
-     "x": 27.46,
-     "y": 14.55
+     "x": 71.04,
+     "y": 26.23
     },
     {
      "eq": "B",
      "n": 4,
-     "x": 28.47,
-     "y": 13.05
+     "x": 71.46,
+     "y": 17.37
     },
     {
      "eq": "B",
      "n": 5,
-     "x": 31.03,
-     "y": 17.15
+     "x": 69.92,
+     "y": 25.68
     },
     {
      "eq": "B",
      "n": 6,
-     "x": 28.47,
-     "y": 11.95
+     "x": 69.95,
+     "y": 20.69
     },
     {
      "eq": "B",
      "n": 7,
-     "x": 30.97,
-     "y": 18.24
+     "x": 71.53,
+     "y": 9.19
     },
     {
      "eq": "B",
      "n": 8,
-     "x": 31.74,
-     "y": 17.15
+     "x": 72.04,
+     "y": 19.07
     },
     {
      "eq": "B",
      "n": 9,
-     "x": 26.97,
-     "y": 16.15
+     "x": 70.33,
+     "y": 21.37
     },
     {
      "eq": "B",
      "n": 10,
-     "x": 33.37,
-     "y": 20.55
+     "x": 71.84,
+     "y": 7.6
     },
     {
      "eq": "B",
      "n": 11,
-     "x": 33.37,
-     "y": 6.55
+     "x": 76.34,
+     "y": 2
     },
     {
      "eq": "B",
      "n": 12,
-     "x": 33.37,
-     "y": 28.55
+     "x": 76.74,
+     "y": 42.85
     },
     {
      "eq": "B",
      "n": 13,
-     "x": 33.37,
-     "y": 36.55
+     "x": 78.73,
+     "y": 34.12
     },
     {
      "eq": "B",
      "n": 14,
-     "x": 33.37,
-     "y": 57
+     "x": 80.23,
+     "y": 58.53
     },
     {
      "eq": "B",
      "n": 15,
-     "x": 45.87,
+     "x": 88.84,
      "y": 35
     }
    ],
    "ballon": {
-    "x": 25.87,
-    "y": 16.15
+    "x": 70.11,
+    "y": 18.9
    },
-   "possession": "A"
+   "possession": "B"
   }
  ]
 }
