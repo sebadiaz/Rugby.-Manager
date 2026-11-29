@@ -127,14 +127,14 @@ class AgentContext {
     for (const id in this.mem.teammates) {
       const e = this.mem.teammates[id];
       mates[id] = { lastSeen: { x: e.x, y: e.y }, age: r3(t - e.seenAt), confidence: confiance(e),
-        numero: e.numero, vx: e.vx, vy: e.vy, available: e.available, kickOffside: e.kickOffside, recovery: e.recovery };
+        numero: e.numero, vx: e.vx, vy: e.vy, available: e.available, kickOffside: e.kickOffside, recovery: e.recovery, qualites: e.qualites || null };
     }
     const b = this.mem.ball;
     for (const id in this.mem.opponents) {
       const e = this.mem.opponents[id];
       const dBalle = b ? Math.hypot(e.x - b.x, e.y - b.y) : 40;
       adv[id] = { lastSeen: { x: e.x, y: e.y }, age: r3(t - e.seenAt), confidence: confiance(e),
-        numero: e.numero, vx: e.vx, vy: e.vy, available: e.available, kickOffside: e.kickOffside, recovery: e.recovery,
+        numero: e.numero, vx: e.vx, vy: e.vy, available: e.available, kickOffside: e.kickOffside, recovery: e.recovery, qualites: e.qualites || null,
         threat: r3(clamp01(1 - dBalle / 40)) };
     }
     const photo = {

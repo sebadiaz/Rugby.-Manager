@@ -83,6 +83,10 @@ function observe(state, agent, params) {
       vx: vitesse * Math.cos(j.orientation || 0), vy: vitesse * Math.sin(j.orientation || 0),
       available: !(j.auSol > 0) && !(j.sinBin > 0), kickOffside: j.horsJeuKick > 0,
       recovery: j.ruckRecovery > 0 || j.missCooldown > 0 || j.fixeCooldown > 0,
+      // Ce que l'on sait d'un joueur qu'on VOIT : sa vitesse, son plaquage, ses appuis, son équilibre, son gabarit (les joueurs
+      // se connaissent ; la projection du porteur les lit au lieu de supposer des valeurs, doc 21).
+      qualites: { vitesse: j.vitesse, plaquage: j.plaquage, agilite: j.car && j.car.agilite, equilibre: j.car && j.car.equilibre,
+        masse: j.car && j.car.masse, lectureJeu: j.car && j.car.lectureJeu },
     };
     (j.team === moi.team ? vus.teammates : vus.opponents)[id(j)] = entree;
   }

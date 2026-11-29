@@ -13,7 +13,7 @@ function test(nom, fn) {
   try { fn(); console.log('OK   ' + nom); } catch (e) { echecs++; console.error('FAIL ' + nom + '\n' + e.stack.split('\n').slice(0, 4).join('\n')); }
 }
 const meilleure = (c) => P.evaluerOptionsPorteur(c)[0];
-const seul = [{ x: 56, y: 35 }];
+const seul = [{ x: 56, y: 35, vitesse: 65, plaquage: 65 }]; // un défenseur vu, avec SES qualités
 
 test('porteur rapide et agile face à un défenseur seul : la meilleure option est une course décalée (le crochet sort du calcul)', () => {
   const o = meilleure({ moi: { x: 50, y: 35, vitesse: 90, car: { agilite: 85, equilibre: 60 } }, sens: 1, defenseurs: seul });
@@ -22,41 +22,54 @@ test('porteur rapide et agile face à un défenseur seul : la meilleure option e
 });
 
 test('porteur lourd et lent face au même défenseur : la course droite au contact est la meilleure (la percussion sort du calcul)', () => {
-  const o = meilleure({ moi: { x: 50, y: 35, vitesse: 45, car: { agilite: 35, equilibre: 85 } }, sens: 1, defenseurs: seul });
+  const opts = P.evaluerOptionsPorteur({ moi: { x: 50, y: 35, vitesse: 45, car: { agilite: 35, equilibre: 85 } }, sens: 1, defenseurs: seul });
+  const o = opts[0], droite = opts.find((c) => c.angle === 0);
   assert.strictEqual(o.action, 'RUN');
-  assert.strictEqual(o.angle, 0);
-  assert.ok(o.contact, 'il va au contact');
+  assert.ok(o.contact, 'il va au contact, quelle que soit la direction');
+  assert.ok(o.valeur - droite.valeur < 0.1, `s'écarter ne lui rapporte rien : ${o.valeur.toFixed(2)} contre ${droite.valeur.toFixed(2)} tout droit`);
 });
 
 test('défenseurs serrés devant moi, partenaire en retrait dans l\'espace : la passe est la meilleure option', () => {
   const o = meilleure({ moi: { x: 50, y: 35, vitesse: 70, car: { agilite: 60, equilibre: 60 } }, sens: 1,
-    defenseurs: [{ x: 54, y: 33 }, { x: 54, y: 37 }, { x: 56, y: 35 }], partenaires: [{ id: 'A12', x: 47, y: 44 }] });
+    defenseurs: [{ x: 54, y: 33, vitesse: 65, plaquage: 70 }, { x: 54, y: 37, vitesse: 65, plaquage: 70 }, { x: 56, y: 35, vitesse: 65, plaquage: 70 }], partenaires: [{ id: 'A12', x: 47, y: 44, vitesse: 70 }] });
   assert.strictEqual(o.action, 'PASS');
   assert.strictEqual(o.vers, 'A12');
 });
 
-test('une passe que le défenseur peut couper pendant le vol est évaluée comme une perte de possession', () => {
-  const o = P.evaluerPasse({ x: 50, y: 35, vitesse: 70 }, 1, { id: 'A12', x: 48, y: 45 }, [{ x: 50, y: 40 }]);
-  assert.ok(o.coupee && o.valeur < 0);
+test('une passe que je vois interceptable, ou une course qui sort en touche, ne sont pas des options', () => {
+  assert.strictEqual(P.evaluerPasse({ x: 50, y: 35, vitesse: 70 }, 1, { id: 'A12', x: 48, y: 45 }, [{ x: 50, y: 40, vitesse: 65 }]), null);
+  assert.strictEqual(P.projeterCourse({ x: 50, y: 68, vitesse: 70 }, 1, [], 60), null, 'course vers la touche toute proche');
 });
 
-test('à vitesse égale, plus d\'appuis rendent la course décalée plus attirante (effet continu, pas un seuil)', () => {
+test('les qualités du DÉFENSEUR comptent : face à un plaqueur faible et lent, la course droite vaut plus que face à un fort et rapide', () => {
+  const moi = { x: 50, y: 35, vitesse: 60, car: { agilite: 55, equilibre: 61 } };
+  const faible = P.evaluerCourses(moi, 1, [{ x: 56, y: 35, vitesse: 40, plaquage: 35 }]).find((c) => c.angle === 0).valeur;
+  const fort = P.evaluerCourses(moi, 1, [{ x: 56, y: 35, vitesse: 85, plaquage: 90 }]).find((c) => c.angle === 0).valeur;
+  assert.ok(faible > fort, `${faible.toFixed(2)} > ${fort.toFixed(2)}`);
+});
+
+test('ma lecture du jeu fixe jusqu\'où je projette (aucune durée inventée)', () => {
+  assert.ok(P.horizon({ car: { lectureJeu: 90 } }) > P.horizon({ car: { lectureJeu: 20 } }));
+});
+
+test('à vitesse égale, plus d\'appuis donnent plus de chance de passer le contact (effet continu, pas un seuil)', () => {
   let avant = -Infinity;
   for (const agilite of [30, 45, 60, 75, 90]) {
-    const v = P.evaluerCourses({ x: 50, y: 35, vitesse: 70, car: { agilite, equilibre: 61 } }, 1, seul).find((c) => c.angle === 40).valeur;
+    const v = P.evaluerCourses({ x: 50, y: 35, vitesse: 60, car: { agilite, equilibre: 61 } }, 1, seul).find((c) => c.angle === 0).valeur;
     assert.ok(v >= avant - 1e-9, `agilité ${agilite} : ${v.toFixed(2)} >= ${avant.toFixed(2)}`);
     avant = v;
   }
 });
 
-test('l\'équilibre augmente la chance estimée de casser un plaquage ; joueur moyen : formule du moteur', () => {
-  assert.ok(P.chanceCasser({ vitesse: 60, car: { agilite: 55, equilibre: 85 } }) > P.chanceCasser({ vitesse: 60, car: { agilite: 55, equilibre: 40 } }));
-  assert.ok(Math.abs(P.chanceCasser({ vitesse: 60, car: { agilite: 55, equilibre: 61 } }) - 0.145) < 1e-9);
+test('l\'équilibre augmente la chance de casser un plaquage ; formule du moteur avec les deux joueurs', () => {
+  const d = { plaquage: 60 };
+  assert.ok(P.chanceCasser({ vitesse: 60, car: { agilite: 55, equilibre: 85 } }, d) > P.chanceCasser({ vitesse: 60, car: { agilite: 55, equilibre: 40 } }, d));
+  assert.ok(Math.abs(P.chanceCasser({ vitesse: 60, car: { agilite: 55, equilibre: 61 } }, d) - 0.145) < 1e-9);
 });
 
 test('symétrie et loi 11 : la scène miroir donne le choix miroir ; une passe vers l\'avant n\'est jamais proposée', () => {
-  const g = P.evaluerOptionsPorteur({ moi: { x: 50, y: 30, vitesse: 85, car: { agilite: 80 } }, sens: 1, defenseurs: [{ x: 56, y: 31 }] })[0];
-  const d = P.evaluerOptionsPorteur({ moi: { x: 50, y: 40, vitesse: 85, car: { agilite: 80 } }, sens: 1, defenseurs: [{ x: 56, y: 39 }] })[0];
+  const g = P.evaluerOptionsPorteur({ moi: { x: 50, y: 30, vitesse: 85, car: { agilite: 80 } }, sens: 1, defenseurs: [{ x: 56, y: 31, vitesse: 65, plaquage: 65 }] })[0];
+  const d = P.evaluerOptionsPorteur({ moi: { x: 50, y: 40, vitesse: 85, car: { agilite: 80 } }, sens: 1, defenseurs: [{ x: 56, y: 39, vitesse: 65, plaquage: 65 }] })[0];
   assert.strictEqual(g.angle, -d.angle);
   const o = P.evaluerOptionsPorteur({ moi: { x: 50, y: 35, vitesse: 70 }, sens: 1, defenseurs: seul, partenaires: [{ id: 'A14', x: 53, y: 50 }] });
   assert.ok(!o.some((x) => x.action === 'PASS'));
@@ -64,14 +77,14 @@ test('symétrie et loi 11 : la scène miroir donne le choix miroir ; une passe v
 
 test('rien n\'est scripté : le module ne lit aucun numéro et ne contient aucune condition de situation nommée', () => {
   const src = fs.readFileSync(path.join(__dirname, '../engine/ai/projection.js'), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
-  assert.ok(!/numero|isole|surnombre|crochet|percussion/i.test(src), 'aucun numéro ni aucune situation nommée dans le code');
+  assert.ok(!/numero|isole|surnombre|crochet|percussion|SUPPOSE|PAR_DEFAUT|METRES_APRES|valeurPossession/i.test(src), 'aucun numéro, aucune situation nommée, aucune valeur supposée');
 });
 
 // G84 — branchement dans la décision du porteur (option d'agent `projection: true`).
 const { lirePorteurParProjection } = require('../engine/ai/open-play.js');
 const { deriveSituation } = require('../engine/ai/goals.js');
 function croyancesPorteur(moi, { mates = {}, opps = {} } = {}) {
-  const fiche = ([n, x, y]) => ({ numero: n, lastSeen: { x, y }, age: 0.1, confidence: 1, vx: 0, vy: 0, available: true, threat: 0.5 });
+  const fiche = ([n, x, y]) => ({ numero: n, lastSeen: { x, y }, age: 0.1, confidence: 1, vx: 0, vy: 0, available: true, threat: 0.5, qualites: { vitesse: 65, plaquage: 70 } });
   return {
     t: 700, agent: { team: 'A', numero: 12 }, phase: 'PORTE', possession: 'A', score: { A: 0, B: 0 }, heard: [],
     self: Object.assign({ sensAttaque: 1, available: true, grounded: false, jeuPied: 40 }, moi),

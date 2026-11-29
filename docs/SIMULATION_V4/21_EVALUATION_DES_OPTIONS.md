@@ -38,8 +38,11 @@ Le moteur reste seul juge du résultat. Le crochet, la percussion, la glisse dé
 
 - Des **données de joueur** (caractéristiques, gestes maîtrisés, personnalité) et des **consignes** d'équipe pondérées
   (plan de jeu).
-- Des **valeurs** générales communes à tous : la valeur d'un mètre, d'une possession ou de trois points selon le score
-  et le temps. Ce sont des hypothèses à calibrer, jamais des seuils de situation.
+- La **physique et les formules du moteur** (vitesse de course, vol du ballon, duel au contact), lues avec les
+  caractéristiques des joueurs concernés.
+- **Aucune valeur supposée ou forfaitaire** (décision du propriétaire, 29 novembre 2026 : « je ne veux rien de
+  scripté, ce sont les caractéristiques des joueurs qui font la différence »). Pas de défenseur « moyen supposé », pas
+  de « 8 m après un plaquage cassé », pas de « valeur d'une possession ». Ce que vaut une option se PROJETTE.
 - Les **lois**, appliquées par le moteur.
 
 ## 4. Première tâche (G83) : preuve sur un scénario, sans toucher au match
@@ -53,8 +56,8 @@ Le moteur reste seul juge du résultat. Le crochet, la percussion, la glisse dé
   - deux défenseurs serrés : la passe l'emporte.
 
   Ces résultats doivent sortir du calcul, sans aucune règle qui les nomme.
-- **Critère :** le module ne contient aucun seuil de situation. Seuls y figurent l'horizon, le pas de temps et des
-  valeurs générales.
+- **Critère :** le module ne contient ni seuil de situation ni valeur supposée. Seuls y figurent le pas de temps de
+  la projection, la physique et les formules du moteur, et les caractéristiques des joueurs.
 - **Ensuite seulement :** brancher le module sur `lirePorteur` derrière une option de configuration, mesurer sur
   30 graines, puis remplacer une à une les lectures à seuils.
 
@@ -62,29 +65,42 @@ Le moteur reste seul juge du résultat. Le crochet, la percussion, la glisse dé
 
 - **Module :** `engine/ai/projection.js`. Ce module est pur : il ne garde aucun état, ne tire aucun hasard, et rien ne
   l'appelle encore.
-- **Physique de la projection :**
-  - le porteur court dans cinq directions, les mêmes pour tous (−40°, −20°, 0°, 20°, 40°), à sa vitesse du moteur ;
-  - chaque défenseur vu le poursuit ;
-  - le contact a lieu à 1,5 m ;
-  - quand le porteur change de direction, ses appuis (agilité) freinent la poursuite. C'est un modèle physique, pas une
-    règle de situation.
-- **Valeur d'une course :** le terrain pris, plus 8 m × la chance estimée de casser le plaquage (formule du moteur,
-  plaqueur supposé moyen), moins une possession si la course finit en touche.
-- **Valeur d'une passe :**
-  - elle vaut moins une possession si un défenseur peut couper la trajectoire pendant le vol ;
-  - sinon, c'est la meilleure course du receveur après le vol, moins le terrain perdu en reculant ;
+- **Révision du 29 novembre 2026 :** les valeurs supposées de la première version ont été retirées à la demande du
+  propriétaire. Elles concernaient un défenseur supposé courir à 65 et plaquer à 60, le gain de « 8 m après un plaquage
+  cassé », la « valeur d'une possession » et la gêne de poursuite de « 0,3 ».
+- **Ce qui vient des joueurs :**
+  - **Vitesses :** ma vitesse et celle de chaque défenseur VU, convertie par la physique du moteur. La perception
+    transmet désormais les qualités des joueurs vus : vitesse, plaquage, agilité, équilibre, masse et lecture du jeu.
+  - **Duel au contact :** la formule du moteur, avec MES appuis et mon équilibre contre SON plaquage.
+  - **Horizon :** de 1 à 3 s selon MA lecture du jeu.
+  - **Receveur d'une passe :** ses propres qualités.
+- **Projection d'une course :**
+  - toutes les directions de −60° à +60°, tous les 10°, sont examinées, de la même façon pour tous ;
+  - chaque défenseur vu me poursuit à sa vitesse ;
+  - au contact (1,5 m, distance du moteur), si je casse le plaquage, la course CONTINUE d'être projetée sans le
+    défenseur battu. Aucun forfait.
+- **Options écartées :**
+  - une course qui sort en touche et une passe que je vois interceptable ne sont pas des options ;
   - une passe vers l'avant n'est jamais proposée (loi 11).
+- **Valeur d'une passe :** la meilleure course du receveur après le vol du ballon (physique du moteur), moins le
+  terrain rendu en reculant.
+- **Interception :** c'est la règle du moteur. Un défenseur placé dans le couloir de la passe (1,2 m + 0,12 m par
+  mètre de passe) peut l'intercepter, mais aucune passe de moins de 3 m ne l'est.
+- **Hypothèses restantes, à calibrer :**
+  - **Horizon :** il va de 1 à 3 s selon la lecture du jeu ; cette conversion est une hypothèse. Sans lecture du jeu
+    connue, l'horizon est de 1 s, et non une valeur moyenne.
+  - **Joueur sans qualités connues :** il est cru du niveau du porteur. Ce cas ne se produit pas en match, puisque tout
+    joueur vu transmet ses qualités.
+  - **Masse :** elle est perçue mais pas utilisée, car le moteur ne l'emploie que pour le plaquage dominant (ballon
+    reculé), pas pour la réussite du plaquage. À projeter avec le ruck qui suit.
 - **Scènes :** les trois choix attendus sortent du calcul :
   - porteur rapide et agile face à un défenseur seul : course décalée ;
   - porteur lourd et lent : course droite au contact ;
   - défenseurs serrés : passe.
-- **Test :** `node server/test-v4-projection.js`, 8 tests. Il vérifie aussi que le code ne lit aucun numéro et ne
-  nomme aucune situation.
+- **Test :** `node server/test-v4-projection.js`, 12 tests. Il vérifie aussi que le code ne lit aucun numéro, ne
+  nomme aucune situation et ne contient aucune valeur supposée.
 - **Limites :**
-  - les qualités d'un défenseur inconnu sont supposées moyennes ;
-  - le receveur d'une passe est supposé moyen quand le passeur ne connaît pas ses qualités ;
   - le soutien et le ruck qui suit ne sont pas projetés ;
-  - la gêne due aux appuis s'applique à tous les défenseurs, y compris ceux qui ne voient pas le changement de direction ;
   - le receveur d'une passe est pris à sa position au lâcher du ballon, pas à la réception.
 - **Prochaine tâche (G84) :** brancher la projection dans `lirePorteur`, derrière l'option de configuration
   `projection: true`, à la place des lectures à seuils, puis mesurer sur 30 graines.
@@ -114,9 +130,9 @@ Le moteur reste seul juge du résultat. Le crochet, la percussion, la glisse dé
 - **Bilan :** le jeu à la main devient nettement plus dangereux. Mais **les coups de pied disparaissent** : le porteur
   décide à chaque instant entre courir et passer, et le moteur n'a plus l'occasion de choisir un coup de pied.
   L'option ne peut donc pas devenir la valeur par défaut en l'état.
-- **Prochaine tâche (G85) :** évaluer les coups de pied sur la même échelle (mètres attendus).
-  - Terrain gagné au point de chute projeté, selon la portée et la précision du botteur.
-  - Moins la valeur d'une possession rendue, pondérée par la chance de la récupérer (contestation, couverture adverse
-    vue).
-  - Plus, en fin de match, la valeur des points ou du temps.
+- **Mesure à refaire :** les chiffres ci-dessus datent de la première version, celle qui avait des valeurs supposées.
+- **Prochaine tâche (G85) :** projeter aussi les coups de pied.
+  - Le vol et le point de chute se calculent avec la portée et la précision du BOTTEUR.
+  - Qui arrive le premier au ballon se calcule avec les vitesses des joueurs vus, à la manière d'une passe.
+  - Il n'y aura aucune valeur forfaitaire de possession.
   - On remplace ainsi les lectures à seuils de dégagement, de petit coup de pied, de passe au pied et de drop.

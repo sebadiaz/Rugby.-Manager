@@ -349,9 +349,10 @@ function lirePorteurParProjection(b, s, profile, playbook) {
   const adv = Object.values(b.opponents).filter(visibleJouable);
   const partenaires = Object.entries(b.teammates)
     .filter(([, m]) => m.age <= 0.55 && m.available !== false && !m.kickOffside && Number.isInteger(m.numero))
-    .map(([id, m]) => ({ id, numero: m.numero, x: m.lastSeen.x, y: m.lastSeen.y }));
+    .map(([id, m]) => ({ id, numero: m.numero, x: m.lastSeen.x, y: m.lastSeen.y, vitesse: m.qualites && m.qualites.vitesse, car: m.qualites || null }));
+  // Les qualités des joueurs vus (perception) : aucune valeur supposée.
   const options = evaluerOptionsPorteur({ moi: { x: me.x, y: me.y, vitesse: me.vitesse, car: me.car }, sens,
-    defenseurs: adv.map((d) => ({ x: d.lastSeen.x, y: d.lastSeen.y })), partenaires });
+    defenseurs: adv.map((d) => ({ x: d.lastSeen.x, y: d.lastSeen.y, vitesse: d.qualites && d.qualites.vitesse, plaquage: d.qualites && d.qualites.plaquage })), partenaires });
   // Personnalité : l'attrait de GARDER le ballon (égoïsme / altruisme, G46) déforme la valeur des courses, comme ailleurs.
   const traits = lireTraits(me.car);
   const garde = decalage(traits.egoisme, K_EGOISME) - decalage(traits.altruisme, K_ALTRUISME);

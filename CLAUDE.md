@@ -13,6 +13,10 @@ moteur, vérifier cette liste :
   3. Une décision est-elle prise PAR le joueur (jamais pour lui par une fonction centrale qui désigne qui fait quoi) ? (sinon : refuser)
   4. Le résultat d'une action est-il décidé par le moteur selon les lois et les caractéristiques, jamais écrit par l'agent ? (sinon : refuser)
   5. Un coup de pouce sur une statistique (« pour que ça ressemble à ») est-il évité ? (on calibre les gestes, pas les résultats)
+  6. Aucune valeur SUPPOSÉE ou FORFAITAIRE dans la décision (« défenseur moyen supposé », « 8 m après un plaquage cassé »,
+     « valeur d'une possession », seuils « si isolé à 5 m » ou « si surnombre ») ? Ce sont les CARACTÉRISTIQUES des joueurs
+     (le décideur et ceux qu'il voit) et la physique du moteur qui font la différence (décision du propriétaire,
+     29 novembre 2026 : « je ne veux rien de scripté »). Voir docs/SIMULATION_V4/21_EVALUATION_DES_OPTIONS.md.
 Si une solution rapide viole l'un de ces points, ne pas la livrer : la dire à l'utilisateur et proposer une version
 sans script. Les réglages d'ingénierie (poids, seuils) sont des HYPOTHÈSES à calibrer, jamais des vérités de jeu.
 Voir aussi docs/SIMULATION_V4/16_PERSONNALITE_DES_AGENTS.md (personnalités : même règle).
