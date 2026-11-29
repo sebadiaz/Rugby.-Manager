@@ -1,6 +1,6 @@
 # 21 — Évaluer ses options au lieu d'empiler des déclencheurs
 
-> **Statut : conception (29 novembre 2026), rien de codé.** Écrite après le retrait de G78 (crochet) et G80 (défense
+> **Statut : conception (29 novembre 2026) ; G83 (module de projection, preuve sur scénarios) codé, non branché sur le match.** Écrite après le retrait de G78 (crochet) et G80 (défense
 > glissée), que le propriétaire a jugés scriptés : « Arrête de bidouiller, ça revient à tout scripter. »
 
 ## 1. Le problème
@@ -57,3 +57,34 @@ Le moteur reste seul juge du résultat. Le crochet, la percussion, la glisse dé
   valeurs générales.
 - **Ensuite seulement :** brancher le module sur `lirePorteur` derrière une option de configuration, mesurer sur
   30 graines, puis remplacer une à une les lectures à seuils.
+
+## 5. G83 fait : ce que montre la preuve
+
+- **Module :** `engine/ai/projection.js`. Ce module est pur : il ne garde aucun état, ne tire aucun hasard, et rien ne
+  l'appelle encore.
+- **Physique de la projection :**
+  - le porteur court dans cinq directions, les mêmes pour tous (−40°, −20°, 0°, 20°, 40°), à sa vitesse du moteur ;
+  - chaque défenseur vu le poursuit ;
+  - le contact a lieu à 1,5 m ;
+  - quand le porteur change de direction, ses appuis (agilité) freinent la poursuite. C'est un modèle physique, pas une
+    règle de situation.
+- **Valeur d'une course :** le terrain pris, plus 8 m × la chance estimée de casser le plaquage (formule du moteur,
+  plaqueur supposé moyen), moins une possession si la course finit en touche.
+- **Valeur d'une passe :**
+  - elle vaut moins une possession si un défenseur peut couper la trajectoire pendant le vol ;
+  - sinon, c'est la meilleure course du receveur après le vol, moins le terrain perdu en reculant ;
+  - une passe vers l'avant n'est jamais proposée (loi 11).
+- **Scènes :** les trois choix attendus sortent du calcul :
+  - porteur rapide et agile face à un défenseur seul : course décalée ;
+  - porteur lourd et lent : course droite au contact ;
+  - défenseurs serrés : passe.
+- **Test :** `node server/test-v4-projection.js`, 8 tests. Il vérifie aussi que le code ne lit aucun numéro et ne
+  nomme aucune situation.
+- **Limites :**
+  - les qualités d'un défenseur inconnu sont supposées moyennes ;
+  - le receveur d'une passe est supposé moyen quand le passeur ne connaît pas ses qualités ;
+  - le soutien et le ruck qui suit ne sont pas projetés ;
+  - la gêne due aux appuis s'applique à tous les défenseurs, y compris ceux qui ne voient pas le changement de direction ;
+  - le receveur d'une passe est pris à sa position au lâcher du ballon, pas à la réception.
+- **Prochaine tâche (G84) :** brancher la projection dans `lirePorteur`, derrière l'option de configuration
+  `projection: true`, à la place des lectures à seuils, puis mesurer sur 30 graines.
