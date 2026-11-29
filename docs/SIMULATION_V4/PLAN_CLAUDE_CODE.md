@@ -460,6 +460,21 @@ Ces trois tâches étendent l'architecture **individuelle** des tâches G04–G2
   G56 porteur avant ; G57 mêlée et sortie ; G58 touche et maul ; G59 transitions ; G60 fatigue ; G61 instrumentation des
   décisions ; G62 validation 6/7/8 sur 30 graines.
 
+### RM4-G77 à G82 — Les centres (G77 fait) (spécification : `20_CENTRES.md`)
+- **Règle :** aucun profil « 12 passeur / 13 perforateur » imposé ; caractéristiques, gestes maîtrisés, perception.
+- **Tâches :** G77 duel au contact (agilité, puissance, équilibre du porteur) ; G78 façon de perforer choisie par le porteur ;
+  G79 deuxième ouvreur ; G80 défense glissée choisie par le défenseur ; G81 aptitude calculée ; G82 validation 30 graines.
+
+### RM4-G71 à G76 — Le 5 de devant (G71 fait) (spécification : `19_CINQ_DE_DEVANT.md`)
+- **Règle :** aucun comportement ni résultat par numéro ; corps, caractéristiques, perception. Pas de bagarre (loi 9).
+- **Tâches :** G71 poids au regroupement par la masse et le déblayage (fait) ; G72 percussion qui fixe ; G73 premier attaquant ;
+  G74 poussée en mêlée ; G75 courage défensif ; G76 validation 1 à 5 sur 30 graines.
+
+### RM4-G63 à G70 — Demis et talonneur (G63, G64 faits) (spécification : `18_DEMIS_ET_TALONNEUR.md`)
+- **Règle :** aucun comportement par numéro ; caractéristiques individuelles, gestes maîtrisés, perception.
+- **Tâches :** G63 pénalité jouée vite (fait) ; G64 drop décidé par le porteur (fait) ; G65 sortie de regroupement ;
+  G66 coups de pied d'attaque ; G67 feinte de passe ; G68 montée sur le joueur dangereux ; G69 talonneur ; G70 commandement.
+
 ### RM4-G45 à G52 — Personnalité des agents (G45, G46, G47 sang-froid du porteur et concentration, G48, G49, G52 valeurs initiales faits) (spécification : `16_PERSONNALITE_DES_AGENTS.md`)
 
 - **Règle :** rien n'est scripté (règle permanente en tête de `CLAUDE.md`). Une personnalité règle la FAÇON de décider (décalages bornés sur des choix déjà existants) ; elle ne crée aucun rôle, ne désigne personne, ne décide aucun résultat.

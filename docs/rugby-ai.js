@@ -624,6 +624,7 @@ class AgentContext {
       for (const [id, e] of Object.entries(obs.vus.opponents)) m.opponents[id] = Object.assign({}, e, { seenAt: t });
       if (obs.vus.ruck) m.ruck = Object.assign({}, obs.vus.ruck, { seenAt: t }); else if (obs.phase !== 'RUCK') m.ruck = null;
       m.phase = obs.phase; m.possession = obs.possession; m.score = obs.score ? { A: obs.score.A, B: obs.score.B } : null;
+      if (Number.isFinite(obs.dureeMatch)) m.dureeMatch = obs.dureeMatch; // la durée du match est connue de tous (tableau d'affichage)
     }
     // Proprioception : on connaît toujours sa propre position exacte.
     if (comm) {
@@ -669,7 +670,7 @@ class AgentContext {
       ruck: this.mem.ruck ? { ballAvailable: this.mem.ruck.ballAvailable, defendersCommitted: this.mem.ruck.defendersCommitted,
         attackersCommitted: this.mem.ruck.attackersCommitted ?? 0,
         age: +(t - this.mem.ruck.seenAt).toFixed(3), confidence: +clamp01(mem === 0 ? 1 : 1 - (t - this.mem.ruck.seenAt) / mem).toFixed(3) } : null,
-      phase: this.mem.phase, possession: this.mem.possession, score: this.mem.score,
+      phase: this.mem.phase, possession: this.mem.possession, score: this.mem.score, dureeMatch: this.mem.dureeMatch ?? null,
       heard: this.heard.map((h) => ({ id: h.id, from: h.from, kind: h.kind, toId: h.toId, phaseId: h.phaseId, age: +(t - h.heardAt).toFixed(3), confidence: h.confidence, replyTo: h.replyTo })),
       omniscient: !!this.params.omniscient,
     };
@@ -1156,6 +1157,7 @@ const REFERENCE = 60;
 const C_GRATTAGE = 0.6;      // envie de contester au sol : × (1 ± 0,6 × écart)
 const C_ARRIVEE_RUCK = 0.4;  // engagement au ruck offensif
 const C_SOUTIEN = 0.5;       // soutien du porteur
+const C_DEBLAYAGE = 0.3;     // goût de nettoyer le regroupement : un bon déblayeur sait que sa place est là (doc 19)
 const BORNES = [0.4, 1.6];
 
 const nombre = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -1169,7 +1171,8 @@ const facteur = (v, c) => {
 // Profil de préférences déformé par les aptitudes du joueur. Renvoie le MÊME objet si rien ne change.
 function appliquerAptitudes(profil, car) {
   if (!profil || !car) return profil;
-  const fg = facteur(car.grattage, C_GRATTAGE), fa = facteur(car.arriveeRuck, C_ARRIVEE_RUCK), fs = facteur(car.courseSoutien, C_SOUTIEN);
+  const fg = facteur(car.grattage, C_GRATTAGE), fs = facteur(car.courseSoutien, C_SOUTIEN);
+  const fa = Math.max(BORNES[0], Math.min(BORNES[1], facteur(car.arriveeRuck, C_ARRIVEE_RUCK) * facteur(car.deblayage, C_DEBLAYAGE)));
   if (fg === 1 && fa === 1 && fs === 1) return profil;
   const out = Object.assign({}, profil);
   if (typeof profil.contest === 'number') out.contest = profil.contest * fg;
@@ -1178,7 +1181,7 @@ function appliquerAptitudes(profil, car) {
   return out;
 }
 
-module.exports = { appliquerAptitudes, facteur, REFERENCE, C_GRATTAGE, C_ARRIVEE_RUCK, C_SOUTIEN };
+module.exports = { appliquerAptitudes, facteur, REFERENCE, C_GRATTAGE, C_ARRIVEE_RUCK, C_SOUTIEN, C_DEBLAYAGE };
 
   };
   defs["facts.js"] = function (module, exports, require) {
@@ -2684,6 +2687,30 @@ function lirePetitPied(b, me, sens, adv, distanceBut, course) {
   return { action: 'KICK_CHIP', cibleX: cible.x, cibleY: cible.y, score: 8 + 2 * Math.min(3, tDef - tMoi + 0.1) + (distanceBut <= 25 ? 2 : 0) };
 }
 
+// DROP-GOAL (lois 8.1e et 8.28) : le porteur se voit à portée et dans un angle jouable, avec le temps de lâcher le ballon
+// (aucun défenseur sur lui) ; il estime SA chance selon sa précision et sa portée au pied. L'envie dépend du
+// match tel qu'il le lit au tableau : trois points qui égalisent ou font passer devant dans le dernier quart d'un
+// match serré valent beaucoup ; ailleurs, l'essai reste le but et le drop ne sort que d'une attaque bloquée.
+// Un joueur qui ne maîtrise pas le geste ne l'envisage jamais. Le moteur tranche la réussite (_executerDrop).
+function lireDrop(b, me, sens, distanceBut, pression) {
+  if (!me.gestes || !(me.gestes.drop >= 1) || !me.car) return null;
+  const lateral = Math.abs(me.y - LARGEUR / 2);
+  const portee = 22 + 0.25 * (me.car.distancePied ?? 50); // 47 m pour un pied de 100, 37 m pour 60
+  if (distanceBut < 8 || distanceBut > portee || pression < 3) return null;
+  const angle = Math.atan2(lateral, Math.max(distanceBut, 1)) * 180 / Math.PI;
+  if (angle > 40) return null;
+  // Chance PERÇUE (une estimation du joueur, pas le résultat) : distance, angle, précision et temps devant le défenseur.
+  const chance = clamp((1 - Math.hypot(distanceBut, lateral) / 60 - angle / 120) * (0.55 + (me.car.precisionPied - 60) / 80)
+    * clamp((pression - 2) / 4, 0.5, 1), 0, 0.95);
+  const ecart = b.score ? (b.agent.team === 'A' ? b.score.A - b.score.B : b.score.B - b.score.A) : 0;
+  const duree = Number.isFinite(b.dureeMatch) && b.dureeMatch > 0 ? b.dureeMatch : 4800;
+  const finDeMatch = b.t >= duree * 0.8;
+  // Trois points qui changent le résultat : derrière de 1 à 3, à égalité, ou devant de 1 à 2 (passer à plus d'un essai transformé = 3+ points d'avance).
+  const decisif = finDeMatch && ecart >= -3 && ecart <= 2;
+  const score = 10 * chance * (decisif ? 1.6 : 0.6) + (decisif ? 6 : 0) + (me.gestes.drop - 1);
+  return { action: 'KICK', kick: 'DROP', score, chance };
+}
+
 function lirePassePied(b, s, me, sens, adv, distanceBut, course) {
   const n = b.agent.numero;
   // Savoir-faire du joueur (gestes maîtrisés) ; repli sur l'ancien seuil si les caractéristiques sont absentes.
@@ -2828,6 +2855,8 @@ function lirePorteur(b, s, profile, playbook) {
   if (passePied) options.push({ ...passePied, score: passePied.score + audace });
   const petitPied = lirePetitPied(b, me, sens, adv, distanceBut, course);
   if (petitPied) options.push({ ...petitPied, score: petitPied.score + audace });
+  const drop = lireDrop(b, me, sens, distanceBut, pression);
+  if (drop) options.push(drop);
   // Sang-froid (RM4-G47) : sous la valeur neutre, le jugement se brouille quand l'adversaire est proche. Le bruit est déterministe
   // (graine du match, identifiant du joueur, instant, option), nul à 50 ou plus et réduit quand le joueur est loin de tout défenseur.
   const amplitude = amplitudeBruit(traits.sangFroid, clamp((pression - 2.5) / 6, 0, 1));
@@ -2862,7 +2891,7 @@ function receveurPrefere(b, s, profile, playbook) {
   return opts.length ? opts[0].vers : null;
 }
 
-module.exports = { lirePorteur, lirePetitPied, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, visibleJouable, espaceDevant, lireCouverture };
+module.exports = { lirePorteur, lirePetitPied, lireDrop, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, visibleJouable, espaceDevant, lireCouverture };
 
   };
   defs["penalty-choice.js"] = function (module, exports, require) {
@@ -2899,11 +2928,24 @@ function choixPenalite(b, pen, playbook = {}) {
   const toucheValeur = lancer <= 7 ? 1.9 * prefMaul : lancer <= 15 ? 1.4 * prefMaul : lancer <= 22 ? 1.0 * prefMaul
     : 0.5 + 0.025 * Math.min(gain, dl - 5);
 
-  // Jeu rapide : quand la défense perçue entre la marque et l'en-but, à moins de 15 m, est clairsemée
-  // (défenseurs encore au sol, partis au ruck ou en repli), tant que la ligne n'est pas trop loin.
-  const devant = Object.values(b.opponents).filter((o) => o.age <= 1.5 && (o.lastSeen.x - pen.x) * sens >= -2
-    && Math.hypot(o.lastSeen.x - pen.x, o.lastSeen.y - pen.y) <= 15).length;
-  const rapide = 0.6 + (devant <= 4 && dl <= 45 ? 1.6 : 0) - (dl > 60 ? 1 : 0);
+  // Jeu rapide : on joue tout de suite quand la défense N'EST PAS EN PLACE — peu de défenseurs déjà repliés à leur
+  // distance (7 à 22 m devant la marque) et répartis sur la largeur (à 25 m de part et d'autre) : les autres sont encore
+  // collés au regroupement, au sol ou en train de reculer, et on les prend de vitesse. Le joueur le plus proche de la
+  // marque (souvent le 9) tape (moteur). N'importe où sur le terrain, c'est même surtout une arme du milieu de terrain ;
+  // dans sa propre moitié, jouer vite expose à une contre-attaque près de sa ligne : malus croissant (jusqu'à -1,2 dans
+  // ses 22 m). Avant, l'option exigeait d'être à moins de 45 m de l'en-but, où les poteaux l'emportaient presque
+  // toujours : aucune pénalité n'était jouée vite (0 en 240 min de jeu GOAP).
+  const enPlace = Object.values(b.opponents).filter((o) => {
+    if (o.age > 1.5) return false;
+    const devantM = (o.lastSeen.x - pen.x) * sens;
+    return devantM >= 7 && devantM <= 22 && Math.abs(o.lastSeen.y - pen.y) <= 25;
+  }).length;
+  const chezSoi = Math.max(0, Math.min(1, (dl - 50) / 30));
+  // Bonus seulement si presque PERSONNE n'est replacé (0 ou 1), et seulement dans la moitié adverse : au coup de sifflet,
+  // la défense est presque toujours encore autour du regroupement, et un bonus plus large faisait jouer vite plus d'une
+  // pénalité sur deux (54 %) — invraisemblable ; ordre de grandeur supposé en pratique : de l'ordre d'une sur dix (hypothèse non sourcée,
+  // à vérifier sur les matchs des docs 11-14).
+  const rapide = 0.6 + (enPlace <= 1 && dl <= 50 ? 1.2 : 0) - 1.2 * chezSoi;
 
   const ecart = b.score ? (team === 'A' ? b.score.A - b.score.B : b.score.B - b.score.A) : 0;
   const fin = b.t > 4800 * 0.75;
@@ -3037,7 +3079,7 @@ function observe(state, agent, params) {
     t, agent: { team: moi.team, numero: moi.numero },
     self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, vitesse: moi.vitesseCourante || 0,
       auSol: moi.auSol > 0, sinBin: moi.sinBin > 0, sensAttaque: moi.sensAttaque },
-    phase: state.phase, possession: state.possession, score: state.score,
+    phase: state.phase, possession: state.possession, score: state.score, dureeMatch: state.dureeMatch,
     vus,
   };
 }

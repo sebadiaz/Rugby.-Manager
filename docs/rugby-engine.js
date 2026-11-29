@@ -194,6 +194,13 @@
     grattage:      [45, 62, 45, 40, 40, 62, 78, 55, 35, 25, 20, 40, 35, 20, 30],
     arriveeRuck:   [45, 55, 45, 50, 50, 66, 76, 62, 60, 35, 35, 50, 45, 35, 35],
     courseSoutien: [40, 50, 40, 45, 45, 58, 72, 68, 65, 55, 60, 55, 60, 60, 65],
+    // Technique de déblayage (doc 19) : entrer bas et lié, sortir le contestataire, tenir le regroupement. Le 5 de devant en fait
+    // son métier (« tâches ingrates ») ; les trois-quarts beaucoup moins. Hypothèses à calibrer.
+    deblayage:     [72, 64, 72, 70, 70, 64, 58, 64, 35, 30, 30, 48, 42, 30, 35],
+    // DUEL AU CONTACT (doc 20, G77). Agilité : appuis, changements de direction qui empêchent le plaqueur de bien se placer.
+    // Équilibre : rester debout et avancer au contact, casser un plaquage. Hypothèses à calibrer.
+    agilite:       [35, 40, 35, 35, 35, 48, 55, 50, 72, 70, 78, 62, 68, 78, 72],
+    equilibre:     [70, 65, 70, 62, 62, 66, 62, 70, 50, 50, 55, 66, 62, 55, 55],
   };
   // MORPHOLOGIE d'un joueur GÉNÉRÉ (doc 15 § 3.1) : taille (cm) et masse (kg) moyennes du profil de son poste de formation
   // (ordres de grandeur du rugby d'élite), autour desquelles chaque joueur varie (écart-type 4 cm et 6 kg). Des DONNÉES de
@@ -231,7 +238,8 @@
           discipline: PROFILS[n].discipline,
           couloir: COULOIR_BASE[n],
           // Données du joueur généré (explicites) ; un joueur de club ne les a pas et les tire de ses propres attributs.
-          caracteristiques: { grattage: defautJeuAuSol('grattage', n), arriveeRuck: defautJeuAuSol('arriveeRuck', n), courseSoutien: defautJeuAuSol('courseSoutien', n) },
+          caracteristiques: { grattage: defautJeuAuSol('grattage', n), arriveeRuck: defautJeuAuSol('arriveeRuck', n), courseSoutien: defautJeuAuSol('courseSoutien', n),
+            deblayage: defautJeuAuSol('deblayage', n), agilite: defautJeuAuSol('agilite', n), equilibre: defautJeuAuSol('equilibre', n) },
           // Profil morphologique du joueur généré (moyennes du poste ; chaque joueur varie autour).
           morphoProfil: morphoProfil(n),
         };
@@ -546,7 +554,11 @@
   // Dérivation depuis les attributs PROPRES du joueur (aucun numéro lu).
   const deriveJeuAuSol = (cle, j) => cle === 'grattage' ? 0.4 * j.plaquage + 0.3 * j.puissance + 0.3 * j.decision - 8
     : cle === 'arriveeRuck' ? 0.5 * j.vitesse + 0.3 * j.endurance + 0.2 * j.decision
+      : cle === 'deblayage' ? 0.45 * j.puissance + 0.35 * j.plaquage + 0.2 * j.endurance - 5
+      : cle === 'agilite' ? 0.7 * j.vitesse + 0.3 * j.decision - 5
+      : cle === 'equilibre' ? 0.6 * j.puissance + 0.2 * j.plaquage + 0.2 * j.endurance
       : 0.4 * j.vitesse + 0.3 * j.endurance + 0.3 * j.decision; // courseSoutien
+  // `attributsPropres` : null pour un joueur généré, sinon les attributs propres d'où dériver le jeu au sol.
   function caracteristiquesDetaillees(j, explicites, tirage, attributsPropres, defautsMorpho) {
     const e = explicites || {};
     const v = (cle, derivee) => (typeof e[cle] === 'number' ? borne(e[cle]) : borne(derivee));
@@ -559,9 +571,12 @@
       precisionPied: v('precisionPied', j.jeuPied * 0.9 + j.adresse * 0.1),
       piedRasant: v('piedRasant', j.jeuPied),
       distancePied: v('distancePied', j.jeuPied),
-      grattage: v('grattage', attributsPropres ? deriveJeuAuSol('grattage', j) : defautJeuAuSol('grattage', j.numero)),
-      arriveeRuck: v('arriveeRuck', attributsPropres ? deriveJeuAuSol('arriveeRuck', j) : defautJeuAuSol('arriveeRuck', j.numero)),
-      courseSoutien: v('courseSoutien', attributsPropres ? deriveJeuAuSol('courseSoutien', j) : defautJeuAuSol('courseSoutien', j.numero)),
+      grattage: v('grattage', attributsPropres ? deriveJeuAuSol('grattage', attributsPropres) : defautJeuAuSol('grattage', j.numero)),
+      arriveeRuck: v('arriveeRuck', attributsPropres ? deriveJeuAuSol('arriveeRuck', attributsPropres) : defautJeuAuSol('arriveeRuck', j.numero)),
+      courseSoutien: v('courseSoutien', attributsPropres ? deriveJeuAuSol('courseSoutien', attributsPropres) : defautJeuAuSol('courseSoutien', j.numero)),
+      deblayage: v('deblayage', attributsPropres ? deriveJeuAuSol('deblayage', attributsPropres) : defautJeuAuSol('deblayage', j.numero)),
+      agilite: v('agilite', attributsPropres ? deriveJeuAuSol('agilite', attributsPropres) : defautJeuAuSol('agilite', j.numero)),
+      equilibre: v('equilibre', attributsPropres ? deriveJeuAuSol('equilibre', attributsPropres) : defautJeuAuSol('equilibre', j.numero)),
     };
     // Morphologie (cm, kg) : hors de l'échelle 0-100, donc pas de `v()` (qui borne) ; explicite > défaut calculé ailleurs.
     const mesure = (cle, lo, hi, defaut) => (typeof e[cle] === 'number' && Number.isFinite(e[cle]) ? Math.max(lo, Math.min(hi, e[cle])) : defaut);
@@ -585,6 +600,8 @@
       passeAuPied: g('passeAuPied', niveauGeste(car.precisionPied, 65, 78, 90)),
       petitPied: g('petitPied', niveauGeste(car.piedRasant, 60, 75, 88)),
       passeLongue: g('passeLongue', niveauGeste(car.longueurPasse, 60, 75, 88)),
+      // Drop (loi 8.28) : lâcher le ballon, le frapper au rebond, en pleine action. Précision au pied du joueur.
+      drop: g('drop', niveauGeste(car.precisionPied, 66, 78, 88)),
     };
   }
   // PERSONNALITÉ INITIALE (RM4-G52, docs/SIMULATION_V4/16_PERSONNALITE_DES_AGENTS.md) : chaque joueur reçoit, pour chaque trait non
@@ -652,7 +669,11 @@
     const tirage = graine == null ? null : tirerPersonnalite(graine, j.team, j.numero, c && (c.joueurId != null ? c.joueurId : c.id));
     // Joueur venu avec ses propres attributs (club, remplaçant) : ses valeurs de jeu au sol se dérivent de LUI, pas du maillot.
     const attributsPropres = !!(c && c.vitesse != null && c.plaquage != null);
-    j.car = caracteristiquesDetaillees(j, c && c.caracteristiques, tirage, attributsPropres, defautMorpho(j, c, graine));
+    // Dérivation sur les attributs PROPRES (la config), pas sur ceux du moteur qui portent la forme du jour (±5 tirés à chaque
+    // reprise) : deux joueurs aux mêmes attributs ont le même jeu au sol, quel que soit leur maillot.
+    const source = attributsPropres ? Object.assign({}, j, Object.fromEntries(['vitesse', 'plaquage', 'puissance', 'endurance', 'decision']
+      .filter((k) => typeof c[k] === 'number').map((k) => [k, c[k]]))) : j;
+    j.car = caracteristiquesDetaillees(j, c && c.caracteristiques, tirage, attributsPropres ? source : null, defautMorpho(j, c, graine));
     j.gestes = gestesMaitrises(j.car, c && c.gestes);
     return j;
   }
@@ -1025,14 +1046,26 @@
     return Math.max(0.65, Math.min(1.35, 1 + ecart));
   }
 
-  // Force de poussée d'un joueur dans le maul : les avants (1-8) poussent
-  // nettement plus fort que les arrières ; modulée par le plaquage (contact)
-  // ET l'attribut "puissance" (0-100, cf. profils Mode Club) s'il est fourni
-  // — sinon comportement historique inchangé (puissance neutre = 60).
+  // Avantage du porteur dans le duel au contact, en points de « marge de plaquage » (même échelle que plaquage − vitesse) :
+  // 0,35 par point d'agilité et 0,25 par point d'équilibre au-dessus de la moyenne, borné à ±15. Caractéristiques absentes : 0.
+  function echappeAuContact(j) {
+    const c = j && j.car;
+    if (!c) return 0;
+    const ag = typeof c.agilite === 'number' ? (c.agilite - 55) * 0.35 : 0;
+    const eq = typeof c.equilibre === 'number' ? (c.equilibre - 61) * 0.25 : 0;
+    return Math.max(-15, Math.min(15, ag + eq));
+  }
+
+  // Poids d'un joueur dans un regroupement (ruck, maul). Il venait du NUMÉRO (80 pour un avant, 40 pour un trois-quarts : un
+  // trois-quarts de 105 kg comptait pour moitié, un pilier remplaçant aligné à l'aile pour un ailier). Il vient désormais du
+  // CORPS du joueur (masse : 120 kg ~ 95, 112 kg ~ 80, 91 kg ~ 40, 82 kg ~ 22, mêmes moyennes avants / trois-quarts qu'avant
+  // pour les joueurs générés) et de sa TECHNIQUE de déblayage, en plus de sa puissance et de son plaquage comme avant.
   function forceMaul(j) {
-    const base = j.numero <= 8 ? 80 : 40;
+    const masse = j.car && Number.isFinite(j.car.masse) ? j.car.masse : null;
+    const base = masse == null ? (j.numero <= 8 ? 80 : 40) : Math.max(20, Math.min(105, 40 + (masse - 91.4) * 1.92));
     const puissance = typeof j.puissance === 'number' ? j.puissance : 60;
-    return base + (j.plaquage - 60) * 0.2 + (puissance - 60) * 0.25;
+    const deblayage = j.car && typeof j.car.deblayage === 'number' ? j.car.deblayage : 55;
+    return base + (j.plaquage - 60) * 0.2 + (puissance - 60) * 0.25 + (deblayage - 55) * 0.15;
   }
 
   // --- Chronologie du match (TODO_AUDIT.md P1-52) --------------------------
@@ -2220,6 +2253,9 @@
       this.log('COUP_FRANC', equipe, motif === 'marque'
         ? `Marque, equipe ${equipe} obtient un coup franc et joue rapidement`
         : `Coup franc pour l'equipe ${equipe}, joue rapidement`);
+      // Loi 8.29 : l'équipe qui a obtenu le coup franc ne peut pas marquer de drop avant que le ballon soit mort ou qu'un
+      // adversaire l'ait joué, touché ou ait plaqué le porteur (levée dans tick, cf. _leverInterdictionDrop).
+      this._dropInterditCF = equipe;
       // Loi 20.12 : l'équipe non bénéficiaire recule de 10 m, comme sur pénalité.
       this._lancerJeuRapidePenalite(equipe, position);
     }
@@ -3337,6 +3373,7 @@
       }
       if (action === 'KICK_AGENT') {
         const jeu = this._intentionsAgents.get(porteur.team + porteur.numero).jeu;
+        if (jeu.type === 'DROP') { this._executerDrop(porteur); return; }
         this._tenterCoupDePiedJeu(porteur, jeu.type, jeu.cibleY, (jeu.type === 'PASSE_PIED' || jeu.type === 'CHIP') && Number.isFinite(jeu.cibleX) ? { x: jeu.cibleX, y: jeu.cibleY } : null);
         return;
       }
@@ -3399,8 +3436,11 @@
         // manque est une tentative de plaquage EN PLUS et un porteur qui
         // continue : c'est ce qui remet le volume de plaquages du match dans sa
         // fourchette maintenant que le nombre de regroupements est realiste.
+        // DUEL AU CONTACT (G77, doc 20) : le porteur échappe aussi au plaquage par ses APPUIS (agilité) et le casse par son
+        // ÉQUILIBRE, pas seulement par sa vitesse. Termes CENTRÉS sur la moyenne des joueurs (agilité 55, équilibre 61) : un
+        // porteur moyen n'y gagne ni n'y perd, le taux moyen calibré reste le même ; seuls les profils s'écartent.
         const probaPlaquage = (plongeon ? FACTEUR_PLONGEON : 1)
-          * Math.max(0.80, Math.min(0.95, 0.855 + bonusFraicheur + (defenseurProche.plaquage - this.porteur.vitesse) / 250));
+          * Math.max(0.80, Math.min(0.95, 0.855 + bonusFraicheur + (defenseurProche.plaquage - this.porteur.vitesse - echappeAuContact(this.porteur)) / 250));
         if (this.rng() >= probaPlaquage) {
           // Plaquage manqué : le défenseur reste hors-jeu de contact un court
           // instant, le porteur poursuit sa course sans être inquiété par lui.
@@ -3566,7 +3606,7 @@
         // plupart de leurs plaqueurs, ne subissaient presque plus de plaquage dominant (+1,2 essai par match).
         const masseP = this.porteur.car && this.porteur.car.masse, masseD = defenseurProche.car && defenseurProche.car.masse;
         const ecartMasse = typeof masseP === 'number' && typeof masseD === 'number' ? Math.max(-6, Math.min(6, (masseD - masseP) * 0.2)) : 0;
-        const margePlaquage = defenseurProche.plaquage - this.porteur.vitesse + ecartMasse;
+        const margePlaquage = defenseurProche.plaquage - this.porteur.vitesse - echappeAuContact(this.porteur) + ecartMasse; // G77 : appuis et équilibre
         this.ruckDominant = margePlaquage > 12 && this.rng() < 0.3;
         if (this.ruckDominant) {
           // Plaquage dominant : la défense repousse le porteur (~1,2 m perdus).
@@ -4280,7 +4320,7 @@
           this._compterCourse(porteur);
           this.stats[sauveteur.team].tacklesAttempted++;
           this._statJoueur(sauveteur).tacklesAttempted++;
-          const probaSauvetage = Math.max(0.55, Math.min(0.85, 0.68 + (sauveteur.plaquage - porteur.vitesse) / 250));
+          const probaSauvetage = Math.max(0.55, Math.min(0.85, 0.68 + (sauveteur.plaquage - porteur.vitesse - echappeAuContact(porteur)) / 250)); // G77
           if (this.rng() < probaSauvetage) {
             this.stats[sauveteur.team].tacklesMade++;
             this._statJoueur(sauveteur).tacklesMade++;
@@ -4327,7 +4367,7 @@
         return;
       }
 
-      // Drop-goal (loi 9.A) : dans la zone de tir (8–38 m), l'équipe en
+      // Drop-goal (lois 8.1e et 8.28) : dans la zone de tir (8–38 m), l'équipe en
       // possession peut choisir de travailler le ballon pour son ouvreur, qui
       // tente un drop en jeu courant (ballon lâché qui rebondit puis botté entre
       // les poteaux). Choix tactique rare ; la réussite est calculée comme un
@@ -4343,30 +4383,12 @@
         // dans les dernières minutes d'un match serré (cf. _facteurContexteDrop).
         // Avant, un taux fixe faisait tenter 1,5 drop par match à n'importe quel
         // moment, y compris par les ailiers avec 20 points d'avance.
-        if (porteur.tendance <= 55 && (porteur.jeuPied || 0) >= 60
+        // En mode agents (GOAP), le drop n'est plus tiré au hasard par le moteur : c'est le PORTEUR qui le décide (open-play.js,
+        // lireDrop) et le moteur ne fait qu'en trancher la réussite (_executerDrop).
+        if (this.aiMode !== 'GOAP' && this._dropInterditCF !== this.possession && porteur.tendance <= 55 && (porteur.jeuPied || 0) >= 60
           && distanceButsDrop >= 8 && distanceButsDrop <= 38
           && this.rng() < 0.012 * this._facteurContexteDrop(this.possession) * dt) {
-          const offsetLateralDrop = Math.abs(porteur.y - LARGEUR / 2);
-          const equipe = this.possession;
-          this.stats[equipe].kicks++;
-          this.stats[equipe].dropsTentes++;
-          this._statJoueur(porteur).coupsDePied++;
-          if (this.rng() < probaReussiteTir(distanceButsDrop, offsetLateralDrop, porteur.adresse) * 0.7) {
-            this.stats[equipe].dropsReussis++;
-            this._statJoueur(porteur).pointsAuPied += 3;
-            this.score[equipe] += 3;
-            this.log('DROP_GOAL_REUSSI', equipe, `Drop-goal reussi, equipe ${equipe} +3`);
-            this._nouvelleManche(equipe);
-          } else {
-            this.log('DROP_GOAL_RATE', equipe, `Drop-goal rate, equipe ${equipe}`);
-            // Comme une pénalité au but ratée : le ballon part au-delà de la
-            // ligne d'en-but adverse, remise en 22m pour l'équipe défenseure.
-            const sens = { A: 1, B: -1 };
-            const sensEquipe = sens[equipe];
-            const ligneEssaiAdverse = sensEquipe > 0 ? LONGUEUR : 0;
-            const x22 = ligneEssaiAdverse - sensEquipe * 22;
-            this._nouvelleManche(equipe, x22);
-          }
+          this._executerDrop(porteur);
           return;
         }
       }
@@ -7966,6 +7988,41 @@
       return p;
     }
 
+    // DROP-GOAL (lois 8.1e et 8.28) : ballon lâché, frappé au rebond. Le moteur tranche la réussite selon la distance, l'angle et l'adresse
+    // du botteur, minorée car le geste se fait en pleine action ; un drop raté repart comme une pénalité manquée (renvoi aux 22 m).
+    _executerDrop(porteur) {
+      const sensAttaqueDrop = porteur.sensAttaque;
+      const distanceButsDrop = sensAttaqueDrop > 0 ? (LONGUEUR - porteur.x) : porteur.x;
+      const offsetLateralDrop = Math.abs(porteur.y - LARGEUR / 2);
+      const equipe = this.possession;
+      this.stats[equipe].kicks++;
+      this.stats[equipe].dropsTentes++;
+      this._statJoueur(porteur).coupsDePied++;
+      if (this.rng() < probaReussiteTir(distanceButsDrop, offsetLateralDrop, porteur.adresse) * 0.7) {
+        this.stats[equipe].dropsReussis++;
+        this._statJoueur(porteur).pointsAuPied += 3;
+        this.score[equipe] += 3;
+        this.log('DROP_GOAL_REUSSI', equipe, `Drop-goal reussi, equipe ${equipe} +3`);
+        this._nouvelleManche(equipe);
+      } else {
+        this.log('DROP_GOAL_RATE', equipe, `Drop-goal rate, equipe ${equipe}`);
+        // Comme une pénalité au but ratée : le ballon part au-delà de la
+        // ligne d'en-but adverse, remise en 22m pour l'équipe défenseure.
+        const sens = { A: 1, B: -1 };
+        const sensEquipe = sens[equipe];
+        const ligneEssaiAdverse = sensEquipe > 0 ? LONGUEUR : 0;
+        const x22 = ligneEssaiAdverse - sensEquipe * 22;
+        this._nouvelleManche(equipe, x22);
+      }
+    }
+
+    // Loi 8.29 : l'interdiction du drop après un coup franc tombe quand l'adversaire a le ballon, quand le porteur est plaqué
+    // ou pris en maul (ruck, maul) et quand le ballon est mort (toute autre phase que le jeu courant ou un coup de pied en vol).
+    _leverInterdictionDrop() {
+      const eq = this._dropInterditCF;
+      if (eq && (this.possession !== eq || (this.phase !== 'PORTE' && this.phase !== 'COUP_DE_PIED_JEU'))) this._dropInterditCF = null;
+    }
+
     _facteurContexteDrop(equipe) {
       const adv = equipe === 'A' ? 'B' : 'A';
       const ecart = Math.abs(this.score[equipe] - this.score[adv]);
@@ -8849,6 +8906,7 @@
       // === AGENT_INTENTS_END
       this._libererJoueursDuRuck(dt);
       const r = this._tickInterne(dt);
+      this._leverInterdictionDrop();
       try {
         const b = this._positionBallonCalculee();
         this._ballonAffiche = { x: b.ballonX, y: b.ballonY, n: this._numTick || 0 };
@@ -9606,6 +9664,7 @@
         demande.action === 'RUN'
         || (demande.action === 'PASS' && Number.isInteger(demande.vers) && demande.vers >= 1 && demande.vers <= 15)
         || (demande.action === 'KICK' && ['TOUCHE', 'DEGAGEMENT'].includes(demande.type))
+        || (demande.action === 'KICK' && demande.type === 'DROP' && this._dropInterditCF !== equipe) // loi 8.29
         || (demande.action === 'KICK' && (demande.type === 'PASSE_PIED' || demande.type === 'CHIP') && Number.isFinite(demande.cibleX) && Number.isFinite(demande.cibleY))
       ) ? { action: demande.action, vers: demande.vers, type: demande.type,
         cibleX: Number.isFinite(demande.cibleX) ? demande.cibleX : null,
@@ -9835,7 +9894,7 @@
           chute: this.phase === 'COUP_DE_PIED_JEU' && this.ballonEnVol ? { x: this.cibleCoupDePiedX, y: this.cibleCoupDePiedY,
             reste: Math.max(0, 1 - this.timerPhase / Math.max(0.1, dureeVolCoupDePied(this.typeCoupDePiedJeu,
               Math.hypot(this.cibleCoupDePiedX - this.xCoupDePiedJeu, this.cibleCoupDePiedY - this.yCoupDePiedJeu)))) } : null },
-        tempsMatch: this.tempsMatch, phase: this.phase, possession: this.possession, score: this.score,
+        tempsMatch: this.tempsMatch, dureeMatch: this.dureeMatch, phase: this.phase, possession: this.possession, score: this.score,
         melee: this.melee, maul: this.maul, ruck, statsJoueurs: this.statsJoueurs,
         // Pénalité sifflée en attente du choix : signal public de l'arbitre (marque, bénéficiaire, capitaine).
         penalite: this.penaliteChoix ? { equipe: this.penaliteChoix.equipe, x: this.penaliteChoix.x, y: this.penaliteChoix.y,
@@ -9972,5 +10031,5 @@
   return { MatchEngine, Referee, LONGUEUR, LARGEUR, creerRng, distance, DEFAULT_CONFIG, fusionnerConfig, TRAITS_PERSONNALITE, inattention, probaEchappeVersAvant,
     tirerSauteurPondere, forceTouche, probaVolTouche, COEF_LISIBILITE_TOUCHE,
     effetPousseeMelee, dureeSortieRuck, GAIN_SERVICE_RAPIDE_RUCK,
-    CHRONOLOGIE_MAX, TYPES_CHRONOLOGIE, organiserAvantsRuck };
+    CHRONOLOGIE_MAX, TYPES_CHRONOLOGIE, organiserAvantsRuck, forceMaul, echappeAuContact };
 });
