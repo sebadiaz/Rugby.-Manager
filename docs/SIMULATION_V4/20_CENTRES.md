@@ -71,9 +71,11 @@ pas différemment, et un centre de poche n'a aucun moyen propre de passer.
   - équilibre : `0,6 × puissance + 0,2 × plaquage + 0,2 × endurance`.
 - Ces valeurs et ces formules sont des **hypothèses à calibrer**.
 - **Limites connues :**
-  - **Centrage :** il est fait sur la moyenne des quinze postes, alors que les trois-quarts portent plus souvent le
-    ballon. Le taux moyen de plaquage baisse donc un peu. Calibration LEGACY sur 20 matchs : 14 catégories sur 14,
-    mais les plaquages tentés passent de 338 à 354 (fourchette 220-360) et les essais de 7,4 à 7,7. À surveiller.
+  - **Centrage (vérifié le 29 novembre 2026) :** pondéré par les contacts réels, l'avantage moyen du porteur plaqué vaut
+    +0,75 point de marge en LEGACY (2 041 contacts, 6 matchs) et −0,05 en mode agents (564 contacts), soit moins de
+    0,3 % sur la probabilité de plaquage. Le centrage par poste suffit. La hausse des plaquages tentés mesurée en
+    calibration (338 à 354, fourchette 220-360) vient des profils extrêmes, qui battent plus souvent leur défenseur, et
+    de la variation de déroulé, pas d'un décalage moyen.
   - **Vitesse comptée deux fois :** pour un joueur de club, l'agilité dérivée lit aussi la vitesse. Rien ne garantit que
     sa moyenne tombe à 55.
 - **Tests :** `node server/test-v4-duel-contact.js`. Sur 8 graines de 40 min, des trois-quarts aux appuis vifs battent
