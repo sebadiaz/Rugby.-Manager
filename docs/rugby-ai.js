@@ -1906,6 +1906,26 @@ function candidatsDefense(b, s, pb, jeuCourant) {
   const glisse = (bal.y - ref.y) * 0.6 / (1 + 1.5 * exposition);
   const yTenu = arretee ? ref.y : ref.y + glisse;
   out.push({ id: 'HOLD_LINE', priority: 60, target: { x: xTenu, y: yTenu }, vmax: Math.abs(bal.y - ref.y) <= 15 ? 1 : 0.85, reason: 'ligne alignée sur ' + voisins.length + ' voisin(s) observé(s)' });
+  // DÉFENSE GLISSÉE (G80, doc 20) : choix du défenseur, pas une consigne d'équipe. Je vois plus d'attaquants que de défenseurs
+  // à mon extérieur, et un partenaire juste à mon intérieur qui peut prendre mon vis-à-vis : je glisse d'un cran vers
+  // l'extérieur, aligné sur ma ligne (un recul d'1 m a été mesuré : il ouvrait l'intérieur). Jamais quand le porteur est sur moi (c'est
+  // le plaquage qui prime) ; l'amplitude est bornée (4 m) et suit ma lecture du jeu. Une version « je prends l'homme en
+  // plus » qui vidait la ligne a été retirée (cf. lireAttaqueAdverse) : ici je reste dans la ligne, aligné sur mes voisins.
+  if (jeuCourant && !arretee && s.advPoss && s.onside && P.dist(me, bal) > 8) {
+    const dehors = (y) => (y - me.y) * coteExterieur > 1;
+    const attDehors = Object.values(b.opponents).filter((o) => o.confidence >= 0.3 && dehors(o.lastSeen.y) && Math.abs(o.lastSeen.x - me.x) <= 15).length;
+    const defDehors = Object.values(b.teammates).filter((m) => m.confidence >= 0.3 && m.available !== false && dehors(m.lastSeen.y) && Math.abs(m.lastSeen.x - xTenu) <= 8).length;
+    const interieur = Object.values(b.teammates).some((m) => m.confidence >= 0.3 && m.available !== false
+      && (me.y - m.lastSeen.y) * coteExterieur >= 2 && (me.y - m.lastSeen.y) * coteExterieur <= 10 && Math.abs(m.lastSeen.x - me.x) <= 5);
+    const surnombre = attDehors - defDehors;
+    if (surnombre >= 1 && interieur) {
+      const lecture = (me.car && typeof me.car.lectureJeu === 'number' ? me.car.lectureJeu : 50) / 100;
+      const pas = Math.min(4, (1.5 + 1.2 * surnombre) * (0.6 + 0.6 * lecture));
+      const y = P.clamp(me.y + coteExterieur * pas, 2, P.LARGEUR - 2); // d'un cran depuis OÙ JE SUIS (pas depuis le poste nominal)
+      out.push({ id: 'DRIFT_OUT', priority: 61 + Math.min(6, 2 * surnombre), target: { x: xTenu, y }, vmax: 1,
+        reason: `défense glissée : ${attDehors} attaquant(s) contre ${defDehors} défenseur(s) à mon extérieur, mon intérieur couvre` });
+    }
+  }
   if (s.phase === 'RUCK' && s.advPoss && s.onside) for (const c of candidatsGardeRuck(b, s, ligneX, sens)) out.push(c);
   // CLOSE_GAP : plus grand intervalle observé près de moi, si je suis le mieux placé parmi ceux que je vois.
   const bords = arretee ? [{ id: 'touche0', x: ligneX, y: 0, numero: 0 }, { id: 'touche70', x: ligneX, y: P.LARGEUR, numero: 0 }] : [];

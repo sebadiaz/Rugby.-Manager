@@ -1,6 +1,6 @@
 # 20 — Les centres (12 et 13)
 
-> **Statut : spécification du propriétaire (29 novembre 2026), découpée en tâches RM4-G77 à G82 ; G77 et G78 (crochet) codés.**
+> **Statut : spécification du propriétaire (29 novembre 2026), découpée en tâches RM4-G77 à G82 ; G77, G78 (crochet) et G80 codés.**
 > Objectif : que les centres perforent la ligne de trois façons (puissance, appuis, technique de passe) selon CE QU'ILS
 > SONT, défendent bien et lisent la défense glissée. Aucun comportement par numéro.
 
@@ -51,7 +51,7 @@ pas différemment, et un centre de poche n'a aucun moyen propre de passer.
 | G77 | **Duel au contact :** la réussite du plaquage lit aussi l'agilité du porteur (appuis) et son équilibre (casser le plaquage) ; la puissance n'y entre qu'à travers l'équilibre (dérivé de la puissance pour un joueur de club) et la masse (déjà lue au plaquage dominant). Termes centrés sur la moyenne de la population : le taux moyen reste celui calibré. Caractéristiques `agilite` et `equilibre` créées (défaut du poste de formation pour un joueur généré, dérivées des attributs propres pour un joueur de club). | fait |
 | G78 | **Le porteur choisit sa façon de perforer** selon ses gestes maîtrisés et ce qu'il voit : crochet ou changement d'appuis face à un défenseur isolé, percussion face à un défenseur plus léger, passe après contact quand un soutien arrive. | crochet fait (§ 6) ; percussion et passe après contact existent déjà (moteur et chistera) |
 | G79 | **Deuxième ouvreur :** le joueur au bon jeu au pied et à la bonne vision qui reçoit en premier relais envisage le pied (touche, coup de pied pour l'ailier) ; réutilise les lectures du 10 (doc 18) sans lire le numéro. | à faire |
-| G80 | **Défense glissée** comme choix du défenseur : il glisse vers l'extérieur quand il voit un surnombre adverse au large et un partenaire intérieur qui couvre son vis-à-vis ; ce n'est pas un ordre collectif. | à faire |
+| G80 | **Défense glissée** comme choix du défenseur : il glisse vers l'extérieur quand il voit un surnombre adverse au large et un partenaire intérieur qui couvre son vis-à-vis ; ce n'est pas un ordre collectif. | fait (§ 7) |
 | G81 | **Aptitude calculée** de premier ou second centre, affichée dans l'interface (à partir de la passe, de la vision, du pied, de la vitesse, des appuis et de la masse), sans effet direct sur le jeu. | à faire |
 | G82 | **Validation sur 30 graines :** gabarits différents (centre lourd, agile, de poche) pour des façons de perforer différentes (défenseurs battus, défenseurs fixés, passes après contact), sans quota. | à faire |
 
@@ -99,3 +99,26 @@ pas différemment, et un centre de poche n'a aucun moyen propre de passer.
   - Ils subissaient moins de contacts (642 contre 737), mais franchissaient moins (36 contre 45) et marquaient moins
     d'essais (9 contre 16), sur 8 graines de 40 min.
   - L'amplitude reste donc tirée de la vitesse.
+
+## 7. G80 en détail (défense glissée choisie par le défenseur)
+
+- **Candidat de placement `DRIFT_OUT`** (`candidatsDefense`) : en jeu courant, la défense étant en jeu, le défenseur
+  glisse si les trois conditions suivantes sont réunies.
+  - Il voit plus d'attaquants que de défenseurs à son extérieur.
+  - Un partenaire juste à son intérieur, de 2 à 10 m, peut prendre son vis-à-vis.
+  - Le porteur est à plus de 8 m de lui. Plus près, c'est le plaquage qui prime.
+- **Ce qu'il fait :** il glisse d'un cran vers l'extérieur depuis sa position actuelle, et non depuis son poste
+  nominal, en restant aligné sur sa ligne. Le pas va jusqu'à 4 m ; il augmente avec le surnombre vu et la lecture du
+  jeu du défenseur.
+- **Priorité :** 61 à 67, juste au-dessus de « tenir la ligne » (60) et sous le plaquage. Aucun ordre collectif.
+- **Mesure (24 matchs de 20 min en mode agents, mêmes graines) :**
+
+  | Version | Franchissements | Défenseurs battus | Essais | Glissement |
+  |---|---|---|---|---|
+  | Avant | 6,3 ± 0,5 | 9,1 ± 0,7 | 1,1 ± 0,2 | — |
+  | Après | 6,0 ± 0,6 | 8,7 ± 0,7 | 0,8 ± 0,2 | 395 s·joueur par match |
+
+  Le glissement est fréquent et visible. Les écarts sur les franchissements, les défenseurs battus et les essais
+  restent dans le bruit statistique.
+- **Variante retirée :** glisser en reculant d'1 m ouvrait l'intérieur (franchissements 7,2, défenseurs battus 10,6).
+- **Tests :** `node server/test-v4-defense-reading.js`.
