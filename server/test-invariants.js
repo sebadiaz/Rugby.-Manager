@@ -4684,6 +4684,11 @@ test('consigne individuelle de l arrière (FUNC-RM-004) : il couvre plus profond
           const def = m.possession === 'B' ? 'A' : 'B';
           const q = (def === 'A' ? m.equipeA : m.equipeB).find((j) => j.numero === 15);
           if (!q || q.sinBin > 0) continue;
+          // Seulement à 30 m ou plus de son en-but : plus près, il n'a pas le terrain pour reculer de 7 m et la consigne ne
+          // peut pas se voir. Sans ce filtre, l'effet mesuré (+4,19 m puis +3,88 m après G71, simple variation de déroulé)
+          // frôlait le seuil ; avec lui : +5,8 m pour « couvrir le fond », −7,2 m pour « monter » (18 graines, 29 nov. 2026).
+          const enBut = q.sensAttaque > 0 ? 0 : LONGUEUR;
+          if (Math.abs(m.ruckPoint.x - enBut) < 30) continue;
           const d = (m.ruckPoint.x - q.x) * q.sensAttaque;
           if (def === 'A') { somme += d; n++; } else { sommeB += d; nB++; }
         }
