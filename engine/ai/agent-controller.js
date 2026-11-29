@@ -28,7 +28,7 @@ const { factsFromBeliefs, buildPlannerActions, feasibleActions } = require('./ac
 const { deriveSituation, profilePour } = require('./goals.js');
 const { PAR_NOM } = require('./actions.js');
 const { individualPlacement } = require('./individual-placement.js');
-const { lirePorteur, receveurPrefere } = require('./open-play.js');
+const { lirePorteur, lirePorteurParProjection, receveurPrefere } = require('./open-play.js');
 const { LineoutMind } = require('./lineout-call.js');
 const { choixPenalite } = require('./penalty-choice.js');
 const { ScrumMind } = require('./scrum-call.js');
@@ -85,6 +85,7 @@ class GoalBasedRugbyAgent {
     this.usePlacement = options.placement === true; // opt-in : le placement individuel conduit le joueur hors plan
     this.placement = null;
     this.openPlay = options.openPlay === true;
+    this.projection = options.projection === true; // G84 : le porteur choisit course ou passe par projection (doc 21)
     // Placement des défenseurs pendant le ruck décidé par l'agent (G54) ; false rétablit le créneau du moteur.
     this.ruckAgents = options.ruckAgents !== false;
     this.carrierDecision = null;
@@ -239,7 +240,7 @@ class GoalBasedRugbyAgent {
       this.plan = null;
     }
     if (this.openPlay) {
-      this.carrierDecision = lirePorteur(beliefs, sit, this.profile, this.playbook);
+      this.carrierDecision = (this.projection ? lirePorteurParProjection : lirePorteur)(beliefs, sit, this.profile, this.playbook);
       if (this.carrierDecision) this._push('OPEN_PLAY_CHOSEN', t, { goal: this.goal, ...this.carrierDecision });
     }
     if (this.usePlacement) {

@@ -67,5 +67,33 @@ test('rien n\'est scripté : le module ne lit aucun numéro et ne contient aucun
   assert.ok(!/numero|isole|surnombre|crochet|percussion/i.test(src), 'aucun numéro ni aucune situation nommée dans le code');
 });
 
+// G84 — branchement dans la décision du porteur (option d'agent `projection: true`).
+const { lirePorteurParProjection } = require('../engine/ai/open-play.js');
+const { deriveSituation } = require('../engine/ai/goals.js');
+function croyancesPorteur(moi, { mates = {}, opps = {} } = {}) {
+  const fiche = ([n, x, y]) => ({ numero: n, lastSeen: { x, y }, age: 0.1, confidence: 1, vx: 0, vy: 0, available: true, threat: 0.5 });
+  return {
+    t: 700, agent: { team: 'A', numero: 12 }, phase: 'PORTE', possession: 'A', score: { A: 0, B: 0 }, heard: [],
+    self: Object.assign({ sensAttaque: 1, available: true, grounded: false, jeuPied: 40 }, moi),
+    ball: { lastSeen: { x: moi.x, y: moi.y }, age: 0.1, state: 'HELD', owner: 'A12' },
+    teammates: Object.fromEntries(Object.entries(mates).map(([id, v]) => [id, fiche(v)])),
+    opponents: Object.fromEntries(Object.entries(opps).map(([id, v]) => [id, fiche(v)])), ruck: null,
+  };
+}
+test('G84 : branchée, la projection donne la décision du porteur (passe vers un partenaire en retrait quand la ligne est serrée)', () => {
+  const b = croyancesPorteur({ x: 50, y: 35, vitesse: 70, car: { agilite: 60, equilibre: 60 } },
+    { mates: { A13: [13, 47, 44] }, opps: { B12: [12, 54, 33], B13: [13, 54, 37], B10: [10, 56, 35] } });
+  const d = lirePorteurParProjection(b, deriveSituation(b), {}, {});
+  assert.ok(d && d.projection, 'décision issue de la projection');
+  assert.strictEqual(d.action, 'PASS');
+  assert.strictEqual(d.vers, 13);
+});
+test('G84 : même scène, porteur agile et rapide face à un seul défenseur -> course décalée demandée au moteur (bornée ±3)', () => {
+  const b = croyancesPorteur({ x: 50, y: 35, vitesse: 90, car: { agilite: 85, equilibre: 60 } }, { opps: { B12: [12, 56, 35], B13: [13, 70, 10] } });
+  const d = lirePorteurParProjection(b, deriveSituation(b), {}, {});
+  assert.strictEqual(d.action, 'RUN');
+  assert.ok(Math.abs(d.decalage) > 0 && Math.abs(d.decalage) <= 3);
+});
+
 console.log(`\n${nb - echecs}/${nb} tests OK`);
 if (echecs) process.exit(1);

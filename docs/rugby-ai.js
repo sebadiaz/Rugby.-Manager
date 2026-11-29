@@ -712,7 +712,7 @@ const { factsFromBeliefs, buildPlannerActions, feasibleActions } = require('./ac
 const { deriveSituation, profilePour } = require('./goals.js');
 const { PAR_NOM } = require('./actions.js');
 const { individualPlacement } = require('./individual-placement.js');
-const { lirePorteur, receveurPrefere } = require('./open-play.js');
+const { lirePorteur, lirePorteurParProjection, receveurPrefere } = require('./open-play.js');
 const { LineoutMind } = require('./lineout-call.js');
 const { choixPenalite } = require('./penalty-choice.js');
 const { ScrumMind } = require('./scrum-call.js');
@@ -769,6 +769,7 @@ class GoalBasedRugbyAgent {
     this.usePlacement = options.placement === true; // opt-in : le placement individuel conduit le joueur hors plan
     this.placement = null;
     this.openPlay = options.openPlay === true;
+    this.projection = options.projection === true; // G84 : le porteur choisit course ou passe par projection (doc 21)
     // Placement des défenseurs pendant le ruck décidé par l'agent (G54) ; false rétablit le créneau du moteur.
     this.ruckAgents = options.ruckAgents !== false;
     this.carrierDecision = null;
@@ -923,7 +924,7 @@ class GoalBasedRugbyAgent {
       this.plan = null;
     }
     if (this.openPlay) {
-      this.carrierDecision = lirePorteur(beliefs, sit, this.profile, this.playbook);
+      this.carrierDecision = (this.projection ? lirePorteurParProjection : lirePorteur)(beliefs, sit, this.profile, this.playbook);
       if (this.carrierDecision) this._push('OPEN_PLAY_CHOSEN', t, { goal: this.goal, ...this.carrierDecision });
     }
     if (this.usePlacement) {
@@ -2891,7 +2892,39 @@ function receveurPrefere(b, s, profile, playbook) {
   return opts.length ? opts[0].vers : null;
 }
 
-module.exports = { lirePorteur, lirePetitPied, lireDrop, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, visibleJouable, espaceDevant, lireCouverture };
+// PROJECTION (G84, doc 21) : le porteur choisit entre ses courses et ses passes en PROJETANT ce qu'il perçoit (projection.js),
+// sans lecture à seuils. Les gestes au pied (et la chistera) restent lus par lirePorteur tant qu'ils n'ont pas été repris
+// par la projection : leurs scores ne sont pas sur la même échelle (mètres attendus). Activé par l'option d'agent
+// `projection: true` ; désactivé par défaut (le match ne change pas sans elle).
+const { evaluerOptionsPorteur } = require('./projection.js');
+function lirePorteurParProjection(b, s, profile, playbook) {
+  if (s.phase !== 'PORTE' || !s.aLeBallon || !s.available || !s.onside || s.ball.age > 0.35) return null;
+  const ancienne = lirePorteur(b, s, profile, playbook);
+  if (ancienne && (ancienne.action === 'KICK' || ancienne.chistera)) return ancienne;
+  const me = b.self, sens = s.sens;
+  const adv = Object.values(b.opponents).filter(visibleJouable);
+  const partenaires = Object.entries(b.teammates)
+    .filter(([, m]) => m.age <= 0.55 && m.available !== false && !m.kickOffside && Number.isInteger(m.numero))
+    .map(([id, m]) => ({ id, numero: m.numero, x: m.lastSeen.x, y: m.lastSeen.y }));
+  const options = evaluerOptionsPorteur({ moi: { x: me.x, y: me.y, vitesse: me.vitesse, car: me.car }, sens,
+    defenseurs: adv.map((d) => ({ x: d.lastSeen.x, y: d.lastSeen.y })), partenaires });
+  // Personnalité : l'attrait de GARDER le ballon (égoïsme / altruisme, G46) déforme la valeur des courses, comme ailleurs.
+  const traits = lireTraits(me.car);
+  const garde = decalage(traits.egoisme, K_EGOISME) - decalage(traits.altruisme, K_ALTRUISME);
+  for (const o of options) if (o.action === 'RUN') o.valeur += garde;
+  options.sort((p, q) => q.valeur - p.valeur);
+  const choix = options[0];
+  if (!choix) return null;
+  if (choix.action === 'PASS') {
+    const rec = partenaires.find((p) => p.id === choix.vers);
+    return rec ? { action: 'PASS', vers: rec.numero, options, age: s.ball.age, score: choix.valeur, projection: true } : null;
+  }
+  // Direction de course -> demande latérale au moteur (le moteur avance à 6 m/s de composante avant ; bornée à ±3).
+  const decal = clamp(6 * Math.tan((choix.angle * Math.PI) / 180), -3, 3);
+  return { action: 'RUN', decalage: decal, options, age: s.ball.age, score: choix.valeur, projection: true };
+}
+
+module.exports = { lirePorteurParProjection, lirePorteur, lirePetitPied, lireDrop, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, visibleJouable, espaceDevant, lireCouverture };
 
   };
   defs["penalty-choice.js"] = function (module, exports, require) {

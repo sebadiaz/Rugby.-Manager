@@ -1,6 +1,6 @@
 # 21 — Évaluer ses options au lieu d'empiler des déclencheurs
 
-> **Statut : conception (29 novembre 2026) ; G83 (module de projection, preuve sur scénarios) codé, non branché sur le match.** Écrite après le retrait de G78 (crochet) et G80 (défense
+> **Statut : conception (29 novembre 2026) ; G83 (module de projection) codé ; G84 branché derrière l'option `projection: true`, désactivée par défaut.** Écrite après le retrait de G78 (crochet) et G80 (défense
 > glissée), que le propriétaire a jugés scriptés : « Arrête de bidouiller, ça revient à tout scripter. »
 
 ## 1. Le problème
@@ -88,3 +88,35 @@ Le moteur reste seul juge du résultat. Le crochet, la percussion, la glisse dé
   - le receveur d'une passe est pris à sa position au lâcher du ballon, pas à la réception.
 - **Prochaine tâche (G84) :** brancher la projection dans `lirePorteur`, derrière l'option de configuration
   `projection: true`, à la place des lectures à seuils, puis mesurer sur 30 graines.
+
+## 6. G84 : branchement derrière une option (désactivée par défaut)
+
+- **Code :** `lirePorteurParProjection` (`open-play.js`), activée par l'option d'agent `projection: true`, par exemple
+  `configGOAP({}, { agent: { projection: true } })`.
+- **Partage des décisions :**
+  - le porteur choisit entre ses courses et ses passes par la projection ;
+  - les coups de pied et la chistera restent lus par l'ancienne lecture, faute d'être encore sur la même échelle de
+    valeur ;
+  - la direction de course choisie devient une demande latérale au moteur, bornée à ±3.
+- **Mesure (30 graines de 20 min en mode agents, mêmes graines, ± erreur type) :**
+
+  | Par match | Sans | Avec projection |
+  |---|---|---|
+  | Essais | 1,2 ± 0,2 | 2,1 ± 0,2 |
+  | Points | 11,6 ± 1,0 | 16,9 ± 1,4 |
+  | Franchissements | 6,6 ± 0,6 | 7,7 ± 0,6 |
+  | Courses | 74,8 ± 2,1 | 83,8 ± 2,5 |
+  | Rucks | 60,9 ± 2,0 | 71,6 ± 2,4 |
+  | Plaquages | 83,6 ± 2,3 | 93,6 ± 2,7 |
+  | Passes | 108,2 ± 3,9 | 74,5 ± 3,3 |
+  | Coups de pied | 9,6 ± 0,6 | **1,1 ± 0,2** |
+
+- **Bilan :** le jeu à la main devient nettement plus dangereux. Mais **les coups de pied disparaissent** : le porteur
+  décide à chaque instant entre courir et passer, et le moteur n'a plus l'occasion de choisir un coup de pied.
+  L'option ne peut donc pas devenir la valeur par défaut en l'état.
+- **Prochaine tâche (G85) :** évaluer les coups de pied sur la même échelle (mètres attendus).
+  - Terrain gagné au point de chute projeté, selon la portée et la précision du botteur.
+  - Moins la valeur d'une possession rendue, pondérée par la chance de la récupérer (contestation, couverture adverse
+    vue).
+  - Plus, en fin de match, la valeur des points ou du temps.
+  - On remplace ainsi les lectures à seuils de dégagement, de petit coup de pied, de passe au pied et de drop.
