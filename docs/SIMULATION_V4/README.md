@@ -31,6 +31,8 @@
 
 **Le 5 de devant 1 à 5 (spécification du propriétaire, G71 codé) :** [`19_CINQ_DE_DEVANT.md`](19_CINQ_DE_DEVANT.md). Puissance au regroupement venue du corps et de la technique de déblayage (plus du numéro), percussions qui fixent, premier attaquant, poussée en mêlée, courage défensif.
 
+**Les centres 12 et 13 (spécification du propriétaire, à coder) :** [`20_CENTRES.md`](20_CENTRES.md). Perforer par la puissance, les appuis ou la passe selon ce que le joueur est ; deuxième ouvreur ; défense glissée choisie par le défenseur.
+
 ## Décision d'architecture : **30 agents individuels, pas d'IA collective**
 
 **Fait autorité :** [`07_AGENT_INDIVIDUEL_PLACEMENT.md`](07_AGENT_INDIVIDUEL_PLACEMENT.md).

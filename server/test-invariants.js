@@ -1236,7 +1236,11 @@ test('un maul penetrant avance vraiment, et un pack dominant le pousse plus loin
   // lourd a A, les mauls de B (pack leger) entraient dans la meme moyenne, et
   // l'ecart mesure sortait a l'envers (8,69 m contre 10,68 m). On filtre donc
   // sur maul.equipePossession, et on prend le sens du maul lui-meme.
-  function avanceeMaul(config, graines, equipe) {
+  // `depuisTouche` : ne compter que les mauls LANCÉS sur touche (le maul pénétrant). Les mauls de jeu courant se forment au
+  // hasard d'un contact (taux par contact, cf. _tickPorte), à 2-3 m, et leur nombre varie d'un déroulé à l'autre : mêlés à
+  // la moyenne, ils la faisaient basculer sous le seuil sans que le maul lancé change (5,73 -> 5,58 m sur ces graines quand
+  // le poids au regroupement est passé du numéro à la masse, G71, alors que les mauls de jeu courant passaient de 24 à 39).
+  function avanceeMaul(config, graines, equipe, depuisTouche) {
     let total = 0, n = 0;
     for (const seed of graines) {
       const m = new MatchEngine(seed, 4800, config);
@@ -1244,7 +1248,7 @@ test('un maul penetrant avance vraiment, et un pack dominant le pousse plus loin
       for (let t = 0; t < 4800; t += 0.2) {
         m.tick(0.2);
         if (m.phase === 'MAUL' && phaseAvant !== 'MAUL' && m.maul) {
-          cur = (!equipe || m.maul.equipePossession === equipe)
+          cur = (!equipe || m.maul.equipePossession === equipe) && (!depuisTouche || phaseAvant === 'TOUCHE')
             ? { x0: m.maul.x, sens: m.maul.sens, xFin: m.maul.x } : null;
         } else if (m.phase !== 'MAUL' && phaseAvant === 'MAUL' && cur) {
           total += (cur.xFin - cur.x0) * cur.sens; n++; cur = null;
@@ -1260,7 +1264,7 @@ test('un maul penetrant avance vraiment, et un pack dominant le pousse plus loin
   //    Seuil a 4 m, sous la valeur mesuree sur le moteur livre (7,44 m sur 59
   //    mauls) avec de la marge, et tres au-dessus de l'ancienne (2,88 m sur ces
   //    memes graines, 2,38 m sur 20 matchs).
-  const avance = avanceeMaul(undefined, graines);
+  const avance = avanceeMaul(undefined, graines, null, true);
   assert.ok(avance >= 4,
     `un maul n avance que de ${avance.toFixed(2)} m (mesure avant correctif : 2,38 m ; `
     + `repere reel 5 a 15 m) : le maul penetrant n existe pas`);
