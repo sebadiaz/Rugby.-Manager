@@ -1,6 +1,6 @@
 # 20 — Les centres (12 et 13)
 
-> **Statut : spécification du propriétaire (29 novembre 2026), découpée en tâches RM4-G77 à G82 ; G77 codé.**
+> **Statut : spécification du propriétaire (29 novembre 2026), découpée en tâches RM4-G77 à G82 ; G77 et G78 (crochet) codés.**
 > Objectif : que les centres perforent la ligne de trois façons (puissance, appuis, technique de passe) selon CE QU'ILS
 > SONT, défendent bien et lisent la défense glissée. Aucun comportement par numéro.
 
@@ -49,7 +49,7 @@ pas différemment, et un centre de poche n'a aucun moyen propre de passer.
 | Tâche | Contenu | Statut |
 |---|---|---|
 | G77 | **Duel au contact :** la réussite du plaquage lit aussi l'agilité du porteur (appuis) et son équilibre (casser le plaquage) ; la puissance n'y entre qu'à travers l'équilibre (dérivé de la puissance pour un joueur de club) et la masse (déjà lue au plaquage dominant). Termes centrés sur la moyenne de la population : le taux moyen reste celui calibré. Caractéristiques `agilite` et `equilibre` créées (défaut du poste de formation pour un joueur généré, dérivées des attributs propres pour un joueur de club). | fait |
-| G78 | **Le porteur choisit sa façon de perforer** selon ses gestes maîtrisés et ce qu'il voit : crochet ou changement d'appuis face à un défenseur isolé, percussion face à un défenseur plus léger, passe après contact quand un soutien arrive. | à faire |
+| G78 | **Le porteur choisit sa façon de perforer** selon ses gestes maîtrisés et ce qu'il voit : crochet ou changement d'appuis face à un défenseur isolé, percussion face à un défenseur plus léger, passe après contact quand un soutien arrive. | crochet fait (§ 6) ; percussion et passe après contact existent déjà (moteur et chistera) |
 | G79 | **Deuxième ouvreur :** le joueur au bon jeu au pied et à la bonne vision qui reçoit en premier relais envisage le pied (touche, coup de pied pour l'ailier) ; réutilise les lectures du 10 (doc 18) sans lire le numéro. | à faire |
 | G80 | **Défense glissée** comme choix du défenseur : il glisse vers l'extérieur quand il voit un surnombre adverse au large et un partenaire intérieur qui couvre son vis-à-vis ; ce n'est pas un ordre collectif. | à faire |
 | G81 | **Aptitude calculée** de premier ou second centre, affichée dans l'interface (à partir de la passe, de la vision, du pied, de la vitesse, des appuis et de la masse), sans effet direct sur le jeu. | à faire |
@@ -80,3 +80,22 @@ pas différemment, et un centre de poche n'a aucun moyen propre de passer.
     sa moyenne tombe à 55.
 - **Tests :** `node server/test-v4-duel-contact.js`. Sur 8 graines de 40 min, des trois-quarts aux appuis vifs battent
   111 défenseurs, contre 78 pour des appuis lourds.
+
+## 6. G78 en détail (crochet décidé par le porteur)
+
+- **Geste :** `gestes.crochet`, de 0 à 3, explicite ou déduit de l'agilité (seuils 58, 70 et 82). À 0, le crochet n'est
+  jamais une option.
+- **Lecture** (`lireCrochet`) : il faut les quatre conditions suivantes.
+  - Un seul défenseur est vu devant, entre 1,5 et 7 m, dans le couloir du porteur.
+  - Ce défenseur est isolé : aucun partenaire à lui à moins de 5 m.
+  - Il y a de l'herbe libre du côté opposé à son épaule.
+  - Le crochet ne part jamais vers la touche.
+- **Amplitude :** elle suit l'agilité, de 1,5 à 3 m/s latéraux. Le moteur tranche le duel.
+- **Mesure (24 matchs de 20 min en mode agents) :**
+  - le crochet décidé reste rare (0,7 s de course par match), car une défense en ligne laisse peu de défenseurs isolés ;
+  - aucun écart significatif : défenseurs battus 9,1 ± 0,7 contre 8,9 ± 0,6, passes 105 ± 4 contre 109 ± 5.
+- **Essai retiré :** l'amplitude du crochet automatique du moteur a été tirée de l'agilité au lieu de la vitesse.
+  - Les trois-quarts aux appuis vifs couraient de côté.
+  - Ils subissaient moins de contacts (642 contre 737), mais franchissaient moins (36 contre 45) et marquaient moins
+    d'essais (9 contre 16), sur 8 graines de 40 min.
+  - L'amplitude reste donc tirée de la vitesse.

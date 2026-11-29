@@ -156,6 +156,27 @@ function lireDrop(b, me, sens, distanceBut, pression) {
   return { action: 'KICK', kick: 'DROP', score, chance };
 }
 
+// CROCHET (G78, doc 20) : un seul défenseur VU devant moi (1,5 à 7 m, dans mon couloir), isolé (aucun partenaire à lui à
+// moins de 5 m), et de l'herbe libre sur le côté opposé à son épaule : je change d'appuis pour l'éliminer. Seul un joueur
+// qui maîtrise le geste (agilité) l'envisage ; l'amplitude suit son agilité. Le moteur tranche le duel (echappeAuContact).
+function lireCrochet(me, sens, adv, course) {
+  if (!me.gestes || !(me.gestes.crochet >= 1) || !me.car) return null;
+  const devant = adv.filter((d) => { const av = (d.lastSeen.x - me.x) * sens; return av >= 1.5 && av <= 7 && Math.abs(d.lastSeen.y - me.y) < 4; });
+  if (devant.length !== 1) return null;
+  const d = devant[0];
+  if (adv.some((o) => o !== d && dist(o.lastSeen, d.lastSeen) < 5)) return null;
+  const amplitude = clamp(1.5 + (me.car.agilite - 55) / 30, 1.5, 3);
+  // Les deux côtés sont lus ; celui opposé à l'épaule du défenseur est préféré à espace égal (il est plus dur à refermer).
+  const epaule = me.y >= d.lastSeen.y ? 1 : -1;
+  const cotes = [epaule, -epaule].filter((c) => me.y + c * 6 >= 3 && me.y + c * 6 <= LARGEUR - 3) // jamais vers la touche
+    .map((c) => ({ c, air: espaceDevant({ x: me.x, y: me.y + c * 3 }, sens, adv, 17, 0.35) - (c === epaule ? 0 : 2) }))
+    .sort((p, q) => q.air - p.air);
+  if (!cotes.length) return null;
+  const cote = cotes[0].c, air = cotes[0].air;
+  if (air < course + 2) return null;
+  return { action: 'RUN', decalage: cote * amplitude, crochet: true, score: air + 1.5 * me.gestes.crochet };
+}
+
 function lirePassePied(b, s, me, sens, adv, distanceBut, course) {
   const n = b.agent.numero;
   // Savoir-faire du joueur (gestes maîtrisés) ; repli sur l'ancien seuil si les caractéristiques sont absentes.
@@ -302,6 +323,8 @@ function lirePorteur(b, s, profile, playbook) {
   if (petitPied) options.push({ ...petitPied, score: petitPied.score + audace });
   const drop = lireDrop(b, me, sens, distanceBut, pression);
   if (drop) options.push(drop);
+  const crochet = lireCrochet(me, sens, adv, course);
+  if (crochet) options.push({ ...crochet, score: crochet.score + gardeLeBallon });
   // Sang-froid (RM4-G47) : sous la valeur neutre, le jugement se brouille quand l'adversaire est proche. Le bruit est déterministe
   // (graine du match, identifiant du joueur, instant, option), nul à 50 ou plus et réduit quand le joueur est loin de tout défenseur.
   const amplitude = amplitudeBruit(traits.sangFroid, clamp((pression - 2.5) / 6, 0, 1));
@@ -319,7 +342,7 @@ function lirePorteur(b, s, profile, playbook) {
   if (choix.action === 'KICK_PASS') return { action: 'KICK', kick: 'PASSE_PIED', cibleX: choix.cibleX, cibleY: choix.cibleY, vers: choix.vers,
     options, pression, course, age: s.ball.age, score: choix.score };
   // Laisser le jeu de phase et ses consignes décider dans les lectures serrées.
-  if (choix.action === 'RUN' && (choix.decalage == null || pression < 6 || distanceBut > 25)) return null;
+  if (choix.action === 'RUN' && !choix.crochet && (choix.decalage == null || pression < 6 || distanceBut > 25)) return null;
   return { ...choix, options, pression, course, age: s.ball.age };
 }
 
@@ -336,4 +359,4 @@ function receveurPrefere(b, s, profile, playbook) {
   return opts.length ? opts[0].vers : null;
 }
 
-module.exports = { lirePorteur, lirePetitPied, lireDrop, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, visibleJouable, espaceDevant, lireCouverture };
+module.exports = { lirePorteur, lirePetitPied, lireDrop, lireCrochet, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, visibleJouable, espaceDevant, lireCouverture };
