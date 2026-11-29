@@ -1906,26 +1906,6 @@ function candidatsDefense(b, s, pb, jeuCourant) {
   const glisse = (bal.y - ref.y) * 0.6 / (1 + 1.5 * exposition);
   const yTenu = arretee ? ref.y : ref.y + glisse;
   out.push({ id: 'HOLD_LINE', priority: 60, target: { x: xTenu, y: yTenu }, vmax: Math.abs(bal.y - ref.y) <= 15 ? 1 : 0.85, reason: 'ligne alignée sur ' + voisins.length + ' voisin(s) observé(s)' });
-  // DÉFENSE GLISSÉE (G80, doc 20) : choix du défenseur, pas une consigne d'équipe. Je vois plus d'attaquants que de défenseurs
-  // à mon extérieur, et un partenaire juste à mon intérieur qui peut prendre mon vis-à-vis : je glisse d'un cran vers
-  // l'extérieur, aligné sur ma ligne (un recul d'1 m a été mesuré : il ouvrait l'intérieur). Jamais quand le porteur est sur moi (c'est
-  // le plaquage qui prime) ; l'amplitude est bornée (4 m) et suit ma lecture du jeu. Une version « je prends l'homme en
-  // plus » qui vidait la ligne a été retirée (cf. lireAttaqueAdverse) : ici je reste dans la ligne, aligné sur mes voisins.
-  if (jeuCourant && !arretee && s.advPoss && s.onside && P.dist(me, bal) > 8) {
-    const dehors = (y) => (y - me.y) * coteExterieur > 1;
-    const attDehors = Object.values(b.opponents).filter((o) => o.confidence >= 0.3 && dehors(o.lastSeen.y) && Math.abs(o.lastSeen.x - me.x) <= 15).length;
-    const defDehors = Object.values(b.teammates).filter((m) => m.confidence >= 0.3 && m.available !== false && dehors(m.lastSeen.y) && Math.abs(m.lastSeen.x - xTenu) <= 8).length;
-    const interieur = Object.values(b.teammates).some((m) => m.confidence >= 0.3 && m.available !== false
-      && (me.y - m.lastSeen.y) * coteExterieur >= 2 && (me.y - m.lastSeen.y) * coteExterieur <= 10 && Math.abs(m.lastSeen.x - me.x) <= 5);
-    const surnombre = attDehors - defDehors;
-    if (surnombre >= 1 && interieur) {
-      const lecture = (me.car && typeof me.car.lectureJeu === 'number' ? me.car.lectureJeu : 50) / 100;
-      const pas = Math.min(4, (1.5 + 1.2 * surnombre) * (0.6 + 0.6 * lecture));
-      const y = P.clamp(me.y + coteExterieur * pas, 2, P.LARGEUR - 2); // d'un cran depuis OÙ JE SUIS (pas depuis le poste nominal)
-      out.push({ id: 'DRIFT_OUT', priority: 61 + Math.min(6, 2 * surnombre), target: { x: xTenu, y }, vmax: 1,
-        reason: `défense glissée : ${attDehors} attaquant(s) contre ${defDehors} défenseur(s) à mon extérieur, mon intérieur couvre` });
-    }
-  }
   if (s.phase === 'RUCK' && s.advPoss && s.onside) for (const c of candidatsGardeRuck(b, s, ligneX, sens)) out.push(c);
   // CLOSE_GAP : plus grand intervalle observé près de moi, si je suis le mieux placé parmi ceux que je vois.
   const bords = arretee ? [{ id: 'touche0', x: ligneX, y: 0, numero: 0 }, { id: 'touche70', x: ligneX, y: P.LARGEUR, numero: 0 }] : [];
@@ -2731,27 +2711,6 @@ function lireDrop(b, me, sens, distanceBut, pression) {
   return { action: 'KICK', kick: 'DROP', score, chance };
 }
 
-// CROCHET (G78, doc 20) : un seul défenseur VU devant moi (1,5 à 7 m, dans mon couloir), isolé (aucun partenaire à lui à
-// moins de 5 m), et de l'herbe libre sur le côté opposé à son épaule : je change d'appuis pour l'éliminer. Seul un joueur
-// qui maîtrise le geste (agilité) l'envisage ; l'amplitude suit son agilité. Le moteur tranche le duel (echappeAuContact).
-function lireCrochet(me, sens, adv, course) {
-  if (!me.gestes || !(me.gestes.crochet >= 1) || !me.car) return null;
-  const devant = adv.filter((d) => { const av = (d.lastSeen.x - me.x) * sens; return av >= 1.5 && av <= 7 && Math.abs(d.lastSeen.y - me.y) < 4; });
-  if (devant.length !== 1) return null;
-  const d = devant[0];
-  if (adv.some((o) => o !== d && dist(o.lastSeen, d.lastSeen) < 5)) return null;
-  const amplitude = clamp(1.5 + (me.car.agilite - 55) / 30, 1.5, 3);
-  // Les deux côtés sont lus ; celui opposé à l'épaule du défenseur est préféré à espace égal (il est plus dur à refermer).
-  const epaule = me.y >= d.lastSeen.y ? 1 : -1;
-  const cotes = [epaule, -epaule].filter((c) => me.y + c * 6 >= 3 && me.y + c * 6 <= LARGEUR - 3) // jamais vers la touche
-    .map((c) => ({ c, air: espaceDevant({ x: me.x, y: me.y + c * 3 }, sens, adv, 17, 0.35) - (c === epaule ? 0 : 2) }))
-    .sort((p, q) => q.air - p.air);
-  if (!cotes.length) return null;
-  const cote = cotes[0].c, air = cotes[0].air;
-  if (air < course + 2) return null;
-  return { action: 'RUN', decalage: cote * amplitude, crochet: true, score: air + 1.5 * me.gestes.crochet };
-}
-
 function lirePassePied(b, s, me, sens, adv, distanceBut, course) {
   const n = b.agent.numero;
   // Savoir-faire du joueur (gestes maîtrisés) ; repli sur l'ancien seuil si les caractéristiques sont absentes.
@@ -2898,8 +2857,6 @@ function lirePorteur(b, s, profile, playbook) {
   if (petitPied) options.push({ ...petitPied, score: petitPied.score + audace });
   const drop = lireDrop(b, me, sens, distanceBut, pression);
   if (drop) options.push(drop);
-  const crochet = lireCrochet(me, sens, adv, course);
-  if (crochet) options.push({ ...crochet, score: crochet.score + gardeLeBallon });
   // Sang-froid (RM4-G47) : sous la valeur neutre, le jugement se brouille quand l'adversaire est proche. Le bruit est déterministe
   // (graine du match, identifiant du joueur, instant, option), nul à 50 ou plus et réduit quand le joueur est loin de tout défenseur.
   const amplitude = amplitudeBruit(traits.sangFroid, clamp((pression - 2.5) / 6, 0, 1));
@@ -2917,7 +2874,7 @@ function lirePorteur(b, s, profile, playbook) {
   if (choix.action === 'KICK_PASS') return { action: 'KICK', kick: 'PASSE_PIED', cibleX: choix.cibleX, cibleY: choix.cibleY, vers: choix.vers,
     options, pression, course, age: s.ball.age, score: choix.score };
   // Laisser le jeu de phase et ses consignes décider dans les lectures serrées.
-  if (choix.action === 'RUN' && !choix.crochet && (choix.decalage == null || pression < 6 || distanceBut > 25)) return null;
+  if (choix.action === 'RUN' && (choix.decalage == null || pression < 6 || distanceBut > 25)) return null;
   return { ...choix, options, pression, course, age: s.ball.age };
 }
 
@@ -2934,7 +2891,7 @@ function receveurPrefere(b, s, profile, playbook) {
   return opts.length ? opts[0].vers : null;
 }
 
-module.exports = { lirePorteur, lirePetitPied, lireDrop, lireCrochet, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, visibleJouable, espaceDevant, lireCouverture };
+module.exports = { lirePorteur, lirePetitPied, lireDrop, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, visibleJouable, espaceDevant, lireCouverture };
 
   };
   defs["penalty-choice.js"] = function (module, exports, require) {

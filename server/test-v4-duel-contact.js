@@ -1,4 +1,4 @@
-// RM4-G77 et G78 — Duel au contact et crochet (doc 20, centres) : le porteur échappe au plaquage par ses APPUIS (agilité) et le casse par son
+// RM4-G77 — Duel au contact (doc 20, centres) : le porteur échappe au plaquage par ses APPUIS (agilité) et le casse par son
 // ÉQUILIBRE, pas seulement par sa vitesse. Le moteur tranche ; termes centrés sur la moyenne ; aucun numéro lu.
 'use strict';
 const assert = require('assert');
@@ -49,37 +49,6 @@ test('tendance en match : des trois-quarts aux bons appuis battent plus de défe
   }
   console.log(`     défenseurs battus par A sur 8 graines (40 min) : appuis vifs ${vifs}, appuis lourds ${lourds}`);
   assert.ok(vifs > lourds * 1.2, 'vifs > lourds de plus de 20 %');
-});
-
-// G78 — CROCHET décidé par le porteur (open-play.lireCrochet).
-const { lireCrochet } = require('../engine/ai/open-play.js');
-const vu = (x, y) => ({ lastSeen: { x, y }, age: 0.1, vx: 0, vy: 0 });
-const porteur = (agilite, crochet, y = 35) => ({ x: 50, y, gestes: { crochet }, car: { agilite } });
-
-test('G78 : face à un défenseur isolé, le porteur qui maîtrise le geste crochète du côté libre', () => {
-  const c = lireCrochet(porteur(80, 2), 1, [vu(54, 34), vu(70, 10), vu(72, 60)], 4);
-  assert.ok(c && c.crochet && c.decalage > 0, 'crochet vers +y, à l\'opposé de l\'épaule du défenseur');
-  const g = lireCrochet(porteur(80, 2), 1, [vu(54, 36), vu(70, 10), vu(72, 60)], 4);
-  assert.ok(g && g.decalage < 0, 'défenseur de l\'autre côté : crochet vers -y');
-});
-
-test('G78 : pas de crochet sans le geste, face à deux défenseurs serrés, ou vers la touche', () => {
-  assert.strictEqual(lireCrochet(porteur(80, 0), 1, [vu(54, 34)], 4), null, 'geste non maîtrisé');
-  assert.strictEqual(lireCrochet(porteur(80, 2), 1, [vu(54, 34), vu(55, 37)], 4), null, 'deux défenseurs devant');
-  assert.strictEqual(lireCrochet(porteur(80, 2), 1, [vu(54, 34), vu(56, 31)], 4), null, 'défenseur non isolé (partenaire à 3,6 m)');
-  assert.strictEqual(lireCrochet(porteur(80, 2, 66), 1, [vu(54, 65)], 4), null, 'crochet vers la touche refusé');
-});
-
-test('G78 : l\'amplitude du crochet suit l\'agilité ; même scène et mêmes qualités = même choix (aucun numéro lu)', () => {
-  const vif = lireCrochet(porteur(90, 3), 1, [vu(54, 34)], 4), moyen = lireCrochet(porteur(60, 1), 1, [vu(54, 34)], 4);
-  assert.ok(vif.decalage > moyen.decalage);
-  assert.ok(vif.decalage <= 3);
-});
-
-test('moteur : le geste crochet se déduit de l\'agilité (explicite prioritaire)', () => {
-  const m = new MatchEngine(1, 4800, { personnalites: 'NEUTRE', joueursA: { 1: { gestes: { crochet: 3 } } } });
-  assert.strictEqual(m.equipeA.find((j) => j.numero === 1).gestes.crochet, 3);
-  for (const j of m.equipeA.concat(m.equipeB)) assert.ok(Number.isInteger(j.gestes.crochet));
 });
 
 console.log(`\n${nb - echecs}/${nb} tests OK`);

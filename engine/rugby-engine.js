@@ -602,8 +602,6 @@
       passeLongue: g('passeLongue', niveauGeste(car.longueurPasse, 60, 75, 88)),
       // Drop (loi 8.28) : lâcher le ballon, le frapper au rebond, en pleine action. Précision au pied du joueur.
       drop: g('drop', niveauGeste(car.precisionPied, 66, 78, 88)),
-      // Crochet (G78) : changement d'appuis qui élimine un défenseur isolé. Agilité du joueur.
-      crochet: g('crochet', niveauGeste(car.agilite, 58, 70, 82)),
     };
   }
   // PERSONNALITÉ INITIALE (RM4-G52, docs/SIMULATION_V4/16_PERSONNALITE_DES_AGENTS.md) : chaque joueur reçoit, pour chaque trait non
@@ -3828,9 +3826,6 @@
       // crochète franchement pour éliminer le défenseur, un avant (~45) court
       // quasi droit et va au contact. Donne une évasion individuelle visible au
       // lieu d'un même pas de côté pour tous.
-      // NB (G78, 29 nov. 2026) : tirer cette amplitude de l'agilité a été essayé et RETIRÉ. Les trois-quarts aux appuis vifs
-      // (amplitude ~4,2) couraient de côté : moins de contacts (642 contre 737) mais moins de franchissements (36 contre 45) et
-      // d'essais (9 contre 16), sur 8 graines de 40 min. L'agilité joue dans le duel (echappeAuContact) et le crochet décidé.
       const amplEvite = 1.0 + Math.max(0, (porteur.vitesse - 45)) / 45 * 2.5;
       let evite = ((porteur.y - defenseurProche.y) > 0 ? 1 : -1) * amplEvite;
       // Ligne CROISÉE (issue d'une combinaison, cf. _tickCombinaison) : le

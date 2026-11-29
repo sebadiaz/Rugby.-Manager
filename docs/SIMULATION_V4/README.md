@@ -33,6 +33,8 @@
 
 **Les centres 12 et 13 (spécification du propriétaire, G77 codé) :** [`20_CENTRES.md`](20_CENTRES.md). Perforer par la puissance, les appuis ou la passe selon ce que le joueur est ; deuxième ouvreur ; défense glissée choisie par le défenseur.
 
+**Évaluer ses options au lieu d'empiler des déclencheurs (conception, 29 novembre 2026) :** [`21_EVALUATION_DES_OPTIONS.md`](21_EVALUATION_DES_OPTIONS.md). Le crochet (G78) et la défense glissée (G80) codés comme règles « si ceci alors cela » ont été retirés : c'était du script. Les gestes doivent sortir d'une projection de la situation perçue et d'une valeur attendue, pas d'un déclencheur.
+
 ## Décision d'architecture : **30 agents individuels, pas d'IA collective**
 
 **Fait autorité :** [`07_AGENT_INDIVIDUEL_PLACEMENT.md`](07_AGENT_INDIVIDUEL_PLACEMENT.md).
