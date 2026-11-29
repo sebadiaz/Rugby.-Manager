@@ -7,7 +7,7 @@ const { lireTraits, decalage, amplitudeBruit, bruit } = require('./personality.j
 // interdit ; un geste non maîtrisé (me.gestes) reste hors de ses options quelle que soit sa personnalité.
 const K_ALTRUISME = 2.5, K_EGOISME = 2.5, K_RISQUE = 3;
 
-const { clamp, dist, LARGEUR } = require('./position-goals.js');
+const { clamp, dist, LARGEUR, PLAYBOOK_DEFAUT } = require('./position-goals.js');
 
 function espaceDegagement(me, sens, adversaires) {
   // Le botteur observe la couverture dans la zone où son dégagement peut
@@ -344,15 +344,27 @@ const { evaluerOptionsPorteur } = require('./projection.js');
 function lirePorteurParProjection(b, s, profile, playbook) {
   if (s.phase !== 'PORTE' || !s.aLeBallon || !s.available || !s.onside || s.ball.age > 0.35) return null;
   const ancienne = lirePorteur(b, s, profile, playbook);
-  if (ancienne && (ancienne.action === 'KICK' || ancienne.chistera)) return ancienne;
+  // Le drop (des POINTS, pas des mètres) et la chistera restent lus par l'ancienne lecture tant qu'ils ne sont pas projetés.
+  if (ancienne && ((ancienne.action === 'KICK' && ancienne.kick === 'DROP') || ancienne.chistera)) return ancienne;
   const me = b.self, sens = s.sens;
   const adv = Object.values(b.opponents).filter(visibleJouable);
   const partenaires = Object.entries(b.teammates)
     .filter(([, m]) => m.age <= 0.55 && m.available !== false && !m.kickOffside && Number.isInteger(m.numero))
     .map(([id, m]) => ({ id, numero: m.numero, x: m.lastSeen.x, y: m.lastSeen.y, vitesse: m.qualites && m.qualites.vitesse, car: m.qualites || null }));
   // Les qualités des joueurs vus (perception) : aucune valeur supposée.
-  const options = evaluerOptionsPorteur({ moi: { x: me.x, y: me.y, vitesse: me.vitesse, car: me.car }, sens,
-    defenseurs: adv.map((d) => ({ x: d.lastSeen.x, y: d.lastSeen.y, vitesse: d.qualites && d.qualites.vitesse, plaquage: d.qualites && d.qualites.plaquage })), partenaires });
+  // Prix d'une possession rendue : CONSIGNE du plan de jeu de mon équipe (combien de terrain l'entraîneur accepte d'échanger
+  // contre le ballon), par zone.
+  // La consigne se lit selon la ZONE où je suis ; une équipe qui demande plus de jeu au pied (tauxJeuAuPied, 1,5 = neutre)
+  // abaisse d'autant ce prix.
+  const consigne = Object.assign({}, PLAYBOOK_DEFAUT.prixPossession, typeof playbook.prixPossession === 'object' ? playbook.prixPossession : null);
+  const distBut = sens > 0 ? 100 - me.x : me.x;
+  const zone = distBut > 78 ? 'nos22' : distBut > 50 ? 'notreMoitie' : distBut > 22 ? 'leurMoitie' : 'leurs22';
+  const prixPossession = consigne[zone] * 1.5 / clamp(playbook.tauxJeuAuPied ?? 1.5, 0.3, 4);
+  const options = evaluerOptionsPorteur({ moi: { x: me.x, y: me.y, vitesse: me.vitesse, car: me.car, jeuPied: me.jeuPied, gestes: me.gestes }, sens,
+    defenseurs: adv.map((d) => ({ x: d.lastSeen.x, y: d.lastSeen.y, vitesse: d.qualites && d.qualites.vitesse, plaquage: d.qualites && d.qualites.plaquage, car: d.qualites || null })),
+    adversairesConnus: Object.values(b.opponents).filter((d) => d.confidence > 0 && d.available !== false)
+      .map((d) => ({ x: d.lastSeen.x, y: d.lastSeen.y, vitesse: d.qualites && d.qualites.vitesse, plaquage: d.qualites && d.qualites.plaquage, car: d.qualites || null })),
+    partenaires }, prixPossession);
   // Personnalité : l'attrait de GARDER le ballon (égoïsme / altruisme, G46) déforme la valeur des courses, comme ailleurs.
   const traits = lireTraits(me.car);
   const garde = decalage(traits.egoisme, K_EGOISME) - decalage(traits.altruisme, K_ALTRUISME);
@@ -363,6 +375,9 @@ function lirePorteurParProjection(b, s, profile, playbook) {
   if (choix.action === 'PASS') {
     const rec = partenaires.find((p) => p.id === choix.vers);
     return rec ? { action: 'PASS', vers: rec.numero, options, age: s.ball.age, score: choix.valeur, projection: true } : null;
+  }
+  if (choix.action === 'KICK') {
+    return { action: 'KICK', kick: choix.kick, cibleX: choix.cibleX, cibleY: choix.cibleY, options, age: s.ball.age, score: choix.valeur, projection: true };
   }
   // Direction de course -> demande latérale au moteur (le moteur avance à 6 m/s de composante avant ; bornée à ±3).
   const decal = clamp(6 * Math.tan((choix.angle * Math.PI) / 180), -3, 3);

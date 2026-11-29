@@ -102,10 +102,39 @@ test('G84 : branchée, la projection donne la décision du porteur (passe vers u
   assert.strictEqual(d.vers, 13);
 });
 test('G84 : même scène, porteur agile et rapide face à un seul défenseur -> course décalée demandée au moteur (bornée ±3)', () => {
-  const b = croyancesPorteur({ x: 50, y: 35, vitesse: 90, car: { agilite: 85, equilibre: 60 } }, { opps: { B12: [12, 56, 35], B13: [13, 70, 10] } });
+  const b = croyancesPorteur({ x: 50, y: 35, vitesse: 90, car: { agilite: 85, equilibre: 60, lectureJeu: 60 } }, { opps: { B12: [12, 56, 35], B13: [13, 70, 10] } });
   const d = lirePorteurParProjection(b, deriveSituation(b), {}, {});
   assert.strictEqual(d.action, 'RUN');
   assert.ok(Math.abs(d.decalage) > 0 && Math.abs(d.decalage) <= 3);
+});
+
+// G85 — coups de pied projetés, prix de la possession = consigne du plan de jeu par zone.
+test('G85 : je ne récupère pas mon propre long dégagement (personne n\'est sous le ballon à la retombée)', () => {
+  const opts = P.evaluerCoupsDePied({ moi: { x: 30, y: 35, vitesse: 90, jeuPied: 80 }, sens: 1, defenseurs: [] , partenaires: [] }, 15);
+  const deg = opts.find((o) => o.kick === 'DEGAGEMENT');
+  assert.ok(deg && !deg.recupere, 'ballon rendu');
+});
+
+test('G85 : le prix de la possession (consigne) décide — bas, le dégagement l\'emporte ; haut, je garde le ballon', () => {
+  const scene = { moi: { x: 15, y: 35, vitesse: 60, jeuPied: 75, car: { lectureJeu: 60 } }, sens: 1,
+    defenseurs: [{ x: 19, y: 33, vitesse: 70, plaquage: 70 }, { x: 19, y: 38, vitesse: 70, plaquage: 70 }],
+    adversairesConnus: [{ x: 19, y: 33, vitesse: 70 }, { x: 19, y: 38, vitesse: 70 }, { x: 70, y: 35, vitesse: 75 }] };
+  assert.strictEqual(P.evaluerOptionsPorteur(scene, 10)[0].action, 'KICK', 'consigne « on dégage »');
+  assert.notStrictEqual(P.evaluerOptionsPorteur(scene, 80)[0].action, 'KICK', 'consigne « on garde le ballon »');
+});
+
+test('G85 : sans le geste, ni petit coup de pied ni passe au pied ; un défenseur sur moi empêche de frapper', () => {
+  const base = { moi: { x: 60, y: 35, vitesse: 70, jeuPied: 80, gestes: { petitPied: 0, passeAuPied: 0 } }, sens: 1, defenseurs: [{ x: 66, y: 35, vitesse: 70 }] };
+  assert.ok(!P.evaluerCoupsDePied(base, 40).some((o) => o.kick === 'CHIP' || o.kick === 'PASSE_PIED'));
+  const sait = Object.assign({}, base, { moi: Object.assign({}, base.moi, { gestes: { petitPied: 2, passeAuPied: 2 } }) });
+  assert.ok(P.evaluerCoupsDePied(sait, 40).some((o) => o.kick === 'CHIP'));
+  assert.strictEqual(P.evaluerCoupsDePied(Object.assign({}, base, { defenseurs: [{ x: 61, y: 35 }] }), 40).length, 0);
+});
+
+test('G85 / loi 18 : depuis ma moitié (hors de mes 22), la touche vise la sortie avant les 22 adverses, comme le moteur', () => {
+  const touche = (x) => P.evaluerCoupsDePied({ moi: { x, y: 20, vitesse: 60, jeuPied: 70 }, sens: 1, defenseurs: [] }, 20).find((o) => o.kick === 'TOUCHE');
+  assert.ok(touche(35).cibleX < 78, 'avant les 22 adverses : ' + touche(35).cibleX);
+  assert.ok(touche(10).cibleX - 10 > touche(35).cibleX - 35 - 1e-9, 'depuis mes 22 : pas de plafond');
 });
 
 console.log(`\n${nb - echecs}/${nb} tests OK`);

@@ -1724,7 +1724,7 @@ function creerPiloteGOAP(options = {}) {
         attackStructure: attaque.structureAvants || '1331',
         attackWidth: attaque.ailiers === 'large' ? 1.4 : attaque.ailiers === 'repique' ? 0.7 : 1,
         sortieAvant: attaque.sortieAvant, passeCentres: attaque.passeCentres,
-        tauxJeuAuPied: attaque.tauxJeuAuPied, piedOuvreur: attaque.piedOuvreur,
+        tauxJeuAuPied: attaque.tauxJeuAuPied, piedOuvreur: attaque.piedOuvreur, prixPossession: attaque.prixPossession,
         // Consigne « maul en touche » du club (lecture seule) : le 9 la pèse dans SON choix d'appel.
         maulTouche: engine?.cfgTouche?.[team]?.tauxMaul?.proche,
         // Consigne de pénalité du club et portée connue du buteur désigné (lecture seule).
@@ -2563,7 +2563,7 @@ const { lireTraits, decalage, amplitudeBruit, bruit } = require('./personality.j
 // interdit ; un geste non maîtrisé (me.gestes) reste hors de ses options quelle que soit sa personnalité.
 const K_ALTRUISME = 2.5, K_EGOISME = 2.5, K_RISQUE = 3;
 
-const { clamp, dist, LARGEUR } = require('./position-goals.js');
+const { clamp, dist, LARGEUR, PLAYBOOK_DEFAUT } = require('./position-goals.js');
 
 function espaceDegagement(me, sens, adversaires) {
   // Le botteur observe la couverture dans la zone où son dégagement peut
@@ -2900,15 +2900,27 @@ const { evaluerOptionsPorteur } = require('./projection.js');
 function lirePorteurParProjection(b, s, profile, playbook) {
   if (s.phase !== 'PORTE' || !s.aLeBallon || !s.available || !s.onside || s.ball.age > 0.35) return null;
   const ancienne = lirePorteur(b, s, profile, playbook);
-  if (ancienne && (ancienne.action === 'KICK' || ancienne.chistera)) return ancienne;
+  // Le drop (des POINTS, pas des mètres) et la chistera restent lus par l'ancienne lecture tant qu'ils ne sont pas projetés.
+  if (ancienne && ((ancienne.action === 'KICK' && ancienne.kick === 'DROP') || ancienne.chistera)) return ancienne;
   const me = b.self, sens = s.sens;
   const adv = Object.values(b.opponents).filter(visibleJouable);
   const partenaires = Object.entries(b.teammates)
     .filter(([, m]) => m.age <= 0.55 && m.available !== false && !m.kickOffside && Number.isInteger(m.numero))
     .map(([id, m]) => ({ id, numero: m.numero, x: m.lastSeen.x, y: m.lastSeen.y, vitesse: m.qualites && m.qualites.vitesse, car: m.qualites || null }));
   // Les qualités des joueurs vus (perception) : aucune valeur supposée.
-  const options = evaluerOptionsPorteur({ moi: { x: me.x, y: me.y, vitesse: me.vitesse, car: me.car }, sens,
-    defenseurs: adv.map((d) => ({ x: d.lastSeen.x, y: d.lastSeen.y, vitesse: d.qualites && d.qualites.vitesse, plaquage: d.qualites && d.qualites.plaquage })), partenaires });
+  // Prix d'une possession rendue : CONSIGNE du plan de jeu de mon équipe (combien de terrain l'entraîneur accepte d'échanger
+  // contre le ballon), par zone.
+  // La consigne se lit selon la ZONE où je suis ; une équipe qui demande plus de jeu au pied (tauxJeuAuPied, 1,5 = neutre)
+  // abaisse d'autant ce prix.
+  const consigne = Object.assign({}, PLAYBOOK_DEFAUT.prixPossession, typeof playbook.prixPossession === 'object' ? playbook.prixPossession : null);
+  const distBut = sens > 0 ? 100 - me.x : me.x;
+  const zone = distBut > 78 ? 'nos22' : distBut > 50 ? 'notreMoitie' : distBut > 22 ? 'leurMoitie' : 'leurs22';
+  const prixPossession = consigne[zone] * 1.5 / clamp(playbook.tauxJeuAuPied ?? 1.5, 0.3, 4);
+  const options = evaluerOptionsPorteur({ moi: { x: me.x, y: me.y, vitesse: me.vitesse, car: me.car, jeuPied: me.jeuPied, gestes: me.gestes }, sens,
+    defenseurs: adv.map((d) => ({ x: d.lastSeen.x, y: d.lastSeen.y, vitesse: d.qualites && d.qualites.vitesse, plaquage: d.qualites && d.qualites.plaquage, car: d.qualites || null })),
+    adversairesConnus: Object.values(b.opponents).filter((d) => d.confidence > 0 && d.available !== false)
+      .map((d) => ({ x: d.lastSeen.x, y: d.lastSeen.y, vitesse: d.qualites && d.qualites.vitesse, plaquage: d.qualites && d.qualites.plaquage, car: d.qualites || null })),
+    partenaires }, prixPossession);
   // Personnalité : l'attrait de GARDER le ballon (égoïsme / altruisme, G46) déforme la valeur des courses, comme ailleurs.
   const traits = lireTraits(me.car);
   const garde = decalage(traits.egoisme, K_EGOISME) - decalage(traits.altruisme, K_ALTRUISME);
@@ -2919,6 +2931,9 @@ function lirePorteurParProjection(b, s, profile, playbook) {
   if (choix.action === 'PASS') {
     const rec = partenaires.find((p) => p.id === choix.vers);
     return rec ? { action: 'PASS', vers: rec.numero, options, age: s.ball.age, score: choix.valeur, projection: true } : null;
+  }
+  if (choix.action === 'KICK') {
+    return { action: 'KICK', kick: choix.kick, cibleX: choix.cibleX, cibleY: choix.cibleY, options, age: s.ball.age, score: choix.valeur, projection: true };
   }
   // Direction de course -> demande latérale au moteur (le moteur avance à 6 m/s de composante avant ; bornée à ±3).
   const decal = clamp(6 * Math.tan((choix.angle * Math.PI) / 180), -3, 3);
@@ -3258,6 +3273,10 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 const PLAYBOOK_DEFAUT = Object.freeze({
   attackStructure: '1331', attackWidth: 1, defenseStyle: 'PRESS', defensiveLineDepth: 5, backfieldCoverage: 'ONE',
+  // CONSIGNE DE L'ENTRAÎNEUR (doc 21, G85, choix du propriétaire du 29 novembre 2026) : combien de mètres de terrain l'équipe
+  // accepte d'échanger contre le ballon, selon l'endroit où le porteur se trouve. « Dans nos 22 on dégage, dans leurs 22 on
+  // garde. » Chaque club a la sienne (cfgAttaque.prixPossession). Valeurs du plan par défaut : hypothèses à calibrer.
+  prixPossession: Object.freeze({ nos22: 15, notreMoitie: 35, leurMoitie: 45, leurs22: 60 }),
 });
 const lirePlaybook = (p) => Object.assign({}, PLAYBOOK_DEFAUT, p || {});
 
@@ -3427,11 +3446,81 @@ function evaluerPasse(porteur, sens, receveur, defenseurs) {
   return { action: 'PASS', vers: receveur.id, valeur: courses[0].valeur + (receveur.x - porteur.x) * sens, course: courses[0] };
 }
 
+// COUPS DE PIED (G85, doc 21). Physique du MOTEUR (rugby-engine.js, _tenterCoupDePiedJeu et dureeVolCoupDePied) : portée
+// moyenne selon le jeu au pied du botteur, vol selon le type et la longueur. Qui récupère : celui qui arrive le PREMIER au
+// point de chute, avec la vitesse de chaque joueur vu ; seuls mes partenaires EN JEU (derrière moi au départ du ballon,
+// loi 10) peuvent le disputer. Ballon rendu : je perds le PRIX DE LA POSSESSION fixé par le plan de jeu de mon équipe
+// (consigne de l'entraîneur) et l'adversaire relance avec SES qualités (projetée comme toute course).
+const LONGUEUR = 100;
+const skillPied = (jeuPied) => clamp(((nombre(jeuPied) ?? 0) - 60) * 0.14, -7, 7);
+function dureeVolPied(type, d) {
+  if (type === 'CHIP') return clamp(d / 8, 1.0, 1.6);
+  if (type === 'PASSE_PIED') return clamp(d / 16, 1.3, 2.4);
+  return clamp(d / 14, 1.8, 3.8); // DEGAGEMENT, TOUCHE
+}
+function arrivee(joueur, point) {
+  return Math.max(0, Math.hypot(joueur.x - point.x, joueur.y - point.y) - RAYON_CONTACT) / vitesseMs(nombre(joueur.vitesse) ?? 0);
+}
+function evaluerPied(croyances, type, chute, vol, prixPossession) {
+  const { moi, sens, partenaires = [] } = croyances;
+  // Pour le jeu au pied, je tiens compte de TOUS les adversaires que je connais (vus récemment : l'arrière que j'ai vu
+  // reculer existe encore même si je ne le vois plus), pas seulement de ceux que j'ai sous les yeux.
+  const defenseurs = croyances.adversairesConnus || croyances.defenseurs;
+  const enJeu = [moi].concat(partenaires.filter((p) => (p.x - moi.x) * sens <= 0));
+  const nous = Math.min(...enJeu.map((j) => arrivee(j, chute)));
+  const eux = defenseurs.length ? Math.min(...defenseurs.map((d) => arrivee(d, chute))) : Infinity;
+  const gain = (chute.x - moi.x) * sens;
+  // Je ne récupère mon coup de pied que si l'un des miens est SOUS le ballon quand il retombe (vol du moteur), avant eux.
+  if (type !== 'TOUCHE' && nous <= vol && nous < eux) return { action: 'KICK', kick: type, cibleX: chute.x, cibleY: chute.y, valeur: gain, recupere: true };
+  // Ballon rendu. En touche : lancer adverse, pas de relance. Dans le jeu : le premier adversaire arrivé relance, face à
+  // mes joueurs qui ont couru vers le point de chute pendant le vol.
+  let contre = 0;
+  if (type !== 'TOUCHE' && defenseurs.length) {
+    const receveur = defenseurs.reduce((a, d) => (arrivee(d, chute) < arrivee(a, chute) ? d : a));
+    const chasseurs = enJeu.concat(partenaires.filter((p) => !enJeu.includes(p))).map((j) => {
+      const dx = chute.x - j.x, dy = chute.y - j.y, n = Math.hypot(dx, dy) || 1, pas = Math.min(n - RAYON_CONTACT, vitesseMs(nombre(j.vitesse) ?? 0) * vol);
+      return { x: j.x + (dx / n) * Math.max(0, pas), y: j.y + (dy / n) * Math.max(0, pas), vitesse: j.vitesse, plaquage: j.car && j.car.plaquage };
+    });
+    const rel = evaluerCourses({ x: chute.x, y: chute.y, vitesse: receveur.vitesse, car: receveur.car || null }, -sens, chasseurs)
+      .sort((a, b) => b.valeur - a.valeur)[0];
+    contre = rel ? Math.max(0, rel.valeur) : 0;
+  }
+  return { action: 'KICK', kick: type, cibleX: chute.x, cibleY: chute.y, valeur: gain - prixPossession - contre, recupere: false };
+}
+// Les coups de pied que JE sais faire, depuis là où je suis. Aucun si un défenseur est sur moi (règle du moteur : il faut
+// 2,2 m pour frapper). Petit coup de pied et passe au pied : seulement si je maîtrise le geste.
+function evaluerCoupsDePied(croyances, prixPossession) {
+  const { moi, sens, defenseurs } = croyances;
+  if (!Number.isFinite(prixPossession) || defenseurs.some((d) => Math.hypot(d.x - moi.x, d.y - moi.y) < 2.2)) return [];
+  const sk = skillPied(moi.jeuPied), out = [];
+  const pointA = (dist, y) => ({ x: clamp(moi.x + sens * dist, 1, LONGUEUR - 1), y: clamp(y, 1, LARGEUR - 1) });
+  // Long dégagement dans un couloir du terrain, et touche (portées moyennes du moteur).
+  for (const y of [9, 22, 35, 48, 61]) { const d = 45 + sk, c = pointA(d, y); out.push(evaluerPied(croyances, 'DEGAGEMENT', c, dureeVolPied('DEGAGEMENT', d), prixPossession)); }
+  {
+    // Touche : comme le moteur (loi 18, rugby-engine.js _tenterCoupDePiedJeu). Hors de mes 22 m, le direct en touche ne gagne
+    // rien : le moteur vise la touche EN REBOND ; depuis ma moitié, il vise la sortie AVANT les 22 adverses.
+    let d = 35 + 0.7 * sk;
+    const versLigne = sens > 0 ? LONGUEUR - moi.x : moi.x;
+    const jusqua22 = versLigne - 22;
+    if (versLigne > 50 && versLigne < 78 && jusqua22 > 0) d = Math.min(d, Math.max(5, jusqua22 - 4)); // ma moitié, hors de mes 22
+    const c = pointA(d, moi.y <= LARGEUR / 2 ? 0 : LARGEUR);
+    out.push(evaluerPied(croyances, 'TOUCHE', c, dureeVolPied('TOUCHE', d), prixPossession));
+  }
+  const g = moi.gestes || {};
+  if (g.petitPied >= 1) for (const d of [8, 12]) { const c = pointA(d, moi.y); out.push(evaluerPied(croyances, 'CHIP', c, dureeVolPied('CHIP', d), prixPossession)); }
+  if (g.passeAuPied >= 1) for (const d of [15, 25, 35]) for (const y of [6, 18, 30, 42, 54, 64]) {
+    const c = pointA(d, y), L = Math.hypot(c.x - moi.x, c.y - moi.y);
+    out.push(evaluerPied(croyances, 'PASSE_PIED', c, dureeVolPied('PASSE_PIED', L), prixPossession));
+  }
+  return out;
+}
+
 // `croyances` : { moi: {x, y, vitesse, car}, sens, defenseurs: [{x, y, vitesse, plaquage}], partenaires: [{id, x, y, vitesse, car}] }
 // — ce que le joueur PERÇOIT. Options triées par valeur attendue (mètres).
-function evaluerOptionsPorteur(croyances) {
+function evaluerOptionsPorteur(croyances, prixPossession) {
   const { moi, sens, defenseurs, partenaires = [] } = croyances;
   const options = evaluerCourses(moi, sens, defenseurs);
+  for (const o of evaluerCoupsDePied(croyances, prixPossession)) options.push(o);
   for (const p of partenaires) {
     if ((p.x - moi.x) * sens > 0) continue; // loi 11 : jamais vers l'avant
     const o = evaluerPasse(moi, sens, p, defenseurs);
@@ -3440,7 +3529,7 @@ function evaluerOptionsPorteur(croyances) {
   return options.sort((a, b) => b.valeur - a.valeur);
 }
 
-module.exports = { evaluerOptionsPorteur, evaluerCourses, evaluerPasse, projeterCourse, chanceCasser, avantageAuContact, horizon, DIRECTIONS };
+module.exports = { evaluerOptionsPorteur, evaluerCoupsDePied, evaluerCourses, evaluerPasse, projeterCourse, chanceCasser, avantageAuContact, horizon, DIRECTIONS };
 
   };
   defs["scrum-call.js"] = function (module, exports, require) {

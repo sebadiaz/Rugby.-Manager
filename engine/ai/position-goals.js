@@ -17,6 +17,10 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 const PLAYBOOK_DEFAUT = Object.freeze({
   attackStructure: '1331', attackWidth: 1, defenseStyle: 'PRESS', defensiveLineDepth: 5, backfieldCoverage: 'ONE',
+  // CONSIGNE DE L'ENTRAÎNEUR (doc 21, G85, choix du propriétaire du 29 novembre 2026) : combien de mètres de terrain l'équipe
+  // accepte d'échanger contre le ballon, selon l'endroit où le porteur se trouve. « Dans nos 22 on dégage, dans leurs 22 on
+  // garde. » Chaque club a la sienne (cfgAttaque.prixPossession). Valeurs du plan par défaut : hypothèses à calibrer.
+  prixPossession: Object.freeze({ nos22: 15, notreMoitie: 35, leurMoitie: 45, leurs22: 60 }),
 });
 const lirePlaybook = (p) => Object.assign({}, PLAYBOOK_DEFAUT, p || {});
 

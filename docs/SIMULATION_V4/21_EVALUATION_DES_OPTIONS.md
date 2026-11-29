@@ -136,3 +136,77 @@ Le moteur reste seul juge du résultat. Le crochet, la percussion, la glisse dé
   - Qui arrive le premier au ballon se calcule avec les vitesses des joueurs vus, à la manière d'une passe.
   - Il n'y aura aucune valeur forfaitaire de possession.
   - On remplace ainsi les lectures à seuils de dégagement, de petit coup de pied, de passe au pied et de drop.
+
+## 7. G85 : les coups de pied projetés, prix de la possession = consigne de l'entraîneur par zone
+
+- **Choix du propriétaire, en deux temps (29 novembre 2026) :**
+  - d'abord, le prix d'une possession rendue est une **consigne du plan de jeu** ;
+  - ensuite, après une première mesure ratée, ce prix se donne **par zone**. C'est le discours d'un entraîneur :
+    « dans nos 22 on dégage, dans leurs 22 on garde ».
+- **Consigne du plan par défaut** (`PLAYBOOK_DEFAUT.prixPossession`, en mètres de terrain échangés contre le ballon) :
+
+  | Nos 22 | Notre moitié | Leur moitié | Leurs 22 |
+  |---|---|---|---|
+  | 15 | 35 | 45 | 60 |
+
+  Chaque club peut fixer la sienne (`cfgAttaque.prixPossession`). Une équipe qui demande plus de jeu au pied
+  (`tauxJeuAuPied`) abaisse ces prix. Les valeurs du plan par défaut sont des **hypothèses à calibrer**.
+- **Physique du moteur :**
+  - la portée suit le jeu au pied du botteur ;
+  - le vol suit le type et la longueur du coup de pied.
+- **Récupération :** je récupère mon coup de pied seulement si l'un de mes joueurs EN JEU (loi 10) est sous le ballon
+  quand il retombe, avant tout adversaire. Les arrivées se calculent avec les vitesses des joueurs.
+- **Adversaires pris en compte :** pour le jeu au pied, je compte tous les adversaires que je CONNAIS, y compris un
+  arrière vu plus tôt et que je ne vois plus.
+- **Ballon rendu :** je paie le prix de la consigne, plus la meilleure relance de l'adversaire qui reçoit, avec ses
+  qualités, face à mes chasseurs.
+- **Gestes disponibles :**
+  - le dégagement (dans cinq couloirs) et la touche, pour tous ;
+  - le petit coup de pied et la passe au pied, seulement si je maîtrise le geste ;
+  - aucun coup de pied si un défenseur est à moins de 2,2 m (règle du moteur).
+- **Touche (loi 18) :** même règle que le moteur. Depuis ma moitié, hors de mes 22 m, la touche vise la sortie avant
+  les 22 adverses. Hors de mes 22 m, le moteur vise la touche en rebond.
+- **Limite :** un ballon projeté au-delà de l'en-but est simplement ramené dans le terrain ; le renvoi aux 22 m n'est
+  pas encore projeté.
+- **Drop et chistera :** ils restent lus par l'ancienne lecture.
+- **Première version, retirée :** un prix unique de 20 m. Le porteur tapait **50 fois par 20 min**, parce qu'une
+  course n'est projetée que sur 1 à 3 s alors qu'un coup de pied compte ses 45 m entiers. Deux erreurs physiques ont
+  été corrigées en même temps : le botteur « récupérait » son propre dégagement, et l'arrière hors de vue était oublié.
+- **Mesure (30 graines de 20 min en mode agents, option `projection: true`) :**
+
+  | Par match | Sans projection | Projection sans pied | G85 |
+  |---|---|---|---|
+  | Coups de pied | 9,6 | 2,1 | 6,1 ± 0,4 |
+  | Passes | 108 | 71 | 68 |
+  | Courses | 75 | 78 | 70 |
+  | Rucks | 61 | 67 | 60 |
+  | Franchissements | 6,6 | 8,8 | 8,7 |
+  | Essais | 1,2 | 2,3 | 2,6 ± 0,3 |
+  | Points | 11,6 | 19,9 | 19,9 |
+
+- **Bilan :** le jeu au pied existe de nouveau, mais il reste un peu bas (environ 24 coups de pied sur 80 min, pour
+  un repère réel de 30 à 80). Les essais sont hauts (environ 10 sur 80 min, pour un repère de 2 à 8). L'option reste
+  donc désactivée par défaut.
+- **Prochaine tâche :** projeter le drop et la chistera, puis calibrer la consigne par défaut sur les matchs sourcés
+  (docs 11 à 14) avant d'activer l'option.
+- **Tests :** `node server/test-v4-projection.js`, 16 tests.
+
+## 8. Repères sourcés pour calibrer la consigne par défaut (Top 14, doc 13)
+
+Statistiques LNR de cinq matchs du doc 13. La finale 2026 est écartée, car ses zéros correspondent à des données
+manquantes.
+
+| Match | Coups de pied en jeu | Passes | Essais |
+|---|---|---|---|
+| Toulouse–UBB, finale 2025 (100 min) | 79 | 291 | 6 |
+| Toulon–UBB, J25 2026 | 55 | 324 | — |
+| Toulon–Toulouse, 2026 | 50 | 321 | 9 |
+| Toulon–La Rochelle | 28 | 244 | 5 |
+| Pau–Toulouse | 55 | 233 | 6 |
+
+- **Ramené à 20 minutes** (finale ramenée à 80 min) : environ 12 coups de pied (de 7 à 16), 70 passes (de 58 à 81)
+  et 1,6 essai (de 1,2 à 2,2).
+- **Mesure G85 :** 6,1 coups de pied, 68 passes et 2,6 essais par 20 min. Les passes sont au niveau. Les coups de
+  pied sont à moitié du repère, et les essais au-dessus.
+- **Ce sont des repères d'ÉLITE** (CLAUDE.md, décision du 15 novembre) : ils ne valent que pour des joueurs générés
+  de ce niveau. On calibre la CONSIGNE (le choix de l'entraîneur) et les gestes, jamais le résultat.
