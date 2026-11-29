@@ -1,6 +1,6 @@
 # 20 — Les centres (12 et 13)
 
-> **Statut : spécification du propriétaire (29 novembre 2026), découpée en tâches RM4-G77 à G82 ; rien de codé.**
+> **Statut : spécification du propriétaire (29 novembre 2026), découpée en tâches RM4-G77 à G82 ; G77 codé.**
 > Objectif : que les centres perforent la ligne de trois façons (puissance, appuis, technique de passe) selon CE QU'ILS
 > SONT, défendent bien et lisent la défense glissée. Aucun comportement par numéro.
 
@@ -48,9 +48,33 @@ pas différemment, et un centre de poche n'a aucun moyen propre de passer.
 
 | Tâche | Contenu | Statut |
 |---|---|---|
-| G77 | **Duel au contact :** la réussite du plaquage lit aussi l'agilité du porteur (appuis), sa puissance et son équilibre (casser le plaquage). Termes centrés sur la moyenne de la population : le taux moyen reste celui calibré. Caractéristiques `agilite` et `equilibre` créées (défaut du poste de formation pour un joueur généré, dérivées des attributs propres pour un joueur de club). | à faire |
+| G77 | **Duel au contact :** la réussite du plaquage lit aussi l'agilité du porteur (appuis) et son équilibre (casser le plaquage) ; la puissance n'y entre qu'à travers l'équilibre (dérivé de la puissance pour un joueur de club) et la masse (déjà lue au plaquage dominant). Termes centrés sur la moyenne de la population : le taux moyen reste celui calibré. Caractéristiques `agilite` et `equilibre` créées (défaut du poste de formation pour un joueur généré, dérivées des attributs propres pour un joueur de club). | fait |
 | G78 | **Le porteur choisit sa façon de perforer** selon ses gestes maîtrisés et ce qu'il voit : crochet ou changement d'appuis face à un défenseur isolé, percussion face à un défenseur plus léger, passe après contact quand un soutien arrive. | à faire |
 | G79 | **Deuxième ouvreur :** le joueur au bon jeu au pied et à la bonne vision qui reçoit en premier relais envisage le pied (touche, coup de pied pour l'ailier) ; réutilise les lectures du 10 (doc 18) sans lire le numéro. | à faire |
 | G80 | **Défense glissée** comme choix du défenseur : il glisse vers l'extérieur quand il voit un surnombre adverse au large et un partenaire intérieur qui couvre son vis-à-vis ; ce n'est pas un ordre collectif. | à faire |
 | G81 | **Aptitude calculée** de premier ou second centre, affichée dans l'interface (à partir de la passe, de la vision, du pied, de la vitesse, des appuis et de la masse), sans effet direct sur le jeu. | à faire |
 | G82 | **Validation sur 30 graines :** gabarits différents (centre lourd, agile, de poche) pour des façons de perforer différentes (défenseurs battus, défenseurs fixés, passes après contact), sans quota. | à faire |
+
+## 5. G77 en détail
+
+- **Avantage du porteur** (`echappeAuContact`) : `(agilité − 55) × 0,35 + (équilibre − 61) × 0,25`, borné à ±15.
+  - Il est exprimé en points de marge de plaquage, la même échelle que `plaquage − vitesse`.
+  - Un porteur moyen n'y gagne rien.
+  - Sans caractéristiques connues, l'avantage vaut 0.
+- **Où il joue :** dans la probabilité de plaquage, dans la marge du plaquage dominant et dans le plaquage de sauvetage.
+  Le moteur tranche chaque duel.
+- **Valeurs par défaut du joueur généré** (1 à 15) :
+  - agilité : 35, 40, 35, 35, 35, 48, 55, 50, 72, 70, 78, 62, 68, 78, 72 ;
+  - équilibre : 70, 65, 70, 62, 62, 66, 62, 70, 50, 50, 55, 66, 62, 55, 55.
+- **Dérivation pour un joueur de club** :
+  - agilité : `0,7 × vitesse + 0,3 × décision − 5` ;
+  - équilibre : `0,6 × puissance + 0,2 × plaquage + 0,2 × endurance`.
+- Ces valeurs et ces formules sont des **hypothèses à calibrer**.
+- **Limites connues :**
+  - **Centrage :** il est fait sur la moyenne des quinze postes, alors que les trois-quarts portent plus souvent le
+    ballon. Le taux moyen de plaquage baisse donc un peu. Calibration LEGACY sur 20 matchs : 14 catégories sur 14,
+    mais les plaquages tentés passent de 338 à 354 (fourchette 220-360) et les essais de 7,4 à 7,7. À surveiller.
+  - **Vitesse comptée deux fois :** pour un joueur de club, l'agilité dérivée lit aussi la vitesse. Rien ne garantit que
+    sa moyenne tombe à 55.
+- **Tests :** `node server/test-v4-duel-contact.js`. Sur 8 graines de 40 min, des trois-quarts aux appuis vifs battent
+  111 défenseurs, contre 78 pour des appuis lourds.

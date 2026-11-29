@@ -197,6 +197,10 @@
     // Technique de déblayage (doc 19) : entrer bas et lié, sortir le contestataire, tenir le regroupement. Le 5 de devant en fait
     // son métier (« tâches ingrates ») ; les trois-quarts beaucoup moins. Hypothèses à calibrer.
     deblayage:     [72, 64, 72, 70, 70, 64, 58, 64, 35, 30, 30, 48, 42, 30, 35],
+    // DUEL AU CONTACT (doc 20, G77). Agilité : appuis, changements de direction qui empêchent le plaqueur de bien se placer.
+    // Équilibre : rester debout et avancer au contact, casser un plaquage. Hypothèses à calibrer.
+    agilite:       [35, 40, 35, 35, 35, 48, 55, 50, 72, 70, 78, 62, 68, 78, 72],
+    equilibre:     [70, 65, 70, 62, 62, 66, 62, 70, 50, 50, 55, 66, 62, 55, 55],
   };
   // MORPHOLOGIE d'un joueur GÉNÉRÉ (doc 15 § 3.1) : taille (cm) et masse (kg) moyennes du profil de son poste de formation
   // (ordres de grandeur du rugby d'élite), autour desquelles chaque joueur varie (écart-type 4 cm et 6 kg). Des DONNÉES de
@@ -235,7 +239,7 @@
           couloir: COULOIR_BASE[n],
           // Données du joueur généré (explicites) ; un joueur de club ne les a pas et les tire de ses propres attributs.
           caracteristiques: { grattage: defautJeuAuSol('grattage', n), arriveeRuck: defautJeuAuSol('arriveeRuck', n), courseSoutien: defautJeuAuSol('courseSoutien', n),
-            deblayage: defautJeuAuSol('deblayage', n) },
+            deblayage: defautJeuAuSol('deblayage', n), agilite: defautJeuAuSol('agilite', n), equilibre: defautJeuAuSol('equilibre', n) },
           // Profil morphologique du joueur généré (moyennes du poste ; chaque joueur varie autour).
           morphoProfil: morphoProfil(n),
         };
@@ -551,6 +555,8 @@
   const deriveJeuAuSol = (cle, j) => cle === 'grattage' ? 0.4 * j.plaquage + 0.3 * j.puissance + 0.3 * j.decision - 8
     : cle === 'arriveeRuck' ? 0.5 * j.vitesse + 0.3 * j.endurance + 0.2 * j.decision
       : cle === 'deblayage' ? 0.45 * j.puissance + 0.35 * j.plaquage + 0.2 * j.endurance - 5
+      : cle === 'agilite' ? 0.7 * j.vitesse + 0.3 * j.decision - 5
+      : cle === 'equilibre' ? 0.6 * j.puissance + 0.2 * j.plaquage + 0.2 * j.endurance
       : 0.4 * j.vitesse + 0.3 * j.endurance + 0.3 * j.decision; // courseSoutien
   // `attributsPropres` : null pour un joueur généré, sinon les attributs propres d'où dériver le jeu au sol.
   function caracteristiquesDetaillees(j, explicites, tirage, attributsPropres, defautsMorpho) {
@@ -569,6 +575,8 @@
       arriveeRuck: v('arriveeRuck', attributsPropres ? deriveJeuAuSol('arriveeRuck', attributsPropres) : defautJeuAuSol('arriveeRuck', j.numero)),
       courseSoutien: v('courseSoutien', attributsPropres ? deriveJeuAuSol('courseSoutien', attributsPropres) : defautJeuAuSol('courseSoutien', j.numero)),
       deblayage: v('deblayage', attributsPropres ? deriveJeuAuSol('deblayage', attributsPropres) : defautJeuAuSol('deblayage', j.numero)),
+      agilite: v('agilite', attributsPropres ? deriveJeuAuSol('agilite', attributsPropres) : defautJeuAuSol('agilite', j.numero)),
+      equilibre: v('equilibre', attributsPropres ? deriveJeuAuSol('equilibre', attributsPropres) : defautJeuAuSol('equilibre', j.numero)),
     };
     // Morphologie (cm, kg) : hors de l'échelle 0-100, donc pas de `v()` (qui borne) ; explicite > défaut calculé ailleurs.
     const mesure = (cle, lo, hi, defaut) => (typeof e[cle] === 'number' && Number.isFinite(e[cle]) ? Math.max(lo, Math.min(hi, e[cle])) : defaut);
@@ -1036,6 +1044,16 @@
     const vitesse = moy(ligne, (j) => (typeof j.vitesse === 'number' ? j.vitesse : VITESSE_LIGNE_REF));
     const ecart = (puissance - PUISSANCE_PACK_REF) / 90 - (vitesse - VITESSE_LIGNE_REF) / 90;
     return Math.max(0.65, Math.min(1.35, 1 + ecart));
+  }
+
+  // Avantage du porteur dans le duel au contact, en points de « marge de plaquage » (même échelle que plaquage − vitesse) :
+  // 0,35 par point d'agilité et 0,25 par point d'équilibre au-dessus de la moyenne, borné à ±15. Caractéristiques absentes : 0.
+  function echappeAuContact(j) {
+    const c = j && j.car;
+    if (!c) return 0;
+    const ag = typeof c.agilite === 'number' ? (c.agilite - 55) * 0.35 : 0;
+    const eq = typeof c.equilibre === 'number' ? (c.equilibre - 61) * 0.25 : 0;
+    return Math.max(-15, Math.min(15, ag + eq));
   }
 
   // Poids d'un joueur dans un regroupement (ruck, maul). Il venait du NUMÉRO (80 pour un avant, 40 pour un trois-quarts : un
@@ -3418,8 +3436,11 @@
         // manque est une tentative de plaquage EN PLUS et un porteur qui
         // continue : c'est ce qui remet le volume de plaquages du match dans sa
         // fourchette maintenant que le nombre de regroupements est realiste.
+        // DUEL AU CONTACT (G77, doc 20) : le porteur échappe aussi au plaquage par ses APPUIS (agilité) et le casse par son
+        // ÉQUILIBRE, pas seulement par sa vitesse. Termes CENTRÉS sur la moyenne des joueurs (agilité 55, équilibre 61) : un
+        // porteur moyen n'y gagne ni n'y perd, le taux moyen calibré reste le même ; seuls les profils s'écartent.
         const probaPlaquage = (plongeon ? FACTEUR_PLONGEON : 1)
-          * Math.max(0.80, Math.min(0.95, 0.855 + bonusFraicheur + (defenseurProche.plaquage - this.porteur.vitesse) / 250));
+          * Math.max(0.80, Math.min(0.95, 0.855 + bonusFraicheur + (defenseurProche.plaquage - this.porteur.vitesse - echappeAuContact(this.porteur)) / 250));
         if (this.rng() >= probaPlaquage) {
           // Plaquage manqué : le défenseur reste hors-jeu de contact un court
           // instant, le porteur poursuit sa course sans être inquiété par lui.
@@ -3585,7 +3606,7 @@
         // plupart de leurs plaqueurs, ne subissaient presque plus de plaquage dominant (+1,2 essai par match).
         const masseP = this.porteur.car && this.porteur.car.masse, masseD = defenseurProche.car && defenseurProche.car.masse;
         const ecartMasse = typeof masseP === 'number' && typeof masseD === 'number' ? Math.max(-6, Math.min(6, (masseD - masseP) * 0.2)) : 0;
-        const margePlaquage = defenseurProche.plaquage - this.porteur.vitesse + ecartMasse;
+        const margePlaquage = defenseurProche.plaquage - this.porteur.vitesse - echappeAuContact(this.porteur) + ecartMasse; // G77 : appuis et équilibre
         this.ruckDominant = margePlaquage > 12 && this.rng() < 0.3;
         if (this.ruckDominant) {
           // Plaquage dominant : la défense repousse le porteur (~1,2 m perdus).
@@ -4299,7 +4320,7 @@
           this._compterCourse(porteur);
           this.stats[sauveteur.team].tacklesAttempted++;
           this._statJoueur(sauveteur).tacklesAttempted++;
-          const probaSauvetage = Math.max(0.55, Math.min(0.85, 0.68 + (sauveteur.plaquage - porteur.vitesse) / 250));
+          const probaSauvetage = Math.max(0.55, Math.min(0.85, 0.68 + (sauveteur.plaquage - porteur.vitesse - echappeAuContact(porteur)) / 250)); // G77
           if (this.rng() < probaSauvetage) {
             this.stats[sauveteur.team].tacklesMade++;
             this._statJoueur(sauveteur).tacklesMade++;
@@ -10010,5 +10031,5 @@
   return { MatchEngine, Referee, LONGUEUR, LARGEUR, creerRng, distance, DEFAULT_CONFIG, fusionnerConfig, TRAITS_PERSONNALITE, inattention, probaEchappeVersAvant,
     tirerSauteurPondere, forceTouche, probaVolTouche, COEF_LISIBILITE_TOUCHE,
     effetPousseeMelee, dureeSortieRuck, GAIN_SERVICE_RAPIDE_RUCK,
-    CHRONOLOGIE_MAX, TYPES_CHRONOLOGIE, organiserAvantsRuck, forceMaul };
+    CHRONOLOGIE_MAX, TYPES_CHRONOLOGIE, organiserAvantsRuck, forceMaul, echappeAuContact };
 });
