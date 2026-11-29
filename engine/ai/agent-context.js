@@ -100,6 +100,7 @@ class AgentContext {
       for (const [id, e] of Object.entries(obs.vus.opponents)) m.opponents[id] = Object.assign({}, e, { seenAt: t });
       if (obs.vus.ruck) m.ruck = Object.assign({}, obs.vus.ruck, { seenAt: t }); else if (obs.phase !== 'RUCK') m.ruck = null;
       m.phase = obs.phase; m.possession = obs.possession; m.score = obs.score ? { A: obs.score.A, B: obs.score.B } : null;
+      m.dropInterdit = obs.dropInterdit || null; // loi 8.29, signal de l'arbitre
       if (Number.isFinite(obs.dureeMatch)) m.dureeMatch = obs.dureeMatch; // la durée du match est connue de tous (tableau d'affichage)
     }
     // Proprioception : on connaît toujours sa propre position exacte.
@@ -140,13 +141,13 @@ class AgentContext {
     const photo = {
       t, agent: this.agent, observedAt: this.lastObsT, refreshed: doitObserver,
       self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, grounded: moi.auSol > 0, available: !(moi.auSol > 0) && !(moi.sinBin > 0),
-        sensAttaque: moi.sensAttaque, jeuPied: moi.jeuPied, vitesse: moi.vitesse, kickOffside: moi.horsJeuKick > 0,
+        sensAttaque: moi.sensAttaque, jeuPied: moi.jeuPied, adresse: moi.adresse, vitesse: moi.vitesse, kickOffside: moi.horsJeuKick > 0,
         car: moi.car ? Object.assign({}, moi.car) : null, gestes: moi.gestes ? Object.assign({}, moi.gestes) : null },
       ball: ballon, teammates: mates, opponents: adv,
       ruck: this.mem.ruck ? { ballAvailable: this.mem.ruck.ballAvailable, defendersCommitted: this.mem.ruck.defendersCommitted,
         attackersCommitted: this.mem.ruck.attackersCommitted ?? 0,
         age: +(t - this.mem.ruck.seenAt).toFixed(3), confidence: +clamp01(mem === 0 ? 1 : 1 - (t - this.mem.ruck.seenAt) / mem).toFixed(3) } : null,
-      phase: this.mem.phase, possession: this.mem.possession, score: this.mem.score, dureeMatch: this.mem.dureeMatch ?? null,
+      phase: this.mem.phase, possession: this.mem.possession, score: this.mem.score, dureeMatch: this.mem.dureeMatch ?? null, dropInterdit: this.mem.dropInterdit || null,
       heard: this.heard.map((h) => ({ id: h.id, from: h.from, kind: h.kind, toId: h.toId, phaseId: h.phaseId, age: +(t - h.heardAt).toFixed(3), confidence: h.confidence, replyTo: h.replyTo })),
       omniscient: !!this.params.omniscient,
     };

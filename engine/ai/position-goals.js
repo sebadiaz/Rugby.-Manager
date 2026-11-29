@@ -21,6 +21,9 @@ const PLAYBOOK_DEFAUT = Object.freeze({
   // accepte d'échanger contre le ballon, selon l'endroit où le porteur se trouve. « Dans nos 22 on dégage, dans leurs 22 on
   // garde. » Chaque club a la sienne (cfgAttaque.prixPossession). Valeurs du plan par défaut : hypothèses à calibrer.
   prixPossession: Object.freeze({ nos22: 15, notreMoitie: 35, leurMoitie: 45, leurs22: 60 }),
+  // CONSIGNE DE L'ENTRAÎNEUR (doc 21 § 9, choix du propriétaire) : ce que valent TROIS POINTS, en mètres de terrain, selon le
+  // score et le temps. « En fin de match serré, on prend les points ; avec vingt points d'avance, on joue. » Hypothèses à calibrer.
+  valeurTroisPoints: Object.freeze({ base: 40, finDeMatchSerre: 120, largementDevant: 15, largementDerriere: 15 }),
 });
 const lirePlaybook = (p) => Object.assign({}, PLAYBOOK_DEFAUT, p || {});
 

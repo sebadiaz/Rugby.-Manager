@@ -344,8 +344,7 @@ const { evaluerOptionsPorteur } = require('./projection.js');
 function lirePorteurParProjection(b, s, profile, playbook) {
   if (s.phase !== 'PORTE' || !s.aLeBallon || !s.available || !s.onside || s.ball.age > 0.35) return null;
   const ancienne = lirePorteur(b, s, profile, playbook);
-  // Le drop (des POINTS, pas des mètres) et la chistera restent lus par l'ancienne lecture tant qu'ils ne sont pas projetés.
-  if (ancienne && ((ancienne.action === 'KICK' && ancienne.kick === 'DROP') || ancienne.chistera)) return ancienne;
+  if (ancienne && ancienne.chistera) return ancienne; // la chistera reste lue par l'ancienne lecture tant qu'elle n'est pas projetée
   const me = b.self, sens = s.sens;
   const adv = Object.values(b.opponents).filter(visibleJouable);
   const partenaires = Object.entries(b.teammates)
@@ -360,11 +359,19 @@ function lirePorteurParProjection(b, s, profile, playbook) {
   const distBut = sens > 0 ? 100 - me.x : me.x;
   const zone = distBut > 78 ? 'nos22' : distBut > 50 ? 'notreMoitie' : distBut > 22 ? 'leurMoitie' : 'leurs22';
   const prixPossession = consigne[zone] * 1.5 / clamp(playbook.tauxJeuAuPied ?? 1.5, 0.3, 4);
-  const options = evaluerOptionsPorteur({ moi: { x: me.x, y: me.y, vitesse: me.vitesse, car: me.car, jeuPied: me.jeuPied, gestes: me.gestes }, sens,
+  // Ce que valent trois points : CONSIGNE du plan de jeu selon le tableau d'affichage et le temps (lus par le joueur).
+  const pts = Object.assign({}, PLAYBOOK_DEFAUT.valeurTroisPoints, typeof playbook.valeurTroisPoints === 'object' ? playbook.valeurTroisPoints : null);
+  const ecart = b.score ? (b.agent.team === 'A' ? b.score.A - b.score.B : b.score.B - b.score.A) : 0;
+  const duree = Number.isFinite(b.dureeMatch) && b.dureeMatch > 0 ? b.dureeMatch : null;
+  const fin = duree != null && b.t >= duree * 0.75;
+  const valeurTroisPoints = fin && ecart >= -3 && ecart <= 2 ? pts.finDeMatchSerre
+    : ecart >= 10 ? pts.largementDevant : ecart <= -8 ? pts.largementDerriere : pts.base;
+  const options = evaluerOptionsPorteur({ moi: { x: me.x, y: me.y, vitesse: me.vitesse, car: me.car, jeuPied: me.jeuPied, adresse: me.adresse, gestes: me.gestes }, sens,
+    dropInterdit: b.dropInterdit === b.agent.team,
     defenseurs: adv.map((d) => ({ x: d.lastSeen.x, y: d.lastSeen.y, vitesse: d.qualites && d.qualites.vitesse, plaquage: d.qualites && d.qualites.plaquage, car: d.qualites || null })),
     adversairesConnus: Object.values(b.opponents).filter((d) => d.confidence > 0 && d.available !== false)
       .map((d) => ({ x: d.lastSeen.x, y: d.lastSeen.y, vitesse: d.qualites && d.qualites.vitesse, plaquage: d.qualites && d.qualites.plaquage, car: d.qualites || null })),
-    partenaires }, prixPossession);
+    partenaires }, prixPossession, valeurTroisPoints);
   // Personnalité : l'attrait de GARDER le ballon (égoïsme / altruisme, G46) déforme la valeur des courses, comme ailleurs.
   const traits = lireTraits(me.car);
   const garde = decalage(traits.egoisme, K_EGOISME) - decalage(traits.altruisme, K_ALTRUISME);

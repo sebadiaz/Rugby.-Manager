@@ -179,12 +179,34 @@ function evaluerCoupsDePied(croyances, prixPossession) {
   return out;
 }
 
+// DROP (doc 21 § 9). Chance de réussite : formule du MOTEUR (rugby-engine.js, probaReussiteTir × 0,7, botté en pleine
+// action) avec MON adresse, ma distance et mon angle. Valeur : trois points au prix que la CONSIGNE du plan de jeu leur donne
+// (selon le score et le temps, choix du propriétaire), contre la possession rendue si je le rate (renvoi adverse).
+// Seulement si je maîtrise le geste, si personne n'est sur moi (2,2 m, règle du moteur) et si la loi 8.29 me le permet.
+function probaReussiteTir(distanceM, lateralM, adresse) {
+  const dist = Math.hypot(distanceM, lateralM);
+  const angle = Math.abs(Math.atan2(lateralM, Math.max(distanceM, 0.01))) * 180 / Math.PI;
+  const skill = nombre(adresse) != null ? clamp((adresse - 70) * 0.004, -0.22, 0.1) : 0;
+  return clamp(1.05 - dist / 150 - angle / 160 + skill, 0.12, 0.97);
+}
+function evaluerDrop(croyances, valeurTroisPoints, prixPossession) {
+  const { moi, sens, defenseurs } = croyances;
+  if (!moi.gestes || !(moi.gestes.drop >= 1) || croyances.dropInterdit) return null;
+  if (!Number.isFinite(valeurTroisPoints) || !Number.isFinite(prixPossession)) return null;
+  if (defenseurs.some((d) => Math.hypot(d.x - moi.x, d.y - moi.y) < 2.2)) return null;
+  const distBut = sens > 0 ? LONGUEUR - moi.x : moi.x;
+  const p = probaReussiteTir(distBut, Math.abs(moi.y - LARGEUR / 2), moi.adresse) * 0.7;
+  return { action: 'KICK', kick: 'DROP', chance: p, valeur: p * valeurTroisPoints - (1 - p) * prixPossession };
+}
+
 // `croyances` : { moi: {x, y, vitesse, car}, sens, defenseurs: [{x, y, vitesse, plaquage}], partenaires: [{id, x, y, vitesse, car}] }
 // — ce que le joueur PERÇOIT. Options triées par valeur attendue (mètres).
-function evaluerOptionsPorteur(croyances, prixPossession) {
+function evaluerOptionsPorteur(croyances, prixPossession, valeurTroisPoints) {
   const { moi, sens, defenseurs, partenaires = [] } = croyances;
   const options = evaluerCourses(moi, sens, defenseurs);
   for (const o of evaluerCoupsDePied(croyances, prixPossession)) options.push(o);
+  const drop = evaluerDrop(croyances, valeurTroisPoints, prixPossession);
+  if (drop) options.push(drop);
   for (const p of partenaires) {
     if ((p.x - moi.x) * sens > 0) continue; // loi 11 : jamais vers l'avant
     const o = evaluerPasse(moi, sens, p, defenseurs);
@@ -193,4 +215,4 @@ function evaluerOptionsPorteur(croyances, prixPossession) {
   return options.sort((a, b) => b.valeur - a.valeur);
 }
 
-module.exports = { evaluerOptionsPorteur, evaluerCoupsDePied, evaluerCourses, evaluerPasse, projeterCourse, chanceCasser, avantageAuContact, horizon, DIRECTIONS };
+module.exports = { evaluerOptionsPorteur, evaluerCoupsDePied, evaluerDrop, probaReussiteTir, evaluerCourses, evaluerPasse, projeterCourse, chanceCasser, avantageAuContact, horizon, DIRECTIONS };

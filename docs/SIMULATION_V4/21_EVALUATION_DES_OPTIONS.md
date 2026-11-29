@@ -210,3 +210,26 @@ manquantes.
   pied sont à moitié du repère, et les essais au-dessus.
 - **Ce sont des repères d'ÉLITE** (CLAUDE.md, décision du 15 novembre) : ils ne valent que pour des joueurs générés
   de ce niveau. On calibre la CONSIGNE (le choix de l'entraîneur) et les gestes, jamais le résultat.
+
+## 9. Le drop projeté ; trois points = consigne de l'entraîneur selon le score et le temps
+
+- **Choix du propriétaire (29 novembre 2026) :** ce que valent trois points en mètres de terrain est une consigne du
+  plan de jeu, qui dépend du score et du temps.
+- **Plan par défaut** (`PLAYBOOK_DEFAUT.valeurTroisPoints`). Ces valeurs sont des hypothèses à calibrer, et chaque club
+  peut fixer les siennes (`cfgAttaque.valeurTroisPoints`).
+
+  | Situation au tableau d'affichage | Valeur de trois points |
+  |---|---|
+  | Cas ordinaire | 40 m |
+  | Dernier quart, de 3 points derrière à 2 points devant | 120 m |
+  | 10 points d'avance ou plus | 15 m |
+  | 8 points de retard ou plus | 15 m |
+
+- **Chance de réussite :** formule de tir du moteur (`probaReussiteTir`) × 0,7, avec l'adresse, la distance et l'angle
+  du botteur. Un test vérifie qu'elle reste identique à celle du moteur.
+- **Valeur :** chance × valeur de trois points, moins (1 − chance) × prix de la possession de la zone, car un drop raté
+  rend le ballon.
+- **Conditions :** le joueur doit maîtriser le geste, et aucun défenseur ne doit être à moins de 2,2 m. Il faut aussi
+  que la loi 8.29 le permette : l'arbitre signale l'interdiction (`dropInterdit`) et le joueur la connaît.
+- **En mode projection :** le moteur tranche toujours, et l'ancienne lecture du drop n'est plus utilisée.
+- **Tests :** `node server/test-v4-projection.js`, 20 tests.

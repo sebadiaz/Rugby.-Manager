@@ -9895,6 +9895,7 @@
             reste: Math.max(0, 1 - this.timerPhase / Math.max(0.1, dureeVolCoupDePied(this.typeCoupDePiedJeu,
               Math.hypot(this.cibleCoupDePiedX - this.xCoupDePiedJeu, this.cibleCoupDePiedY - this.yCoupDePiedJeu)))) } : null },
         tempsMatch: this.tempsMatch, dureeMatch: this.dureeMatch, phase: this.phase, possession: this.possession, score: this.score,
+        dropInterdit: this._dropInterditCF || null, // loi 8.29 : équipe qui ne peut pas marquer de drop après son coup franc (signal public de l'arbitre)
         melee: this.melee, maul: this.maul, ruck, statsJoueurs: this.statsJoueurs,
         // Pénalité sifflée en attente du choix : signal public de l'arbitre (marque, bénéficiaire, capitaine).
         penalite: this.penaliteChoix ? { equipe: this.penaliteChoix.equipe, x: this.penaliteChoix.x, y: this.penaliteChoix.y,
@@ -10031,5 +10032,5 @@
   return { MatchEngine, Referee, LONGUEUR, LARGEUR, creerRng, distance, DEFAULT_CONFIG, fusionnerConfig, TRAITS_PERSONNALITE, inattention, probaEchappeVersAvant,
     tirerSauteurPondere, forceTouche, probaVolTouche, COEF_LISIBILITE_TOUCHE,
     effetPousseeMelee, dureeSortieRuck, GAIN_SERVICE_RAPIDE_RUCK,
-    CHRONOLOGIE_MAX, TYPES_CHRONOLOGIE, organiserAvantsRuck, forceMaul, echappeAuContact };
+    CHRONOLOGIE_MAX, TYPES_CHRONOLOGIE, organiserAvantsRuck, forceMaul, echappeAuContact, probaReussiteTir };
 });

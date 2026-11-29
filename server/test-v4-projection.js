@@ -137,5 +137,34 @@ test('G85 / loi 18 : depuis ma moitié (hors de mes 22), la touche vise la sorti
   assert.ok(touche(10).cibleX - 10 > touche(35).cibleX - 35 - 1e-9, 'depuis mes 22 : pas de plafond');
 });
 
+// Drop projeté : chance par la formule de tir du moteur, trois points au prix de la consigne (score et temps).
+const ligneSerree = [{ x: 82, y: 31, vitesse: 70, plaquage: 75 }, { x: 82, y: 35, vitesse: 70, plaquage: 75 }, { x: 82, y: 39, vitesse: 70, plaquage: 75 },
+  { x: 83, y: 27, vitesse: 70, plaquage: 75 }, { x: 83, y: 43, vitesse: 70, plaquage: 75 }];
+const botteur = (drop = 2) => ({ x: 76, y: 35, vitesse: 65, jeuPied: 82, adresse: 82, gestes: { drop }, car: { lectureJeu: 60, agilite: 55, equilibre: 61 } });
+test('drop : trois points très chers (fin de match serré) face à une ligne serrée -> le drop l\'emporte ; à leur prix ordinaire, non', () => {
+  assert.strictEqual(P.evaluerOptionsPorteur({ moi: botteur(), sens: 1, defenseurs: ligneSerree }, 60, 120)[0].kick, 'DROP');
+  assert.notStrictEqual(P.evaluerOptionsPorteur({ moi: botteur(), sens: 1, defenseurs: ligneSerree }, 60, 15)[0].kick, 'DROP');
+});
+test('drop : jamais sans le geste, ni avec un défenseur sur moi, ni après un coup franc (loi 8.29)', () => {
+  assert.strictEqual(P.evaluerDrop({ moi: botteur(0), sens: 1, defenseurs: ligneSerree }, 120, 60), null);
+  assert.strictEqual(P.evaluerDrop({ moi: botteur(), sens: 1, defenseurs: [{ x: 77, y: 35 }] }, 120, 60), null);
+  assert.strictEqual(P.evaluerDrop({ moi: botteur(), sens: 1, defenseurs: ligneSerree, dropInterdit: true }, 120, 60), null);
+});
+test('drop : la chance suit la formule du moteur (adresse, distance, angle), × 0,7 en pleine action', () => {
+  const d = P.evaluerDrop({ moi: botteur(), sens: 1, defenseurs: [] }, 120, 60);
+  assert.ok(Math.abs(d.chance - P.probaReussiteTir(24, 0, 82) * 0.7) < 1e-12);
+  const loin = P.evaluerDrop({ moi: Object.assign(botteur(), { x: 55, y: 10 }), sens: 1, defenseurs: [] }, 120, 60);
+  assert.ok(loin.chance < d.chance);
+});
+
+test('la formule de tir de la projection est EXACTEMENT celle du moteur (garde-fou contre une divergence)', () => {
+  const moteur = require('../engine/rugby-engine.js').probaReussiteTir;
+  const echappe = require('../engine/rugby-engine.js').echappeAuContact;
+  for (const d of [5, 15, 25, 40, 55]) for (const l of [0, 10, 25]) for (const a of [20, 60, 70, 95, undefined]) {
+    assert.strictEqual(P.probaReussiteTir(d, l, a), moteur(d, l, a), `tir ${d}/${l}/${a}`);
+  }
+  for (const ag of [20, 55, 90]) for (const eq of [30, 61, 95]) assert.strictEqual(P.avantageAuContact({ agilite: ag, equilibre: eq }), echappe({ car: { agilite: ag, equilibre: eq } }));
+});
+
 console.log(`\n${nb - echecs}/${nb} tests OK`);
 if (echecs) process.exit(1);

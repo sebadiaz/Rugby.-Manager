@@ -31,7 +31,7 @@ function creerPiloteGOAP(options = {}) {
         attackStructure: attaque.structureAvants || '1331',
         attackWidth: attaque.ailiers === 'large' ? 1.4 : attaque.ailiers === 'repique' ? 0.7 : 1,
         sortieAvant: attaque.sortieAvant, passeCentres: attaque.passeCentres,
-        tauxJeuAuPied: attaque.tauxJeuAuPied, piedOuvreur: attaque.piedOuvreur, prixPossession: attaque.prixPossession,
+        tauxJeuAuPied: attaque.tauxJeuAuPied, piedOuvreur: attaque.piedOuvreur, prixPossession: attaque.prixPossession, valeurTroisPoints: attaque.valeurTroisPoints,
         // Consigne « maul en touche » du club (lecture seule) : le 9 la pèse dans SON choix d'appel.
         maulTouche: engine?.cfgTouche?.[team]?.tauxMaul?.proche,
         // Consigne de pénalité du club et portée connue du buteur désigné (lecture seule).
