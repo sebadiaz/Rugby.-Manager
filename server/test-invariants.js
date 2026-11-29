@@ -4044,8 +4044,10 @@ test('marque : seulement un joueur sûr de ses mains, sur un ballon capté sans 
     const coupFranc = m._traiterCoupFranc.bind(m);
     m._traiterCoupFranc = (equipe, pos, imp, motif) => {
       if (motif === 'marque') {
+        // L'appelant est le receveur (porteur) ; à défaut, le plus proche du point de marque.
         const eq = equipe === 'A' ? m.equipeA : m.equipeB;
-        const j = eq.reduce((a, b) => (Math.hypot(a.x - pos.x, a.y - pos.y) < Math.hypot(b.x - pos.x, b.y - pos.y) ? a : b));
+        const j = (m.porteur && m.porteur.team === equipe) ? m.porteur
+          : eq.reduce((a, b) => (Math.hypot(a.x - pos.x, a.y - pos.y) < Math.hypot(b.x - pos.x, b.y - pos.y) ? a : b));
         appelants.push({ numero: j.numero, passe: j.passe });
       }
       return coupFranc(equipe, pos, imp, motif);
@@ -4054,7 +4056,11 @@ test('marque : seulement un joueur sûr de ses mains, sur un ballon capté sans 
   }
   assert.ok(appelants.length >= 4, `échantillon trop petit (${appelants.length} marques)`);
   assert.ok(appelants.every((a) => a.passe > 35), `un joueur aux mains maladroites réclame la marque : ${JSON.stringify(appelants.filter((a) => a.passe <= 35))}`);
-  assert.ok(appelants.every((a) => a.numero >= 9 || a.passe >= 50), 'un avant réclame la marque');
+  // Règle du propriétaire : aucun comportement par numéro. Un avant aux mains correctes PEUT
+  // réclamer la marque ; ce sont les mains qui font la tendance : les appelants ont, en
+  // moyenne, des mains nettement au-dessus du seuil.
+  const mainsMoy = appelants.reduce((s, a) => s + a.passe, 0) / appelants.length;
+  assert.ok(mainsMoy >= 60, `mains moyennes des appelants trop faibles (${mainsMoy.toFixed(1)})`);
 });
 
 // --- Fond de terrain : le 15 absent est remplacé -------------------------------------------
