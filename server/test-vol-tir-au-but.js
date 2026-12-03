@@ -40,13 +40,19 @@ test('chaque tir au but passe la ligne entre les poteaux et au-dessus de la barr
 });
 
 test('le ballon d\'un tir file au-delà de la ligne d\'en-but (il ne s\'arrête pas au pied des poteaux)', () => {
-  const m = new MatchEngine(3, 2400);
-  let xMax = 0;
-  while (m.phase !== 'TERMINE' && m.tempsMatch < 2400) {
-    m.tick(0.1);
-    if (m.phase === 'TRANSFORMATION' && m.ballonEnVol) xMax = Math.max(xMax, m.ballonVolX > 50 ? m.ballonVolX - 100 : -m.ballonVolX);
+  // Le vol est échantillonné tous les 0,1 s : le dernier point vu d'un tir tombe entre ~1 et 6 m derrière la ligne.
+  // Chaque tir doit franchir la ligne ; sur plusieurs graines, au moins un doit être vu loin derrière.
+  let xMax = 0, tirs = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const m = new MatchEngine(seed, 2400);
+    let cur = null;
+    while (m.phase !== 'TERMINE' && m.tempsMatch < 2400) {
+      m.tick(0.1);
+      if (m.phase === 'TRANSFORMATION' && m.ballonEnVol) cur = Math.max(cur === null ? -99 : cur, m.ballonVolX > 50 ? m.ballonVolX - 100 : -m.ballonVolX);
+      else if (cur !== null) { tirs++; assert.ok(cur > 0, `tir arrêté avant la ligne (${cur.toFixed(1)} m)`); xMax = Math.max(xMax, cur); cur = null; }
+    }
   }
-  assert.ok(xMax > 5, `le ballon dépasse la ligne de ${xMax.toFixed(1)} m seulement`);
+  assert.ok(tirs >= 10 && xMax > 5, `${tirs} tirs ; le ballon dépasse la ligne de ${xMax.toFixed(1)} m au plus`);
 });
 
 console.log(`\n${nb - echecs}/${nb} tests OK`);

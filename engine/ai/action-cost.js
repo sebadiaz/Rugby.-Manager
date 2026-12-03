@@ -85,7 +85,7 @@ function factsFromBeliefs(b, sit) {
 
 // Coût et durée d'une action pour un agent donné (profil + situation).
 function estimateAction(action, sit, profile, beliefs, abandon = 0) {
-  const v = Math.max(VITESSE_MIN, (profile.vitesseMs || 6.5) * (1 - 0.3 * (profile.fatigue || 0)));
+  const v = Math.max(VITESSE_MIN, (profile.vitesseMs || 6.5) * (1 - 0.15 * (profile.fatigue || 0)));
   const b = action.base;
   let metres = 0;
   if (b.meters === 'ruck' && sit.pt) metres = dist(beliefs.self, sit.pt);

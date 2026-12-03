@@ -3709,8 +3709,13 @@ test('page joueur : de bout en bout, un vrai match avec remplacements crédite c
   assert.strictEqual(passes, etat.stats.A.passes, 'les passes des personnes font celles de l\'équipe');
   assert.ok(Math.abs(minutes - 15 * 80) <= 3, `15 maillots x 80 min = ${minutes} min`);
   assert.ok(entrants[9].statsSaison && entrants[9].statsSaison.entreesEnJeu === 1, 'le 9 entrant a joué');
-  assert.ok(Math.abs(entrants[9].statsSaison.minutes - 35) <= 1, `${entrants[9].statsSaison.minutes} min pour le 9 entrant`);
-  assert.ok(Math.abs(eff[8].statsSaison.minutes - 45) <= 1, 'le 9 titulaire a joué 45 min');
+  // Le remplacement demandé à la 45e se fait au premier arrêt de jeu qui suit : on lit l'instant RÉEL de l'entrée.
+  const entree = m.remplacementsEffectues.find(r => r.equipe === 'A' && r.numero === 9);
+  assert.ok(entree, 'le remplacement du 9 a bien eu lieu');
+  const minEntree = entree.instant / 60;
+  assert.ok(minEntree >= 45 && minEntree < 55, `entrée du 9 à la ${minEntree.toFixed(1)}e`);
+  assert.ok(Math.abs(entrants[9].statsSaison.minutes - (80 - minEntree)) <= 1, `${entrants[9].statsSaison.minutes} min pour le 9 entrant (entré à la ${minEntree.toFixed(1)}e)`);
+  assert.ok(Math.abs(eff[8].statsSaison.minutes - minEntree) <= 1, `le 9 titulaire a joué jusqu'à la ${minEntree.toFixed(1)}e`);
 });
 
 test('page joueur : protocole commotion — le titulaire revient, un match et ses minutes ; le temporaire, une entrée (FUNC-RM-005)', () => {

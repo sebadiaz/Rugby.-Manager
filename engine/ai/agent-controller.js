@@ -159,6 +159,7 @@ class GoalBasedRugbyAgent {
     const beliefs = this.context.update(state, comm);
     const sit = deriveSituation(beliefs);
     this._beliefs = beliefs; this._sit = sit;
+    if (beliefs.self && typeof beliefs.self.fatigue === 'number') this.profile.fatigue = beliefs.self.fatigue; // doc 22 : sa fatigue réelle
     // Appels reçus nouveaux : événement « urgent » pour réévaluer (sans imposer de plan).
     let appelNouveau = false;
     for (const h of beliefs.heard) {

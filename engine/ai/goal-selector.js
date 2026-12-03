@@ -34,6 +34,8 @@ class GoalSelector {
     // Les préférences de poste sont déformées par le COURAGE du joueur (lu dans SES caractéristiques ; neutre = profil inchangé).
     // … puis par ses APTITUDES (grattage, arrivée au ruck, course de soutien : caractéristiques individuelles, jamais le numéro).
     const car = beliefs.self && beliefs.self.car;
+    // Moteur de fatigue (doc 22) : le joueur ressent SA fatigue réelle ; elle pèse sur ses buts coûteux (contester, plaquer).
+    if (beliefs.self && typeof beliefs.self.fatigue === 'number') this.profile.fatigue = beliefs.self.fatigue;
     const profil = appliquerAptitudes(personnaliserProfil(this.profile, lireTraits(car)), car);
     const candidats = [];
     for (const g of GOALS) {

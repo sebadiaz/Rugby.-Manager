@@ -407,7 +407,7 @@ function individualPlacement(beliefs, goalId, playbook, profile = {}, jeuCourant
   const sens = s.sens;
   const evalues = cands.map((c) => {
     const d = P.dist(beliefs.self, c.target);
-    const v = Math.max(3, (profile.vitesseMs || 6.5) * (1 - 0.3 * (profile.fatigue || 0)));
+    const v = Math.max(3, (profile.vitesseMs || 6.5) * (1 - 0.15 * (profile.fatigue || 0)));
     const t = d / v;
     const pt = s.pt;
     const horsJeu = pt && c.id !== 'PRESS_CARRIER' ? (c.target.x - pt.x) * sens > 0.3 && (s.phase === 'RUCK' || s.phase === 'MAUL') : false;

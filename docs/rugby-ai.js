@@ -98,7 +98,7 @@ function factsFromBeliefs(b, sit) {
 
 // Coût et durée d'une action pour un agent donné (profil + situation).
 function estimateAction(action, sit, profile, beliefs, abandon = 0) {
-  const v = Math.max(VITESSE_MIN, (profile.vitesseMs || 6.5) * (1 - 0.3 * (profile.fatigue || 0)));
+  const v = Math.max(VITESSE_MIN, (profile.vitesseMs || 6.5) * (1 - 0.15 * (profile.fatigue || 0)));
   const b = action.base;
   let metres = 0;
   if (b.meters === 'ruck' && sit.pt) metres = dist(beliefs.self, sit.pt);
@@ -667,6 +667,7 @@ class AgentContext {
       t, agent: this.agent, observedAt: this.lastObsT, refreshed: doitObserver,
       self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, grounded: moi.auSol > 0, available: !(moi.auSol > 0) && !(moi.sinBin > 0),
         sensAttaque: moi.sensAttaque, jeuPied: moi.jeuPied, adresse: moi.adresse, vitesse: moi.vitesse, kickOffside: moi.horsJeuKick > 0,
+        fatigue: typeof moi.fatigue === 'number' ? moi.fatigue : 0, // SA fatigue réelle (moteur de fatigue, doc 22) : il la ressent
         car: moi.car ? Object.assign({}, moi.car) : null, gestes: moi.gestes ? Object.assign({}, moi.gestes) : null },
       ball: ballon, teammates: mates, opponents: adv,
       ruck: this.mem.ruck ? { ballAvailable: this.mem.ruck.ballAvailable, defendersCommitted: this.mem.ruck.defendersCommitted,
@@ -845,6 +846,7 @@ class GoalBasedRugbyAgent {
     const beliefs = this.context.update(state, comm);
     const sit = deriveSituation(beliefs);
     this._beliefs = beliefs; this._sit = sit;
+    if (beliefs.self && typeof beliefs.self.fatigue === 'number') this.profile.fatigue = beliefs.self.fatigue; // doc 22 : sa fatigue réelle
     // Appels reçus nouveaux : événement « urgent » pour réévaluer (sans imposer de plan).
     let appelNouveau = false;
     for (const h of beliefs.heard) {
@@ -1466,6 +1468,8 @@ class GoalSelector {
     // Les préférences de poste sont déformées par le COURAGE du joueur (lu dans SES caractéristiques ; neutre = profil inchangé).
     // … puis par ses APTITUDES (grattage, arrivée au ruck, course de soutien : caractéristiques individuelles, jamais le numéro).
     const car = beliefs.self && beliefs.self.car;
+    // Moteur de fatigue (doc 22) : le joueur ressent SA fatigue réelle ; elle pèse sur ses buts coûteux (contester, plaquer).
+    if (beliefs.self && typeof beliefs.self.fatigue === 'number') this.profile.fatigue = beliefs.self.fatigue;
     const profil = appliquerAptitudes(personnaliserProfil(this.profile, lireTraits(car)), car);
     const candidats = [];
     for (const g of GOALS) {
@@ -2171,7 +2175,7 @@ function individualPlacement(beliefs, goalId, playbook, profile = {}, jeuCourant
   const sens = s.sens;
   const evalues = cands.map((c) => {
     const d = P.dist(beliefs.self, c.target);
-    const v = Math.max(3, (profile.vitesseMs || 6.5) * (1 - 0.3 * (profile.fatigue || 0)));
+    const v = Math.max(3, (profile.vitesseMs || 6.5) * (1 - 0.15 * (profile.fatigue || 0)));
     const t = d / v;
     const pt = s.pt;
     const horsJeu = pt && c.id !== 'PRESS_CARRIER' ? (c.target.x - pt.x) * sens > 0.3 && (s.phase === 'RUCK' || s.phase === 'MAUL') : false;
@@ -3156,7 +3160,8 @@ function observe(state, agent, params) {
   return {
     t, agent: { team: moi.team, numero: moi.numero },
     self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, vitesse: moi.vitesseCourante || 0,
-      auSol: moi.auSol > 0, sinBin: moi.sinBin > 0, sensAttaque: moi.sensAttaque },
+      auSol: moi.auSol > 0, sinBin: moi.sinBin > 0, sensAttaque: moi.sensAttaque,
+      fatigue: typeof moi.fatigue === 'number' ? moi.fatigue : 0 }, // sa fatigue réelle (doc 22)
     phase: state.phase, possession: state.possession, score: state.score, dureeMatch: state.dureeMatch, rayonPlaquage: state.rayonPlaquage, dropInterdit: state.dropInterdit || null,
     vus,
   };

@@ -111,7 +111,8 @@ function observe(state, agent, params) {
   return {
     t, agent: { team: moi.team, numero: moi.numero },
     self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, vitesse: moi.vitesseCourante || 0,
-      auSol: moi.auSol > 0, sinBin: moi.sinBin > 0, sensAttaque: moi.sensAttaque },
+      auSol: moi.auSol > 0, sinBin: moi.sinBin > 0, sensAttaque: moi.sensAttaque,
+      fatigue: typeof moi.fatigue === 'number' ? moi.fatigue : 0 }, // sa fatigue réelle (doc 22)
     phase: state.phase, possession: state.possession, score: state.score, dureeMatch: state.dureeMatch, rayonPlaquage: state.rayonPlaquage, dropInterdit: state.dropInterdit || null,
     vus,
   };

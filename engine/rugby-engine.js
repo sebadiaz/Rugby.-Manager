@@ -738,18 +738,11 @@
     return joueurs;
   }
 
-  // Avancement du match (0 au coup d'envoi, 1 a la 80e) : positionne en debut
-  // de tick(). Sert a la fatigue, qui fait baisser le RYTHME en fin de match et
-  // ouvre le jeu, comme en vrai.
-  let _fatCourant = 0;
-  // Perte de vitesse a la 80e minute pour un joueur d'endurance MOYENNE.
-  const PERTE_VITESSE_FATIGUE = 0.10;
   // Endurance de reference : MOYENNE des quinze profils par defaut (66). C'est
-  // le point neutre — un XV standard fatigue donc exactement comme avant, et le
-  // correctif REPARTIT la fatigue sans changer le rythme moyen du match.
+  // le point neutre du coût d'un effort (coutEndurance ci-dessous).
   const ENDURANCE_REF = 66;
 
-  // La fatigue etait GLOBALE : un seul multiplicateur, le meme chiffre pour les
+  // Historique : la fatigue etait GLOBALE : un seul multiplicateur, le meme chiffre pour les
   // trente joueurs (1 au coup d'envoi, 0,90 a la 80e). L'attribut `endurance`
   // n'etait donc JAMAIS lu par le moteur — verifie par balayage (+20 a une
   // equipe, -20 a l'autre, 24 graines appariees) : l'ecart de score reproduisait
@@ -763,13 +756,48 @@
   // alignait donc sur un attribut qui ne jouait jamais. En rugby, l'endurance
   // decide au contraire des vingt dernieres minutes — c'est aussi ce qui donne
   // un sens aux remplacements.
+  // MOTEUR DE FATIGUE (docs/SIMULATION_V4/22_FATIGUE.md, demande du propriétaire du 3 décembre 2026). La fatigue n'est plus
+  // une horloge commune aux trente joueurs : chacun porte la SIENNE, née de ce qu'il fait réellement (sa course mesurée sur
+  // son déplacement, ses contacts, ses regroupements), lue avec SES caractéristiques physiques (masse, endurance). Deux
+  // réserves : la fatigue AIGUË (un sprint, un ruck) redescend quand il marche ou attend ; la fatigue de FOND (tout le
+  // travail du match) ne se récupère pas pendant le match. Les constantes sont des HYPOTHÈSES d'ingénierie à calibrer.
+  const FATIGUE = {
+    GAIN_AIGU: 0.03,        // fatigue aiguë par unité d'effort (une seconde de sprint à pleine vitesse, à 91,4 kg)
+    TAU_RECUP: 20,          // constante de récupération au repos (s), pour une endurance de référence
+    GAIN_FOND: 0.0006,      // fatigue de fond par unité d'effort
+    CONTACT_S: 1.0,         // unités d'effort par seconde passée lié dans un ruck, un maul ou une mêlée
+    PLAQUAGE: 1.5,          // unités d'effort d'un plaquage, donné ou subi
+    REPOS: 0.35,            // sous cette part de sa vitesse de pointe, le joueur récupère
+    POIDS_AIGU: 0.5,        // part de la fatigue aiguë dans la fatigue ressentie (le reste : la fatigue de fond)
+    PERTE_VITESSE: 0.15,    // perte de vitesse de pointe d'un joueur totalement épuisé
+  };
+  const MASSE_REF = 91.4;   // masse de référence des formules du moteur (forceMaul)
+  const vitesseFraiche = (j) => 3.0 + (Math.max(0, Math.min(100, j.vitesse)) / 100) * 5.0;
+  // Coût d'un effort selon l'endurance du joueur : un joueur peu endurant le paie plus cher, un très endurant moins.
+  const coutEndurance = (j) => Math.max(0.35, Math.min(2.0, 1 + (ENDURANCE_REF - (typeof j.endurance === 'number' ? j.endurance : ENDURANCE_REF)) / 35));
+  const masseDe = (j) => (j.car && typeof j.car.masse === 'number' ? j.car.masse : MASSE_REF);
+  function fatigueDe(j) {
+    return Math.max(0, Math.min(1, FATIGUE.POIDS_AIGU * (j._fatAigue || 0) + (1 - FATIGUE.POIDS_AIGU) * (j._fatFond || 0)));
+  }
+  // Effort (unités) : la fatigue aiguë et la fatigue de fond montent d'autant, au prix de l'endurance du joueur.
+  function chargerEffort(j, unites) {
+    if (!(unites > 0)) return;
+    const k = coutEndurance(j);
+    j._fatAigue = Math.min(1, (j._fatAigue || 0) + unites * k * FATIGUE.GAIN_AIGU);
+    j._fatFond = Math.min(1, (j._fatFond || 0) + unites * k * FATIGUE.GAIN_FOND);
+    j.fatigue = +fatigueDe(j).toFixed(3);
+  }
+  // Probabilité de plaquage (moteur seul juge) : caractéristiques des deux joueurs, plongeon, et ÉCART de fatigue (doc 22).
+  // Plancher 0,70 (était 0,80) : à 0,80, 93 % des duels d'un trois-quarts aux appuis vifs touchaient la borne, et ses
+  // appuis ne comptaient plus au-delà ; seule l'horloge de fatigue de 1re mi-temps (+0,03) l'en décollait. Les
+  // caractéristiques des deux joueurs doivent jouer en permanence (demande du propriétaire, 3 décembre 2026).
+  function probaPlaquageDe(plaqueur, porteur, plongeon) {
+    const bonusFraicheur = (fatigueDe(porteur) - fatigueDe(plaqueur)) * 0.06;
+    return (plongeon ? FACTEUR_PLONGEON : 1)
+      * Math.max(0.75, Math.min(0.95, 0.855 + bonusFraicheur + (plaqueur.plaquage - porteur.vitesse - echappeAuContact(porteur)) / 250));
+  }
   function vitesseMs(j) {
-    const endurance = typeof j.endurance === 'number' ? j.endurance : ENDURANCE_REF;
-    // Un joueur peu endurant paie la fatigue plus cher ; un joueur tres endurant
-    // la paie moins. Borne pour qu'aucun profil ne devienne infatigable.
-    const coutFatigue = Math.max(0.4, Math.min(1.8, 1 + (ENDURANCE_REF - endurance) / 55));
-    const fatigue = 1 - _fatCourant * PERTE_VITESSE_FATIGUE * coutFatigue;
-    return (3.0 + (Math.max(0, Math.min(100, j.vitesse)) / 100) * 5.0) * fatigue;
+    return vitesseFraiche(j) * (1 - fatigueDe(j) * FATIGUE.PERTE_VITESSE);
   }
 
   // Regroupement INFRANCHISSABLE du tick courant (mêlée / ruck / maul) : on ne le
@@ -1557,9 +1585,9 @@
       // tick passé dans la zone, ni une par phase/ruck).
       this._entree22DernierePossession = null;
       this._entree22Faite = false;
-      // État de module remis à zéro : `_fatCourant` et `_obstacle` restent sur la valeur du MATCH PRÉCÉDENT du même processus ; le
+      // État de module remis à zéro : `_obstacle` reste sur la valeur du MATCH PRÉCÉDENT du même processus ; le
       // coup d'envoi d'ouverture (choisi ici, avant tout tick) lisait des vitesses de joueurs fatigués.
-      _fatCourant = 0; _obstacle = null;
+      _obstacle = null;
       this._nouvelleManche('A');
       this._horlogeArretee = true; // attend le coup de sifflet de l'arbitre
       this.equipeKickPremiereMiTemps = this._dernierEquipeKick;
@@ -1824,7 +1852,8 @@
       const avaitEquipes = !!(this.equipeA && this.equipeA.length);
       for (const j of (this.equipeA || []).concat(this.equipeB || [])) {
         if (j.sinBin > 0) sinBinRestant.set(j.team + '-' + j.numero, j.sinBin);
-        posRestante.set(j.team + '-' + j.numero, { x: j.x, y: j.y });
+        // La fatigue du joueur (doc 22) le suit d'une manche à l'autre, comme sa position.
+        posRestante.set(j.team + '-' + j.numero, { x: j.x, y: j.y, fatAigue: j._fatAigue || 0, fatFond: j._fatFond || 0 });
       }
       const graineP = this.cfg.personnalites === 'NEUTRE' ? null : this.graine; // tirage de personnalité stable (cf. tirerPersonnalite)
       this.equipeA = creerEquipe('A', sens.A, this.rng, this.cfg.joueursA || this.cfg.joueurs, graineP);
@@ -1833,7 +1862,7 @@
         const restant = sinBinRestant.get(j.team + '-' + j.numero);
         if (restant) j.sinBin = restant;
         const p = posRestante.get(j.team + '-' + j.numero);
-        if (p) { j.x = p.x; j.y = p.y; } // continuité : on garde la position d'avant la reprise
+        if (p) { j.x = p.x; j.y = p.y; j._fatAigue = p.fatAigue; j._fatFond = p.fatFond; j.fatigue = +fatigueDe(j).toFixed(3); } // continuité : position et fatigue d'avant la reprise
       }
       const equipeKick = equipeReceptrice === 'A' ? 'B' : 'A';
       this._dernierEquipeKick = equipeKick;
@@ -3443,27 +3472,21 @@
         // Réussite de plaquage ~86-88 % (réel ~85-88 %) : l'ancienne base 0.83
         // donnait ~80 % de réussite et ~128 plaquages manqués/match (réel ~15 %
         // d'échec), donc trop de défenseurs battus et de franchissements.
-        // FATIGUE : les plaquages sont plus SÛRS en début de match et plus
-        // souvent MANQUÉS en fin de match (défenseurs fatigués) — le jeu s'ouvre
-        // dans le dernier quart, comme en vrai. Effet CENTRÉ (moyenne du match
-        // inchangée) : on ne change pas le taux global de plaquage ni le nombre
-        // total d'essais, on déplace juste les essais vers la fin du match.
-        const fatigue = (this.dureeMatch === Infinity || this.dureeMatch <= 0) ? 0.5 : Math.min(1, this.tempsMatch / this.dureeMatch);
-        const bonusFraicheur = (0.5 - fatigue) * 0.06; // +0.03 au coup d'envoi, -0.03 à la 80e
+        // Moteur de fatigue (doc 22) : c'est l'ÉCART de fatigue entre les deux joueurs qui compte (plaqueur frais contre porteur
+        // épuisé : plaquage plus sûr ; l'inverse : plus souvent manqué). À fatigue égale, effet nul.
         // Base 0.88 (~84 % de plaquages réussis, RÉALISTE) : les brèches viennent
         // désormais du FIXAGE/surnombre au large (cf. _tenterPasse), plus d'une
         // défense volontairement affaiblie. On peut donc remettre un taux de
         // plaquage réel tout en gardant un jeu au large qui perce.
-        // Base ramenee de 0,88 a 0,855 : le taux de reussite mesure passe de
-        // 86,3 % a 84,2 %, dans la fourchette reelle (84-88 %). Chaque plaquage
+        // Base ramenee de 0,88 a 0,855 (taux mesure alors 84,2 % ; 83,8 % avec le moteur de fatigue et le plancher 0,70,
+        // cf. probaPlaquageDe). Chaque plaquage
         // manque est une tentative de plaquage EN PLUS et un porteur qui
         // continue : c'est ce qui remet le volume de plaquages du match dans sa
         // fourchette maintenant que le nombre de regroupements est realiste.
         // DUEL AU CONTACT (G77, doc 20) : le porteur échappe aussi au plaquage par ses APPUIS (agilité) et le casse par son
         // ÉQUILIBRE, pas seulement par sa vitesse. Termes CENTRÉS sur la moyenne des joueurs (agilité 55, équilibre 61) : un
         // porteur moyen n'y gagne ni n'y perd, le taux moyen calibré reste le même ; seuls les profils s'écartent.
-        const probaPlaquage = (plongeon ? FACTEUR_PLONGEON : 1)
-          * Math.max(0.80, Math.min(0.95, 0.855 + bonusFraicheur + (defenseurProche.plaquage - this.porteur.vitesse - echappeAuContact(this.porteur)) / 250));
+        const probaPlaquage = probaPlaquageDe(defenseurProche, this.porteur, plongeon);
         if (this.rng() >= probaPlaquage) {
           // Plaquage manqué : le défenseur reste hors-jeu de contact un court
           // instant, le porteur poursuit sa course sans être inquiété par lui.
@@ -7693,14 +7716,17 @@
       // pack à 8 dans le calcul de la contestation.
       const avantsIntro = eqIntro.filter(j => j.numero <= 8 && j.sinBin <= 0);
       const avantsDef = eqDef.filter(j => j.numero <= 8 && j.sinBin <= 0);
-      const puissanceIntro = avantsIntro.reduce((s, j) => s + forceMelee(j), 0);
-      const puissanceDef = avantsDef.reduce((s, j) => s + forceMelee(j), 0);
-      const piliersIntro = avantsIntro.filter(j => j.numero === 1 || j.numero === 3).reduce((s, j) => s + forceMelee(j), 0);
-      const piliersDef = avantsDef.filter(j => j.numero === 1 || j.numero === 3).reduce((s, j) => s + forceMelee(j), 0);
+      // Moteur de fatigue (doc 22) : un avant fatigué pousse moins fort.
+      const forceFatiguee = (j) => forceMelee(j) * (1 - 0.15 * fatigueDe(j));
+      const puissanceIntro = avantsIntro.reduce((s, j) => s + forceFatiguee(j), 0);
+      const puissanceDef = avantsDef.reduce((s, j) => s + forceFatiguee(j), 0);
+      const piliersIntro = avantsIntro.filter(j => j.numero === 1 || j.numero === 3).reduce((s, j) => s + forceFatiguee(j), 0);
+      const piliersDef = avantsDef.filter(j => j.numero === 1 || j.numero === 3).reduce((s, j) => s + forceFatiguee(j), 0);
       const talonneur = eqIntro.find(j => j.numero === 2 && j.sinBin <= 0);
       const meleeTalonneur = talonneur && typeof talonneur.melee === 'number' ? talonneur.melee : 60;
       const techniqueTalonneur = talonneur ? (talonneur.plaquage - 60) * 0.2 + (meleeTalonneur - 60) * 0.5 : 0;
-      const fatigue = (this.dureeMatch === Infinity || this.dureeMatch <= 0) ? 0 : Math.min(1, this.tempsMatch / this.dureeMatch);
+      const packs = avantsIntro.concat(avantsDef);
+      const fatigue = packs.length ? packs.reduce((s, j) => s + fatigueDe(j), 0) / packs.length : 0; // fatigue réelle des packs (doc 22)
       const moral = Math.max(-4, Math.min(4, (this.score[m.equipeIntroduction] - this.score[m.equipeNonIntroduction]) / 5));
       const avantageIntroduction = 18;
       // Consigne de poussée de CHAQUE camp (P1-51) : c'est le premier levier
@@ -9032,8 +9058,7 @@
       else _obstacle = null;
       // Fatigue de fin de match : les joueurs ralentissent progressivement (jusqu'à
       // ~10 % à la 80e minute). Purement visuel/rythmique (s'applique aux 2 équipes).
-      _fatCourant = (this.dureeMatch === Infinity || this.dureeMatch <= 0) ? 0
-        : Math.min(1, this.tempsMatch / this.dureeMatch);
+      this._majFatigue(dt);
       for (const j of [...this.equipeA, ...this.equipeB]) {
         if (j.auSol > 0) {
           j.auSol = Math.max(0, j.auSol - dt);
@@ -9204,6 +9229,8 @@
       if (finPeriode && !this.miTempsJouee) {
         this.miTempsJouee = true;
         this.log('MI_TEMPS', null, `Mi-temps : equipe A ${this.score.A} - ${this.score.B} equipe B`);
+        // Moteur de fatigue (doc 22) : la pause (une dizaine de minutes) efface la fatigue AIGUË ; la fatigue de fond reste.
+        for (const j of [...this.equipeA, ...this.equipeB]) { j._fatAigue = 0; j.fatigue = +fatigueDe(j).toFixed(3); }
         this.phase = 'MI_TEMPS';
         this.timerPhase = 0;
         return;
@@ -9257,6 +9284,8 @@
           const c0 = r.joueur || {};
           const c = r.retour || c0.joueurId != null || c0.id != null ? c0
             : Object.assign({}, c0, r.joueurId != null ? { joueurId: r.joueurId } : { id: 'entrant-' + r.equipe + '-' + this.remplacementsEffectues.length });
+          // Fatigue de fond du joueur qui sort, gardée pour un éventuel retour (protocole commotion, saignement).
+          if (!r.retour) (this._fondSorti = this._fondSorti || new Map()).set(r.equipe + '-' + r.numero, sortant._fatFond || 0);
           Object.assign(sortant, {
             label: c.poste || sortant.label,
             vitesse: (c.vitesse != null ? c.vitesse : sortant.vitesse) + (this.rng() * 10 - 5),
@@ -9272,7 +9301,11 @@
             decision: c.decision != null ? c.decision : sortant.decision,
             discipline: c.discipline != null ? c.discipline : sortant.discipline,
             horsPoste: !!c.horsPoste,
+            // Le remplaçant entre FRAIS (doc 22). Le titulaire qui REVIENT (protocole commotion, saignement) a récupéré au bord
+            // du terrain sa fatigue aiguë, pas sa fatigue de fond.
+            _fatAigue: 0, _fatFond: r.retour ? (this._fondSorti && this._fondSorti.get(r.equipe + '-' + r.numero)) || 0 : 0,
           });
+          sortant.fatigue = +fatigueDe(sortant).toFixed(3); sortant._fx = undefined;
           appliquerCaracteristiques(sortant, c, this.cfg.personnalites === 'NEUTRE' ? null : this.graine);
           // _nouvelleManche (coup d'envoi après essai/pénalité/mi-temps, cf.
           // plus haut) RECRÉE entièrement equipeA/equipeB depuis this.cfg.
@@ -9499,6 +9532,44 @@
     // temps courant, donc le prochain tick l'applique par le chemin déjà
     // éprouvé (mise à jour du joueur vivant ET de la config source, pour que
     // le remplaçant survive au prochain coup d'envoi).
+    // MOTEUR DE FATIGUE (doc 22), à chaque pas de temps et pour chaque joueur sur le terrain : l'effort de course se MESURE sur
+    // son déplacement réel (part de SA vitesse de pointe, au cube : un sprint coûte bien plus qu'un trot), multiplié par SA
+    // masse ; le temps passé lié dans un ruck, un maul ou une mêlée coûte aussi, à proportion de sa masse. Sous la part de
+    // repos de sa vitesse de pointe, hors regroupement, sa fatigue aiguë redescend (plus vite s'il est endurant).
+    _majFatigue(dt) {
+      if (!(dt > 0)) return;
+      const melee = this.phase === 'MELEE' && this.melee
+        && [ETATS_MELEE.SET, ETATS_MELEE.INTRODUCTION, ETATS_MELEE.CONTESTATION].includes(this.melee.etat) ? this.melee : null;
+      const maul = this.phase === 'MAUL' && this.maul ? this.maul : null;
+      const ruck = this.phase === 'RUCK' && this.ruckPoint ? this.ruckPoint : null;
+      for (const j of [...this.equipeA, ...this.equipeB]) {
+        if (j.sinBin > 0) { // exclu temporaire : il ne court pas, sa fatigue aiguë redescend comme au repos
+          j._fx = undefined;
+          if (j._fatAigue > 0) j._fatAigue *= Math.exp(-dt / (FATIGUE.TAU_RECUP * coutEndurance(j)));
+          j.fatigue = +fatigueDe(j).toFixed(3);
+          continue;
+        }
+        const vF = vitesseFraiche(j);
+        let v = Number.isFinite(j._fx) ? Math.hypot(j.x - j._fx, j.y - j._fy) / dt : 0;
+        if (v > vF * 1.5) v = 0; // replacement d'office (reprise, phase statique) : pas une course
+        j._fx = j.x; j._fy = j.y;
+        const r = Math.min(1.2, v / vF);
+        const charge = masseDe(j) / MASSE_REF;
+        // Lié dans un regroupement, d'après sa POSITION (jamais son numéro) : corps du ruck (debout à 2,2 m du point, même
+        // critère que _retenirJoueursDuRuck), bloc de mêlée (moins de 3 m en profondeur et 1,9 m de côté : le demi au tunnel,
+        // à ~2,3 m de côté, n'y est pas), maul (3 m du centre).
+        const lie = !!j._tenuRuck
+          || (ruck && j !== this.porteur && !(j.auSol > 0) && Math.hypot(j.x - ruck.x, j.y - ruck.y) <= 2.2)
+          || (melee && Math.abs(j.x - melee.x) < 3 && Math.abs(j.y - melee.y) < 1.9)
+          || (maul && Math.hypot(j.x - maul.x, j.y - maul.y) < 3);
+        chargerEffort(j, (r * r * r + (lie ? FATIGUE.CONTACT_S : 0)) * charge * dt);
+        if (r < FATIGUE.REPOS && !lie && j._fatAigue > 0) {
+          j._fatAigue *= Math.exp(-dt / (FATIGUE.TAU_RECUP * coutEndurance(j)));
+        }
+        j.fatigue = +fatigueDe(j).toFixed(3);
+      }
+    }
+
     // Blessure au contact (bugs.md FUNC-RM-005) : rare (~1 à 2 par match),
     // tirée pour le porteur plaqué et pour le plaqueur. Le blessé sort au
     // tick suivant (cf. _traiterBlessures), jamais en tenant le ballon.
@@ -9506,6 +9577,7 @@
     // exacte de remplacements) ; le tirage a lieu quand même, pour que le
     // reste du match soit identique.
     _tirerBlessureContact(...joueurs) {
+      for (const j of joueurs) if (j && !(j.sinBin > 0)) chargerEffort(j, FATIGUE.PLAQUAGE * masseDe(j) / MASSE_REF); // doc 22
       for (const j of joueurs) {
         if (!j || j.sinBin > 0) continue;
         if (this._blessuresEnAttente.some((b) => b.equipe === j.team && b.numero === j.numero)) continue;
@@ -10060,5 +10132,6 @@
   return { MatchEngine, Referee, LONGUEUR, LARGEUR, creerRng, distance, DEFAULT_CONFIG, fusionnerConfig, TRAITS_PERSONNALITE, inattention, probaEchappeVersAvant,
     tirerSauteurPondere, forceTouche, probaVolTouche, COEF_LISIBILITE_TOUCHE,
     effetPousseeMelee, dureeSortieRuck, GAIN_SERVICE_RAPIDE_RUCK,
-    CHRONOLOGIE_MAX, TYPES_CHRONOLOGIE, organiserAvantsRuck, forceMaul, echappeAuContact, probaReussiteTir };
+    CHRONOLOGIE_MAX, TYPES_CHRONOLOGIE, organiserAvantsRuck, forceMaul, echappeAuContact, probaReussiteTir,
+    vitesseMs, fatigueDe, chargerEffort, probaPlaquageDe, FATIGUE };
 });
