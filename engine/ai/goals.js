@@ -12,6 +12,7 @@
  * Zéro Date.now() / Math.random().
  */
 'use strict';
+const { CALLS } = require('./local-communication.js');
 
 const REGROUPEMENTS = new Set(['RUCK', 'MAUL', 'MELEE']);
 const TOLERANCE_LIGNE = 0.3;
@@ -99,7 +100,22 @@ function deriveSituation(b) {
   // plus près de MON estimation). Rien d'autre que ma lecture : chacun peut se tromper de point de chute.
   const chute = ball && ball.state === 'AIR' && ball.chute ? ball.chute : null;
   const distChute = chute ? dist(self, chute) : Infinity;
-  const rangChute = chute ? Object.values(b.teammates).filter((m) => dist(m.lastSeen, chute) < distChute).length : Infinity;
+  // … plus les partenaires que j'ai ENTENDUS annoncer « J'ai ! » sur ce ballon (appel MINE, transport local) : ils ont
+  // déclaré y aller. Je ne l'écarte que si je le VOIS plus loin que moi de mon estimation (je le vois mal placé) ; un
+  // partenaire déjà compté parce que je le vois plus près n'est pas compté deux fois. C'est MON écoute et MA lecture,
+  // aucune désignation : chacun décide encore seul, et deux joueurs qui s'annoncent en même temps peuvent y aller tous les deux.
+  const vusPlusPres = chute ? Object.entries(b.teammates).filter(([, m]) => dist(m.lastSeen, chute) < distChute) : [];
+  // Un appel ne vaut que pendant sa durée de vie dans le transport (« J'ai ! » : 1,2 s), pas pendant toute la mémoire du
+  // joueur (6 s) : un « J'ai ! » du coup de pied précédent ne compte pas sur ce ballon-ci.
+  const appelants = chute ? new Set((b.heard || []).filter((h) => h.kind === 'MINE' && !(h.age > CALLS.MINE.ttlSeconds)).map((h) => h.from)) : new Set();
+  let appelsDevant = 0;
+  for (const id of appelants) {
+    if (vusPlusPres.some(([vid]) => vid === id)) continue;
+    const vu = b.teammates[id];
+    if (vu && dist(vu.lastSeen, chute) >= distChute) continue;
+    appelsDevant++;
+  }
+  const rangChute = chute ? vusPlusPres.length + appelsDevant : Infinity;
   const neuf = Object.entries(b.teammates).find(([, m]) => m.numero === 9);
   const neufAuBallon = !!(neuf && ball && dist(neuf[1].lastSeen, ball.lastSeen) <= 4);
   const pression = Object.values(b.opponents).filter((o) => o.age <= 1 && dist(o.lastSeen, self) <= 5).length;
