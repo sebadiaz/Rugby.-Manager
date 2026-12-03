@@ -18,7 +18,7 @@ const { lireTraits, decalage, ecart } = require('./personality.js');
 
 const P = require('./position-goals.js');
 const { deriveSituation } = require('./goals.js');
-const { intercepter, visibleJouable, espaceDevant, lireCouverture } = require('./open-play.js');
+const { rendezVous, vitesseDe, horizonDe, visibleJouable, espaceDevant, lireCouverture } = require('./open-play.js');
 
 const GAP_MIN = 11; // m : un intervalle observé plus large est « dangereux »
 
@@ -35,22 +35,35 @@ function voisinsDeLigne(b, ligneX, sens) {
 // près » qu'un coéquipier OBSERVÉ disponible. Le second le plus proche vient en soutien. Chacun décide pour lui seul.
 function candidatPresse(b, s, jeuCourant) {
   if (!s.ball || !s.ball.owner || s.ball.owner[0] === s.team || !s.onside) return null;
-  const me = b.self, sens = s.sens;
+  const me = b.self;
   const fiche = b.opponents[s.ball.owner];
   const porteur = fiche?.lastSeen || s.ball.lastSeen;
   const dMoi = P.dist(me, porteur);
-  const plusPres = Object.values(b.teammates).filter((m) => m.available !== false && !m.recovery && P.dist(m.lastSeen, porteur) < dMoi - 0.3).length;
+  // Qui arrive le PREMIER sur le porteur : en TEMPS, avec la vitesse de chacun (la mienne, celle de chaque partenaire vu ; un
+  // partenaire dont j'ignore la vitesse, je le crois de mon niveau). Porteur hors de vue : à la distance de sa dernière position.
+  const vu = fiche && visibleJouable(fiche);
+  const h = horizonDe(me);
+  // Temps pour l'atteindre : au rendez-vous s'il est à portée de l'horizon ; sinon l'horizon puis la course restante.
+  const rayon = b.rayonPlaquage || 0; // distance de plaquage du moteur
+  const duree = (j, v, r) => (r.atteint ? r.t : h + Math.max(0, P.dist(j, r.point) - rayon - v * h) / v);
+  const temps = (j, repli) => {
+    const v = vitesseDe(j, repli);
+    return vu ? duree(j, v, rendezVous(j, fiche, v, h, rayon)) : Math.max(0, P.dist(j, porteur) - rayon) / v;
+  };
+  const monRdv = vu ? rendezVous(me, fiche, vitesseDe(me, 0), h, rayon) : null;
+  const tMoi = temps(me, 0);
+  const plusPres = Object.values(b.teammates).filter((m) => m.available !== false && !m.recovery
+    && (() => {
+      const tm = temps(Object.assign({ qualites: m.qualites }, m.lastSeen), me.vitesse);
+      // À temps égal (déjà à portée tous les deux), le plus près du porteur passe devant : chacun le lit de la même façon.
+      return tm < tMoi - 0.05 || (Math.abs(tm - tMoi) <= 0.05 && P.dist(m.lastSeen, porteur) < dMoi - 0.3);
+    })()).length;
   // Agressivité (RM4-G48) : un défenseur agressif s'engage de plus loin (12 m ± 3) et, quand un partenaire est plus proche que lui,
   // vient davantage en soutien du plaqueur (priorité 68 ± 8). Le plus proche du porteur plaque TOUJOURS (96), quelle que soit sa personnalité.
   const agr = lireTraits(me.car).agressivite;
   if (dMoi > 12 + 3 * ecart(agr) || plusPres > 1) return null;
-  // Je suis DEVANT le porteur (entre lui et ma ligne) : je l'attends sur sa route, juste devant lui. Le poursuivre par le
-  // côté ne sert à rien quand il court aussi vite que moi (il longe la touche et marque).
-  const devant = (porteur.x - me.x) * sens > 0 && dMoi > 3;
-  const predit = jeuCourant && dMoi > 4.5 && fiche && visibleJouable(fiche);
-  const cible = devant ? { x: P.clamp(porteur.x - sens * Math.min(6, dMoi * 0.5), 0, 100), y: porteur.y }
-    : predit ? intercepter(me, fiche, 3 + (me.vitesse ?? 65) * 0.05)
-    : { x: P.clamp(porteur.x - sens * Math.min(4, dMoi * 0.4), 0, 100), y: porteur.y };
+  // Je vise le RENDEZ-VOUS que ma vitesse me permet sur sa course observée (jeu courant) ; sinon, sa position.
+  const cible = jeuCourant && monRdv ? monRdv.point : { x: porteur.x, y: porteur.y };
   return { id: 'PRESS_CARRIER', priority: plusPres === 0 ? 96 : 68 + decalage(agr, 8), target: cible, vmax: 1, reason: plusPres === 0 ? 'je suis le plus proche du porteur : je plaque' : 'soutien au plaqueur' };
 }
 
@@ -357,10 +370,7 @@ function individualPlacement(beliefs, goalId, playbook, profile = {}, jeuCourant
   const couverture = jeuCourant && lireCouverture(beliefs, s);
   let cands;
   const pressePlaq = s.advPoss ? candidatPresse(beliefs, s, jeuCourant) : null;
-  if (couverture) {
-    cands = [{ id: 'COVER_BREAK', priority: 85, target: couverture, vmax: 1, reason: 'dernier rideau : coupe la course vers l’en-but' }];
-    // Le dernier rideau garde son plan (COVER_BREAK déclenche déjà le plaquage) : pas de PRESS_CARRIER superposé.
-  } else if (goalId === 'COVER_BACKFIELD' || goalId === 'PREVENT_TRY') {
+  if (goalId === 'COVER_BACKFIELD' || goalId === 'PREVENT_TRY') {
     const bal = s.ball && s.ball.lastSeen;
     cands = [{ id: goalId === 'PREVENT_TRY' ? 'PREVENT_TRY' : 'COVER_BACKFIELD', priority: goalId === 'PREVENT_TRY' ? 56 : 60,
       target: bal ? (goalId === 'PREVENT_TRY' ? { x: P.clamp(bal.x - s.sens * 6, 0, 100), y: bal.y } : P.referenceFond(s.sens, bal, pb)) : { x: beliefs.self.x, y: beliefs.self.y },
@@ -388,7 +398,11 @@ function individualPlacement(beliefs, goalId, playbook, profile = {}, jeuCourant
     if (goalId === 'BE_PASS_OPTION') cands = cands.filter((c) => c.id !== 'SUPPORT_CARRIER');
     if (jeuCourant && (goalId === 'BE_PASS_OPTION' || goalId === 'RETURN_TO_PLAYBOOK')) cands = cands.concat(candidatsRenfort(beliefs, s));
     if (goalId === 'RETURN_TO_PLAYBOOK') cands = cands.filter((c) => c.id === 'RETURN_TO_PLAYBOOK');
-  } else return null; // les autres buts (plan GOAP, mêlée, touche) conduisent le joueur autrement
+  } else cands = null; // les autres buts (plan GOAP, mêlée, touche) conduisent le joueur autrement
+  // DERNIER RIDEAU : couper la percée est UN candidat de plus, comparé aux autres placements du joueur (doc 21), jamais un ordre
+  // qui les remplace. Hors des buts de placement, c'est le seul qu'il envisage.
+  if (couverture) cands = (cands || []).concat([{ id: 'COVER_BREAK', priority: 85, target: couverture, vmax: 1, reason: 'dernier rideau : coupe la course vers l’en-but' }]);
+  if (!cands) return null;
   // Coût de déplacement : temps estimé + pénalité hors-jeu (un candidat hors-jeu est INVALIDE).
   const sens = s.sens;
   const evalues = cands.map((c) => {

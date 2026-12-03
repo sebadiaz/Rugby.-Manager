@@ -9922,6 +9922,7 @@
             reste: Math.max(0, 1 - this.timerPhase / Math.max(0.1, dureeVolCoupDePied(this.typeCoupDePiedJeu,
               Math.hypot(this.cibleCoupDePiedX - this.xCoupDePiedJeu, this.cibleCoupDePiedY - this.yCoupDePiedJeu)))) } : null },
         tempsMatch: this.tempsMatch, dureeMatch: this.dureeMatch, phase: this.phase, possession: this.possession, score: this.score,
+        rayonPlaquage: this._rayonPlaquage || RAYON_PLAQUAGE, // distance à laquelle le moteur résout un plaquage (physique connue de tous)
         dropInterdit: this._dropInterditCF || null, // loi 8.29 : équipe qui ne peut pas marquer de drop après son coup franc (signal public de l'arbitre)
         melee: this.melee, maul: this.maul, ruck, statsJoueurs: this.statsJoueurs,
         // Pénalité sifflée en attente du choix : signal public de l'arbitre (marque, bénéficiaire, capitaine).

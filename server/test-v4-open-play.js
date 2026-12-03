@@ -218,19 +218,25 @@ for (const team of ['A', 'B']) {
   assert.equal(placement().placementGoal, 'COVER_BREAK', 'un défenseur battu ne compte plus comme couverture');
   Object.assign(ailier, { y: 20, missCooldown: 0, vitesseCourante: 5, orientation: -Math.PI / 2 });
   assert.equal(placement().placementGoal, 'COVER_BACKFIELD', 'un équipier qui ferme le couloir arrive à temps');
-  ailier.orientation = Math.PI / 2;
-  assert.equal(placement().placementGoal, 'COVER_BREAK', 'le même équipier qui s’écarte ne couvre plus la percée');
+  // Ses caractéristiques physiques décident (pas une distance fixée) : plus loin et trop lent pour arriver avant moi, il ne
+  // ferme plus la percée.
+  Object.assign(ailier, { x: x(95), y: 45, vitesse: 10 });
+  assert.equal(placement().placementGoal, 'COVER_BREAK', 'un équipier trop lent pour arriver avant moi ne couvre plus la percée');
   Object.assign(ailier, { x: x(53), y: 57, vitesseCourante: 0 });
   arriere.horsJeuKick = 2;
   assert.equal(placement().placementGoal, 'COVER_BACKFIELD');
   arriere.horsJeuKick = 0;
   m.porteur.x = x(83);
   arriere.x = x(97);
-  assert.equal(placement().placementGoal, 'COVER_BACKFIELD', 'près de l’en-but, la défense de ligne prend le relais');
+  // Aucune zone fixée d'avance (règle du propriétaire) : près de l'en-but comme au centre, le dernier défenseur entre le porteur
+  // et sa ligne coupe la course au rendez-vous que sa vitesse lui permet, AVANT la ligne.
+  const pres = placement();
+  assert.equal(pres.placementGoal, 'COVER_BREAK', 'près de l’en-but, le dernier défenseur coupe encore la course');
+  assert.ok((x(100) - pres.target.x) * m.porteur.sensAttaque >= 0, 'le rendez-vous est avant la ligne');
   m.porteur.x = x(68);
   arriere.x = x(89);
   m.porteur.y = 32;
-  assert.equal(placement().placementGoal, 'COVER_BACKFIELD', 'au centre le 15 garde l’axe de couverture');
+  assert.equal(placement().placementGoal, 'COVER_BREAK', 'au centre aussi, le dernier défenseur coupe la course');
   m.porteur.y = 11;
 
   for (let i = 0; i < 60 && m.phase === 'PORTE'; i++) m.tick(0.1);
@@ -243,4 +249,4 @@ for (const team of ['A', 'B']) {
   for (let i = 0; i < 60 && absent.m.phase === 'PORTE'; i++) absent.m.tick(0.1);
   assert.equal(absent.m.score[team], 5, 'sans arrière disponible la percée peut aller à l’essai');
 }
-console.log('OK : le n°15 coupe une percée avec un vrai plaquage, garde le fond si l’aile est couverte ou s’il est hors-jeu');
+console.log('OK : le dernier défenseur coupe une percée avec un vrai plaquage, garde le fond si un partenaire arrive avant lui ou s’il est hors-jeu');

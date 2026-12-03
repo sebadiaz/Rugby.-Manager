@@ -8,6 +8,7 @@ const { lireTraits, decalage, amplitudeBruit, bruit } = require('./personality.j
 const K_ALTRUISME = 2.5, K_EGOISME = 2.5, K_RISQUE = 3;
 
 const { clamp, dist, LARGEUR, PLAYBOOK_DEFAUT } = require('./position-goals.js');
+const { horizon: horizonLecture, vitesseMs } = require('./projection.js');
 
 function espaceDegagement(me, sens, adversaires) {
   // Le botteur observe la couverture dans la zone où son dégagement peut
@@ -34,54 +35,55 @@ function projeter(fiche, delai) {
   };
 }
 
-// Le plaqueur vise un point atteignable sur la course adverse. On rapproche
-// la cible quand le contact est imminent et on borne l'extrapolation.
-function intercepter(me, porteur, vitesse) {
-  const delai = clamp((dist(me, porteur.lastSeen) - 2) / vitesse, 0, 0.8);
-  return projeter(porteur, delai * 0.65 + porteur.age);
+// RENDEZ-VOUS (doc 21) : le premier point de la course OBSERVÉE du porteur que le joueur atteint avec SA vitesse (physique du
+// moteur, vitesseMs), dans la limite de ce qu'il lit du jeu (horizon de SA lecture du jeu, comme le porteur). Hors de portée, il
+// court vers là où le porteur sera au bout de cet horizon. Aucune distance ni aucun délai fixés d'avance : ce sont les
+// caractéristiques des deux joueurs (vitesses, lecture) qui placent le point.
+// `rayon` : la distance à laquelle le MOTEUR résout un plaquage (b.rayonPlaquage, physique connue de tous).
+function rendezVous(joueur, fiche, vitesse, horizonS, rayon = 0) {
+  for (let t = 0; t <= horizonS + 1e-9; t += 0.1) {
+    const c = projeter(fiche, fiche.age + t);
+    if (dist(joueur, c) <= rayon + vitesse * t) return { point: c, t, atteint: true };
+  }
+  return { point: projeter(fiche, fiche.age + horizonS), t: Infinity, atteint: false };
+}
+// Vitesse (m/s) et horizon de lecture d'un joueur, lus dans SES caractéristiques ; un partenaire dont je ne connais pas la vitesse,
+// je le crois de mon niveau (aucune valeur moyenne supposée).
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const vitesseDe = (j, repli) => vitesseMs(num(j.vitesse) ?? num(j.qualites && j.qualites.vitesse) ?? num(repli) ?? 0);
+const horizonDe = (me) => horizonLecture({ car: me.car, lectureJeu: me.lectureJeu });
+
+// Le plaqueur vise le rendez-vous sur la course adverse (avec SA vitesse et SA lecture).
+function intercepter(me, porteur, vitesse, horizonS = horizonDe(me), rayon = 0) {
+  return rendezVous(me, porteur, vitesse, horizonS, rayon).point;
 }
 
-// Dernier rideau : l'arrière cherche un rendez-vous atteignable sur la
-// course observée et coupe l'angle avant la ligne. Les estimations restent
-// bornées : il réajuste sa course à la prochaine observation.
+// DERNIER RIDEAU : je suis entre le porteur et mon en-but, aucun partenaire que je vois ne l'est, et le porteur court vers ma
+// ligne. Je coupe sa course au rendez-vous que MA vitesse me permet d'atteindre avant qu'il n'arrive à la ligne. Quiconque se
+// trouve dans cette situation la lit ainsi (aucun numéro, aucune zone du terrain fixée d'avance).
 function lireCouverture(b, s) {
-  if (b.agent.numero !== 15 || s.phase !== 'PORTE' || !s.advPoss || !s.available || !s.onside) return null;
+  if (s.phase !== 'PORTE' || !s.advPoss || !s.available || !s.onside) return null;
   const porteur = b.opponents[s.ball?.owner];
   if (!porteur || !visibleJouable(porteur)) return null;
   const balle = porteur.lastSeen, me = b.self, sens = s.sens;
   const ligne = sens > 0 ? 0 : 100;
-  const distanceEnBut = (balle.x - ligne) * sens;
-  // Sortie du dernier rideau sur les percées d'aile. Au centre, l'arrière
-  // reste dans l'axe avec la couverture habituelle et ferme au contact.
-  const distanceTouche = Math.min(balle.y, LARGEUR - balle.y);
-  if (distanceTouche > 16 || distanceEnBut < 22 || distanceEnBut > 48) return null;
-  const profondeur = (balle.x - me.x) * sens;
-  if (profondeur < 8 || profondeur > 26 || dist(me, balle) > 32) return null;
-
-  const vx = porteur.vx || 0, vy = porteur.vy || 0;
-  if (-vx * sens < 3.5) return null;
-  const enCours = projeter(porteur, porteur.age + 0.65);
-  const rideau = Object.values(b.teammates).some(j => {
-    if (!visibleJouable(j) || j.recovery) return false;
-    const jx = j.lastSeen.x;
-    // Un partenaire encore à hauteur peut fermer l'intérieur. Sa position
-    // projetée permet de distinguer sa montée d'un retour trop tardif.
-    const avance = (balle.x - jx) * sens;
-    const projete = projeter(j, j.age + 0.45);
-    return avance >= -1 && (jx - me.x) * sens > 2
-      && (enCours.x - projete.x) * sens >= -3
-      && Math.abs(projete.y - enCours.y) <= 8;
-  });
-  if (rideau) return null;
-
+  if ((balle.x - me.x) * sens <= 0) return null;               // je ne suis pas entre lui et ma ligne
+  const vx = porteur.vx || 0;
+  if (-vx * sens <= 0) return null;                            // il ne court pas vers ma ligne
   const avantLigne = Math.max(0, (balle.x - ligne) / -vx - porteur.age);
-  const horizon = Math.min(3.2, avantLigne);
-  const vitesse = 3 + clamp(me.vitesse ?? 65, 0, 100) * 0.05;
-  for (let t = 0.25; t < horizon; t += 0.25) {
-    const cible = projeter(porteur, porteur.age + t);
-    if (dist(me, cible) <= 1 + vitesse * t) return cible;
-  }
-  return projeter(porteur, porteur.age + horizon);
+  const h = Math.min(horizonDe(me), avantLigne);
+  const rayon = b.rayonPlaquage || 0;
+  const r = rendezVous(me, porteur, vitesseDe(me, 0), h, rayon);
+  // Un partenaire entre lui et la ligne qui l'atteint AVANT moi (SA vitesse ; inconnue : de mon niveau) ferme la percée : je garde
+  // ma profondeur. Un partenaire battu (en récupération) ne compte pas.
+  const autre = Object.values(b.teammates).some((j) => {
+    if (!visibleJouable(j) || j.recovery || (balle.x - j.lastSeen.x) * sens <= 0) return false;
+    const rj = rendezVous(j.lastSeen, porteur, vitesseDe(j, me.vitesse), h, rayon);
+    // Strictement avant moi ; à égalité, celui qui en est le plus près y va (chacun le lit de la même façon, personne ne s'efface).
+    return rj.atteint && (rj.t < r.t - 1e-9 || (Math.abs(rj.t - r.t) < 1e-9 && dist(j.lastSeen, balle) < dist(me, balle)));
+  });
+  if (autre) return null;
+  return r.point;
 }
 
 function espaceDevant(point, sens, adv, profondeur, horizon) {
@@ -391,4 +393,4 @@ function lirePorteurParProjection(b, s, profile, playbook) {
   return { action: 'RUN', decalage: decal, options, age: s.ball.age, score: choix.valeur, projection: true };
 }
 
-module.exports = { lirePorteurParProjection, lirePorteur, lirePetitPied, lireDrop, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, visibleJouable, espaceDevant, lireCouverture };
+module.exports = { lirePorteurParProjection, lirePorteur, lirePetitPied, lireDrop, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, rendezVous, vitesseDe, horizonDe, visibleJouable, espaceDevant, lireCouverture };

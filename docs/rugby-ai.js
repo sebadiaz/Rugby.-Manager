@@ -625,6 +625,7 @@ class AgentContext {
       if (obs.vus.ruck) m.ruck = Object.assign({}, obs.vus.ruck, { seenAt: t }); else if (obs.phase !== 'RUCK') m.ruck = null;
       m.phase = obs.phase; m.possession = obs.possession; m.score = obs.score ? { A: obs.score.A, B: obs.score.B } : null;
       m.dropInterdit = obs.dropInterdit || null; // loi 8.29, signal de l'arbitre
+      if (Number.isFinite(obs.rayonPlaquage)) m.rayonPlaquage = obs.rayonPlaquage; // distance de plaquage du moteur
       if (Number.isFinite(obs.dureeMatch)) m.dureeMatch = obs.dureeMatch; // la durée du match est connue de tous (tableau d'affichage)
     }
     // Proprioception : on connaît toujours sa propre position exacte.
@@ -671,7 +672,7 @@ class AgentContext {
       ruck: this.mem.ruck ? { ballAvailable: this.mem.ruck.ballAvailable, defendersCommitted: this.mem.ruck.defendersCommitted,
         attackersCommitted: this.mem.ruck.attackersCommitted ?? 0,
         age: +(t - this.mem.ruck.seenAt).toFixed(3), confidence: +clamp01(mem === 0 ? 1 : 1 - (t - this.mem.ruck.seenAt) / mem).toFixed(3) } : null,
-      phase: this.mem.phase, possession: this.mem.possession, score: this.mem.score, dureeMatch: this.mem.dureeMatch ?? null, dropInterdit: this.mem.dropInterdit || null,
+      phase: this.mem.phase, possession: this.mem.possession, score: this.mem.score, dureeMatch: this.mem.dureeMatch ?? null, rayonPlaquage: this.mem.rayonPlaquage ?? null, dropInterdit: this.mem.dropInterdit || null,
       heard: this.heard.map((h) => ({ id: h.id, from: h.from, kind: h.kind, toId: h.toId, phaseId: h.phaseId, age: +(t - h.heardAt).toFixed(3), confidence: h.confidence, replyTo: h.replyTo })),
       omniscient: !!this.params.omniscient,
     };
@@ -1781,7 +1782,7 @@ const { lireTraits, decalage, ecart } = require('./personality.js');
 
 const P = require('./position-goals.js');
 const { deriveSituation } = require('./goals.js');
-const { intercepter, visibleJouable, espaceDevant, lireCouverture } = require('./open-play.js');
+const { rendezVous, vitesseDe, horizonDe, visibleJouable, espaceDevant, lireCouverture } = require('./open-play.js');
 
 const GAP_MIN = 11; // m : un intervalle observé plus large est « dangereux »
 
@@ -1798,22 +1799,35 @@ function voisinsDeLigne(b, ligneX, sens) {
 // près » qu'un coéquipier OBSERVÉ disponible. Le second le plus proche vient en soutien. Chacun décide pour lui seul.
 function candidatPresse(b, s, jeuCourant) {
   if (!s.ball || !s.ball.owner || s.ball.owner[0] === s.team || !s.onside) return null;
-  const me = b.self, sens = s.sens;
+  const me = b.self;
   const fiche = b.opponents[s.ball.owner];
   const porteur = fiche?.lastSeen || s.ball.lastSeen;
   const dMoi = P.dist(me, porteur);
-  const plusPres = Object.values(b.teammates).filter((m) => m.available !== false && !m.recovery && P.dist(m.lastSeen, porteur) < dMoi - 0.3).length;
+  // Qui arrive le PREMIER sur le porteur : en TEMPS, avec la vitesse de chacun (la mienne, celle de chaque partenaire vu ; un
+  // partenaire dont j'ignore la vitesse, je le crois de mon niveau). Porteur hors de vue : à la distance de sa dernière position.
+  const vu = fiche && visibleJouable(fiche);
+  const h = horizonDe(me);
+  // Temps pour l'atteindre : au rendez-vous s'il est à portée de l'horizon ; sinon l'horizon puis la course restante.
+  const rayon = b.rayonPlaquage || 0; // distance de plaquage du moteur
+  const duree = (j, v, r) => (r.atteint ? r.t : h + Math.max(0, P.dist(j, r.point) - rayon - v * h) / v);
+  const temps = (j, repli) => {
+    const v = vitesseDe(j, repli);
+    return vu ? duree(j, v, rendezVous(j, fiche, v, h, rayon)) : Math.max(0, P.dist(j, porteur) - rayon) / v;
+  };
+  const monRdv = vu ? rendezVous(me, fiche, vitesseDe(me, 0), h, rayon) : null;
+  const tMoi = temps(me, 0);
+  const plusPres = Object.values(b.teammates).filter((m) => m.available !== false && !m.recovery
+    && (() => {
+      const tm = temps(Object.assign({ qualites: m.qualites }, m.lastSeen), me.vitesse);
+      // À temps égal (déjà à portée tous les deux), le plus près du porteur passe devant : chacun le lit de la même façon.
+      return tm < tMoi - 0.05 || (Math.abs(tm - tMoi) <= 0.05 && P.dist(m.lastSeen, porteur) < dMoi - 0.3);
+    })()).length;
   // Agressivité (RM4-G48) : un défenseur agressif s'engage de plus loin (12 m ± 3) et, quand un partenaire est plus proche que lui,
   // vient davantage en soutien du plaqueur (priorité 68 ± 8). Le plus proche du porteur plaque TOUJOURS (96), quelle que soit sa personnalité.
   const agr = lireTraits(me.car).agressivite;
   if (dMoi > 12 + 3 * ecart(agr) || plusPres > 1) return null;
-  // Je suis DEVANT le porteur (entre lui et ma ligne) : je l'attends sur sa route, juste devant lui. Le poursuivre par le
-  // côté ne sert à rien quand il court aussi vite que moi (il longe la touche et marque).
-  const devant = (porteur.x - me.x) * sens > 0 && dMoi > 3;
-  const predit = jeuCourant && dMoi > 4.5 && fiche && visibleJouable(fiche);
-  const cible = devant ? { x: P.clamp(porteur.x - sens * Math.min(6, dMoi * 0.5), 0, 100), y: porteur.y }
-    : predit ? intercepter(me, fiche, 3 + (me.vitesse ?? 65) * 0.05)
-    : { x: P.clamp(porteur.x - sens * Math.min(4, dMoi * 0.4), 0, 100), y: porteur.y };
+  // Je vise le RENDEZ-VOUS que ma vitesse me permet sur sa course observée (jeu courant) ; sinon, sa position.
+  const cible = jeuCourant && monRdv ? monRdv.point : { x: porteur.x, y: porteur.y };
   return { id: 'PRESS_CARRIER', priority: plusPres === 0 ? 96 : 68 + decalage(agr, 8), target: cible, vmax: 1, reason: plusPres === 0 ? 'je suis le plus proche du porteur : je plaque' : 'soutien au plaqueur' };
 }
 
@@ -2120,10 +2134,7 @@ function individualPlacement(beliefs, goalId, playbook, profile = {}, jeuCourant
   const couverture = jeuCourant && lireCouverture(beliefs, s);
   let cands;
   const pressePlaq = s.advPoss ? candidatPresse(beliefs, s, jeuCourant) : null;
-  if (couverture) {
-    cands = [{ id: 'COVER_BREAK', priority: 85, target: couverture, vmax: 1, reason: 'dernier rideau : coupe la course vers l’en-but' }];
-    // Le dernier rideau garde son plan (COVER_BREAK déclenche déjà le plaquage) : pas de PRESS_CARRIER superposé.
-  } else if (goalId === 'COVER_BACKFIELD' || goalId === 'PREVENT_TRY') {
+  if (goalId === 'COVER_BACKFIELD' || goalId === 'PREVENT_TRY') {
     const bal = s.ball && s.ball.lastSeen;
     cands = [{ id: goalId === 'PREVENT_TRY' ? 'PREVENT_TRY' : 'COVER_BACKFIELD', priority: goalId === 'PREVENT_TRY' ? 56 : 60,
       target: bal ? (goalId === 'PREVENT_TRY' ? { x: P.clamp(bal.x - s.sens * 6, 0, 100), y: bal.y } : P.referenceFond(s.sens, bal, pb)) : { x: beliefs.self.x, y: beliefs.self.y },
@@ -2151,7 +2162,11 @@ function individualPlacement(beliefs, goalId, playbook, profile = {}, jeuCourant
     if (goalId === 'BE_PASS_OPTION') cands = cands.filter((c) => c.id !== 'SUPPORT_CARRIER');
     if (jeuCourant && (goalId === 'BE_PASS_OPTION' || goalId === 'RETURN_TO_PLAYBOOK')) cands = cands.concat(candidatsRenfort(beliefs, s));
     if (goalId === 'RETURN_TO_PLAYBOOK') cands = cands.filter((c) => c.id === 'RETURN_TO_PLAYBOOK');
-  } else return null; // les autres buts (plan GOAP, mêlée, touche) conduisent le joueur autrement
+  } else cands = null; // les autres buts (plan GOAP, mêlée, touche) conduisent le joueur autrement
+  // DERNIER RIDEAU : couper la percée est UN candidat de plus, comparé aux autres placements du joueur (doc 21), jamais un ordre
+  // qui les remplace. Hors des buts de placement, c'est le seul qu'il envisage.
+  if (couverture) cands = (cands || []).concat([{ id: 'COVER_BREAK', priority: 85, target: couverture, vmax: 1, reason: 'dernier rideau : coupe la course vers l’en-but' }]);
+  if (!cands) return null;
   // Coût de déplacement : temps estimé + pénalité hors-jeu (un candidat hors-jeu est INVALIDE).
   const sens = s.sens;
   const evalues = cands.map((c) => {
@@ -2565,6 +2580,7 @@ const { lireTraits, decalage, amplitudeBruit, bruit } = require('./personality.j
 const K_ALTRUISME = 2.5, K_EGOISME = 2.5, K_RISQUE = 3;
 
 const { clamp, dist, LARGEUR, PLAYBOOK_DEFAUT } = require('./position-goals.js');
+const { horizon: horizonLecture, vitesseMs } = require('./projection.js');
 
 function espaceDegagement(me, sens, adversaires) {
   // Le botteur observe la couverture dans la zone où son dégagement peut
@@ -2591,54 +2607,55 @@ function projeter(fiche, delai) {
   };
 }
 
-// Le plaqueur vise un point atteignable sur la course adverse. On rapproche
-// la cible quand le contact est imminent et on borne l'extrapolation.
-function intercepter(me, porteur, vitesse) {
-  const delai = clamp((dist(me, porteur.lastSeen) - 2) / vitesse, 0, 0.8);
-  return projeter(porteur, delai * 0.65 + porteur.age);
+// RENDEZ-VOUS (doc 21) : le premier point de la course OBSERVÉE du porteur que le joueur atteint avec SA vitesse (physique du
+// moteur, vitesseMs), dans la limite de ce qu'il lit du jeu (horizon de SA lecture du jeu, comme le porteur). Hors de portée, il
+// court vers là où le porteur sera au bout de cet horizon. Aucune distance ni aucun délai fixés d'avance : ce sont les
+// caractéristiques des deux joueurs (vitesses, lecture) qui placent le point.
+// `rayon` : la distance à laquelle le MOTEUR résout un plaquage (b.rayonPlaquage, physique connue de tous).
+function rendezVous(joueur, fiche, vitesse, horizonS, rayon = 0) {
+  for (let t = 0; t <= horizonS + 1e-9; t += 0.1) {
+    const c = projeter(fiche, fiche.age + t);
+    if (dist(joueur, c) <= rayon + vitesse * t) return { point: c, t, atteint: true };
+  }
+  return { point: projeter(fiche, fiche.age + horizonS), t: Infinity, atteint: false };
+}
+// Vitesse (m/s) et horizon de lecture d'un joueur, lus dans SES caractéristiques ; un partenaire dont je ne connais pas la vitesse,
+// je le crois de mon niveau (aucune valeur moyenne supposée).
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const vitesseDe = (j, repli) => vitesseMs(num(j.vitesse) ?? num(j.qualites && j.qualites.vitesse) ?? num(repli) ?? 0);
+const horizonDe = (me) => horizonLecture({ car: me.car, lectureJeu: me.lectureJeu });
+
+// Le plaqueur vise le rendez-vous sur la course adverse (avec SA vitesse et SA lecture).
+function intercepter(me, porteur, vitesse, horizonS = horizonDe(me), rayon = 0) {
+  return rendezVous(me, porteur, vitesse, horizonS, rayon).point;
 }
 
-// Dernier rideau : l'arrière cherche un rendez-vous atteignable sur la
-// course observée et coupe l'angle avant la ligne. Les estimations restent
-// bornées : il réajuste sa course à la prochaine observation.
+// DERNIER RIDEAU : je suis entre le porteur et mon en-but, aucun partenaire que je vois ne l'est, et le porteur court vers ma
+// ligne. Je coupe sa course au rendez-vous que MA vitesse me permet d'atteindre avant qu'il n'arrive à la ligne. Quiconque se
+// trouve dans cette situation la lit ainsi (aucun numéro, aucune zone du terrain fixée d'avance).
 function lireCouverture(b, s) {
-  if (b.agent.numero !== 15 || s.phase !== 'PORTE' || !s.advPoss || !s.available || !s.onside) return null;
+  if (s.phase !== 'PORTE' || !s.advPoss || !s.available || !s.onside) return null;
   const porteur = b.opponents[s.ball?.owner];
   if (!porteur || !visibleJouable(porteur)) return null;
   const balle = porteur.lastSeen, me = b.self, sens = s.sens;
   const ligne = sens > 0 ? 0 : 100;
-  const distanceEnBut = (balle.x - ligne) * sens;
-  // Sortie du dernier rideau sur les percées d'aile. Au centre, l'arrière
-  // reste dans l'axe avec la couverture habituelle et ferme au contact.
-  const distanceTouche = Math.min(balle.y, LARGEUR - balle.y);
-  if (distanceTouche > 16 || distanceEnBut < 22 || distanceEnBut > 48) return null;
-  const profondeur = (balle.x - me.x) * sens;
-  if (profondeur < 8 || profondeur > 26 || dist(me, balle) > 32) return null;
-
-  const vx = porteur.vx || 0, vy = porteur.vy || 0;
-  if (-vx * sens < 3.5) return null;
-  const enCours = projeter(porteur, porteur.age + 0.65);
-  const rideau = Object.values(b.teammates).some(j => {
-    if (!visibleJouable(j) || j.recovery) return false;
-    const jx = j.lastSeen.x;
-    // Un partenaire encore à hauteur peut fermer l'intérieur. Sa position
-    // projetée permet de distinguer sa montée d'un retour trop tardif.
-    const avance = (balle.x - jx) * sens;
-    const projete = projeter(j, j.age + 0.45);
-    return avance >= -1 && (jx - me.x) * sens > 2
-      && (enCours.x - projete.x) * sens >= -3
-      && Math.abs(projete.y - enCours.y) <= 8;
-  });
-  if (rideau) return null;
-
+  if ((balle.x - me.x) * sens <= 0) return null;               // je ne suis pas entre lui et ma ligne
+  const vx = porteur.vx || 0;
+  if (-vx * sens <= 0) return null;                            // il ne court pas vers ma ligne
   const avantLigne = Math.max(0, (balle.x - ligne) / -vx - porteur.age);
-  const horizon = Math.min(3.2, avantLigne);
-  const vitesse = 3 + clamp(me.vitesse ?? 65, 0, 100) * 0.05;
-  for (let t = 0.25; t < horizon; t += 0.25) {
-    const cible = projeter(porteur, porteur.age + t);
-    if (dist(me, cible) <= 1 + vitesse * t) return cible;
-  }
-  return projeter(porteur, porteur.age + horizon);
+  const h = Math.min(horizonDe(me), avantLigne);
+  const rayon = b.rayonPlaquage || 0;
+  const r = rendezVous(me, porteur, vitesseDe(me, 0), h, rayon);
+  // Un partenaire entre lui et la ligne qui l'atteint AVANT moi (SA vitesse ; inconnue : de mon niveau) ferme la percée : je garde
+  // ma profondeur. Un partenaire battu (en récupération) ne compte pas.
+  const autre = Object.values(b.teammates).some((j) => {
+    if (!visibleJouable(j) || j.recovery || (balle.x - j.lastSeen.x) * sens <= 0) return false;
+    const rj = rendezVous(j.lastSeen, porteur, vitesseDe(j, me.vitesse), h, rayon);
+    // Strictement avant moi ; à égalité, celui qui en est le plus près y va (chacun le lit de la même façon, personne ne s'efface).
+    return rj.atteint && (rj.t < r.t - 1e-9 || (Math.abs(rj.t - r.t) < 1e-9 && dist(j.lastSeen, balle) < dist(me, balle)));
+  });
+  if (autre) return null;
+  return r.point;
 }
 
 function espaceDevant(point, sens, adv, profondeur, horizon) {
@@ -2948,7 +2965,7 @@ function lirePorteurParProjection(b, s, profile, playbook) {
   return { action: 'RUN', decalage: decal, options, age: s.ball.age, score: choix.valeur, projection: true };
 }
 
-module.exports = { lirePorteurParProjection, lirePorteur, lirePetitPied, lireDrop, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, visibleJouable, espaceDevant, lireCouverture };
+module.exports = { lirePorteurParProjection, lirePorteur, lirePetitPied, lireDrop, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, rendezVous, vitesseDe, horizonDe, visibleJouable, espaceDevant, lireCouverture };
 
   };
   defs["penalty-choice.js"] = function (module, exports, require) {
@@ -3140,7 +3157,7 @@ function observe(state, agent, params) {
     t, agent: { team: moi.team, numero: moi.numero },
     self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, vitesse: moi.vitesseCourante || 0,
       auSol: moi.auSol > 0, sinBin: moi.sinBin > 0, sensAttaque: moi.sensAttaque },
-    phase: state.phase, possession: state.possession, score: state.score, dureeMatch: state.dureeMatch, dropInterdit: state.dropInterdit || null,
+    phase: state.phase, possession: state.possession, score: state.score, dureeMatch: state.dureeMatch, rayonPlaquage: state.rayonPlaquage, dropInterdit: state.dropInterdit || null,
     vus,
   };
 }
@@ -3566,7 +3583,7 @@ function evaluerOptionsPorteur(croyances, prixPossession, valeurTroisPoints) {
   return options.sort((a, b) => b.valeur - a.valeur);
 }
 
-module.exports = { evaluerOptionsPorteur, evaluerCoupsDePied, evaluerDrop, probaReussiteTir, evaluerCourses, evaluerPasse, projeterCourse, chanceCasser, avantageAuContact, horizon, DIRECTIONS };
+module.exports = { vitesseMs, evaluerOptionsPorteur, evaluerCoupsDePied, evaluerDrop, probaReussiteTir, evaluerCourses, evaluerPasse, projeterCourse, chanceCasser, avantageAuContact, horizon, DIRECTIONS };
 
   };
   defs["scrum-call.js"] = function (module, exports, require) {

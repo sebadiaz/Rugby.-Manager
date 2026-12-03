@@ -74,7 +74,7 @@ function porteurAPortee(seed) {
     if (m.phase === 'PORTE' && p && !m.combinaison && !m.passeVisuelle && p.auSol <= 0) {
       const d = p.sensAttaque > 0 ? 100 - p.x : p.x;
       const proche = (p.team === 'A' ? m.equipeB : m.equipeA).reduce((x, q) => Math.min(x, Math.hypot(q.x - p.x, q.y - p.y)), Infinity);
-      if (d >= 12 && d <= 30 && proche >= 4) return m;
+      if (d >= 12 && d <= 30 && proche >= 4 && m._dropInterditCF !== p.team) return m; // loi 8.29 : pas après son coup franc
     }
   }
   return null;
@@ -82,7 +82,9 @@ function porteurAPortee(seed) {
 
 test('moteur : un DROP demandé par le porteur est exécuté et sa réussite tranchée par le moteur (+3 ou renvoi)', () => {
   let tentes = 0, reussis = 0;
-  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+  // Échantillon de 12 graines : une scène trouvée peut finir au contact avant le geste (défense qui arrive), on n'en exige que 5.
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+    if (tentes >= 8) break;
     const m = porteurAPortee(seed);
     if (!m) continue;
     const p = m.porteur, avant = m.score[p.team], eq = p.team;

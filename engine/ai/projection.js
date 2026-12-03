@@ -219,4 +219,4 @@ function evaluerOptionsPorteur(croyances, prixPossession, valeurTroisPoints) {
   return options.sort((a, b) => b.valeur - a.valeur);
 }
 
-module.exports = { evaluerOptionsPorteur, evaluerCoupsDePied, evaluerDrop, probaReussiteTir, evaluerCourses, evaluerPasse, projeterCourse, chanceCasser, avantageAuContact, horizon, DIRECTIONS };
+module.exports = { vitesseMs, evaluerOptionsPorteur, evaluerCoupsDePied, evaluerDrop, probaReussiteTir, evaluerCourses, evaluerPasse, projeterCourse, chanceCasser, avantageAuContact, horizon, DIRECTIONS };
