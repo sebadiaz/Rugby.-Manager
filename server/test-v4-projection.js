@@ -166,5 +166,19 @@ test('la formule de tir de la projection est EXACTEMENT celle du moteur (garde-f
   for (const ag of [20, 55, 90]) for (const eq of [30, 61, 95]) assert.strictEqual(P.avantageAuContact({ agilite: ag, equilibre: eq }), echappe({ car: { agilite: ag, equilibre: eq } }));
 });
 
+test('un arrière que je connais sans le voir (vu couvrir, hors de mon champ) freine ma course et celle de mon receveur ; il n\'intercepte pas', () => {
+  const moi = { x: 50, y: 35, vitesse: 75, car: { agilite: 60, equilibre: 60, lectureJeu: 100 } };
+  const vus = [{ x: 53, y: 25, vitesse: 65, plaquage: 65 }];
+  const arriere = { x: 68, y: 35, vitesse: 80, plaquage: 75 };
+  const partenaires = [{ id: 'A13', x: 47, y: 45, vitesse: 75 }];
+  const sans = P.evaluerOptionsPorteur({ moi, sens: 1, defenseurs: vus, partenaires });
+  const avec = P.evaluerOptionsPorteur({ moi, sens: 1, defenseurs: vus, adversairesConnus: vus.concat([arriere]), partenaires });
+  const course = (o) => Math.max(...o.filter((c) => c.action === 'RUN').map((c) => c.valeur));
+  const passe = (o) => o.find((c) => c.action === 'PASS');
+  assert.ok(course(avec) < course(sans) - 1, `course : ${course(avec).toFixed(1)} m contre ${course(sans).toFixed(1)} m sans l'arrière`);
+  assert.ok(passe(avec) && passe(sans), 'la passe reste une option : l\'arrière connu n\'est pas dans le couloir vu');
+  assert.ok(passe(avec).valeur <= passe(sans).valeur, 'mon receveur doit aussi le battre');
+});
+
 console.log(`\n${nb - echecs}/${nb} tests OK`);
 if (echecs) process.exit(1);

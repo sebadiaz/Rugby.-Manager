@@ -86,7 +86,7 @@ function evaluerCourses(porteur, sens, defenseurs) {
 
 // Passe : vol du ballon selon la physique du moteur. Si un défenseur vu est dans le couloir où le MOTEUR permet une
 // interception, je ne l'envisage pas. Sinon, la passe vaut ce que le RECEVEUR fera, avec SES caractéristiques, moins le terrain rendu.
-function evaluerPasse(porteur, sens, receveur, defenseurs) {
+function evaluerPasse(porteur, sens, receveur, defenseurs, poursuivants = defenseurs) {
   const vx = receveur.x - porteur.x, vy = receveur.y - porteur.y;
   const dist = Math.hypot(vx, vy);
   const vol = dureeVolPasse(dist);
@@ -98,7 +98,7 @@ function evaluerPasse(porteur, sens, receveur, defenseurs) {
     return Math.hypot(d.x - (porteur.x + u * vx), d.y - (porteur.y + u * vy)) <= couloir;
   });
   if (coupable) return null;
-  const defs = defenseurs.map((d) => {
+  const defs = poursuivants.map((d) => {
     const dx = receveur.x - d.x, dy = receveur.y - d.y, n = Math.hypot(dx, dy) || 1;
     const pas = Math.max(0, Math.min(n - RAYON_CONTACT, vitesseMs(nombre(d.vitesse) ?? porteur.vitesse ?? 0) * vol));
     return Object.assign({}, d, { x: d.x + (dx / n) * pas, y: d.y + (dy / n) * pas });
@@ -203,13 +203,17 @@ function evaluerDrop(croyances, valeurTroisPoints, prixPossession) {
 // — ce que le joueur PERÇOIT. Options triées par valeur attendue (mètres).
 function evaluerOptionsPorteur(croyances, prixPossession, valeurTroisPoints) {
   const { moi, sens, defenseurs, partenaires = [] } = croyances;
-  const options = evaluerCourses(moi, sens, defenseurs);
+  // Qui peut me rattraper ou rattraper mon receveur : TOUS les adversaires que je connais (l'arrière que j'ai vu couvrir
+  // existe encore quand je ne le vois plus), à la dernière place où je les ai vus. L'interception, elle, ne se lit que sur
+  // ceux que je VOIS dans le couloir de la passe, à l'instant de la donner.
+  const poursuivants = croyances.adversairesConnus && croyances.adversairesConnus.length ? croyances.adversairesConnus : defenseurs;
+  const options = evaluerCourses(moi, sens, poursuivants);
   for (const o of evaluerCoupsDePied(croyances, prixPossession)) options.push(o);
   const drop = evaluerDrop(croyances, valeurTroisPoints, prixPossession);
   if (drop) options.push(drop);
   for (const p of partenaires) {
     if ((p.x - moi.x) * sens > 0) continue; // loi 11 : jamais vers l'avant
-    const o = evaluerPasse(moi, sens, p, defenseurs);
+    const o = evaluerPasse(moi, sens, p, defenseurs, poursuivants);
     if (o) options.push(o);
   }
   return options.sort((a, b) => b.valeur - a.valeur);
