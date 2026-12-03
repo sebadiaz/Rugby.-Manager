@@ -830,6 +830,8 @@
   const RAYON_PLAQUAGE = 2.2;
   // Les arbitres assistants (juges de touche) se tiennent HORS du terrain, à 1,2 m de la ligne de touche.
   const ECART_ASSISTANT = 1.2;
+  // Poteaux (loi 1) : 5,6 m entre les poteaux, barre à 3 m du sol.
+  const DEMI_ECART_POTEAUX = 2.8;
 
   // PLACEMENT DU COUP D'ENVOI (cahier des charges « Placement individuel au coup d'envoi »). Coordonnées du cahier : `x` latéral de 0 à
   // 70 m (de gauche à droite depuis l'équipe qui engage), `y` longitudinal depuis la ligne de frappe, positif vers l'équipe qui reçoit.
@@ -2310,6 +2312,27 @@
           if (!surPiste) vers(a, 'y', piste); else vers(a, 'x', cx);
         }
       });
+    }
+
+    // VOL D'UN TIR AU BUT (transformation, pénalité) : le ballon part du tee vers les poteaux et file AU-DELÀ de la ligne
+    // d'en-but. Réussi : il passe ENTRE les poteaux (5,6 m) et AU-DESSUS de la barre (3 m), puis retombe dans l'en-but. Raté : il
+    // passe à 1,6 m à l'extérieur d'un poteau, du côté du botteur quand il frappe de biais. Rendu seulement :
+    // l'issue a déjà été tranchée par le moteur (this._issueTir).
+    _volTirAuBut(t, xLigne) {
+      const k = this.porteur, ok = !this._issueTir || this._issueTir.ok;
+      const fin = xLigne > k.x ? 1 : -1;
+      const biais = Math.sign(LARGEUR / 2 - k.y) || fin;
+      const yPoteau = LARGEUR / 2 + (ok ? 0 : -biais * (DEMI_ECART_POTEAUX + 1.6));
+      const dPoteau = Math.hypot(xLigne - k.x, yPoteau - k.y) || 1;
+      const prolong = (dPoteau + 6) / dPoteau; // le ballon file 6 m au-delà de la ligne (il reste dans l'en-but dessiné)
+      this.ballonEnVol = true;
+      this.ballonVolX = k.x + (xLigne - k.x) * prolong * t;
+      this.ballonVolY = k.y + (yPoteau - k.y) * prolong * t;
+      // Hauteur relative (le rendu la multiplie par 8 m pour un tir au but) : au passage de la ligne, au moins 0,55 × 8 = 4,4 m
+      // au-dessus du sol pour un tir réussi, donc au-dessus de la barre de 3 m.
+      const tLigne = 1 / prolong;
+      const sommet = Math.max(1, 0.55 / Math.sin(Math.PI * tLigne));
+      this.ballonVolHauteur = Math.sin(Math.PI * t) * sommet;
     }
 
     // Annonce d'un tir au but (début de la routine du buteur) et de son résultat.
@@ -8761,24 +8784,26 @@
         const enPlace = this._transformationPlacerJoueurs(dt);
         if (enPlace || this.timerPhase >= debutVol) this.transfoEnPlace = true;
       }
+      const offsetT = Math.abs(this.essaiY - LARGEUR / 2);
+      const reculT = reculTransformation(offsetT, this.porteur.adresse);
       if (this.timerPhase >= debutVol && this.timerPhase < duree) {
-        const t = Math.min(1, (this.timerPhase - debutVol) / dureeVol);
-        this.ballonEnVol = true;
-        this.ballonVolX = this.porteur.x + (this.essaiX - this.porteur.x) * t;
-        this.ballonVolY = this.porteur.y + (LARGEUR / 2 - this.porteur.y) * t;
-        this.ballonVolHauteur = Math.sin(Math.PI * t);
+        // L'issue est tranchée à la FRAPPE (même tirage, même formule) : le vol montre alors le vrai trajet du ballon.
+        if (!this._issueTir) this._issueTir = { ok: this.rng() < probaReussiteTir(reculT, offsetT, this.porteur.adresse) };
+        this._volTirAuBut(Math.min(1, (this.timerPhase - debutVol) / dureeVol), this.essaiX);
       }
       if (this.timerPhase >= duree) {
         this.ballonEnVol = false;
         this.ballonVolHauteur = 0;
         const equipe = this.essaiEquipe;
-        const offsetLateral = Math.abs(this.essaiY - LARGEUR / 2);
-        const recul = reculTransformation(offsetLateral, this.porteur.adresse);
+        const offsetLateral = offsetT;
+        const recul = reculT;
         this.stats[equipe].transformationsTentees++;
         // Distance réelle du tir et buteur, portés par l'événement (QA-RM-007) :
         // le fil le dit, et les mesures peuvent décomposer les buts.
         const tirT = { buteur: this.porteur.numero, distance: Math.round(Math.hypot(recul, offsetLateral)), decalage: Math.round(offsetLateral) };
-        if (this.rng() < probaReussiteTir(recul, offsetLateral, this.porteur.adresse)) {
+        const issueT = this._issueTir ? this._issueTir.ok : this.rng() < probaReussiteTir(recul, offsetLateral, this.porteur.adresse);
+        this._issueTir = null;
+        if (issueT) {
           this.stats[equipe].transformationsReussies++;
           this._statJoueur(this.porteur).pointsAuPied += 2;
           this.score[equipe] += 2;
@@ -8852,13 +8877,13 @@
         if (enPlace || this.timerPhase >= debutVol) this.tirEnPlace = true;
       }
       if (this.timerPhase >= debutVol && this.timerPhase < duree) {
-        const sensVol = this.equipeAuTir === 'A' ? 1 : -1;
-        const cibleX = sensVol > 0 ? LONGUEUR : 0;
-        const t = Math.min(1, (this.timerPhase - debutVol) / dureeVol);
-        this.ballonEnVol = true;
-        this.ballonVolX = this.porteur.x + (cibleX - this.porteur.x) * t;
-        this.ballonVolY = this.porteur.y + (LARGEUR / 2 - this.porteur.y) * t;
-        this.ballonVolHauteur = Math.sin(Math.PI * t);
+        const cibleX = this.equipeAuTir === 'A' ? LONGUEUR : 0;
+        // Issue tranchée à la FRAPPE (même tirage, même formule) : le vol montre le vrai trajet du ballon.
+        if (!this._issueTir) {
+          const pt = this.positionTir;
+          this._issueTir = { ok: this.rng() < probaReussiteTir(pt.distanceButs, Math.abs(pt.y - LARGEUR / 2), this.porteur.adresse) };
+        }
+        this._volTirAuBut(Math.min(1, (this.timerPhase - debutVol) / dureeVol), cibleX);
       }
       if (this.timerPhase >= duree) {
         this.ballonEnVol = false;
@@ -8869,7 +8894,9 @@
         const sens = { A: 1, B: -1 };
         this.stats[equipe].penalitesButTentees++;
         const tirP = { buteur: this.porteur.numero, distance: Math.round(Math.hypot(distanceButs, offsetLateral)), decalage: Math.round(offsetLateral) };
-        if (this.rng() < probaReussiteTir(distanceButs, offsetLateral, this.porteur.adresse)) {
+        const issueP = this._issueTir ? this._issueTir.ok : this.rng() < probaReussiteTir(distanceButs, offsetLateral, this.porteur.adresse);
+        this._issueTir = null;
+        if (issueP) {
           this.stats[equipe].penalitesButReussies++;
           this._statJoueur(this.porteur).pointsAuPied += 3;
           this.score[equipe] += 3;

@@ -911,8 +911,8 @@
   // Les juges de touche sont de vrais arbitres (même personnage et même tenue que l'arbitre central), HORS du terrain : ils
   // longent leur touche, fanion à la main, bras levé quand ils signalent la touche. Sur un tir au but, ils se tiennent derrière
   // l'en-but, un à chaque pied de poteau : drapeau LEVÉ si le ballon passe, laissé BAS (pendant le long du corps) s'il ne passe pas.
-  function dessinerAssistants(state) {
-    for (const assistant of (state.assistants || [])) {
+  function dessinerAssistant(assistant) {
+    {
       const a = etatAnim('ASS' + assistant.cote);
       suivrePosition(a, assistant, 0);
       const { px, py } = versCanvas(assistant.x, assistant.y);
@@ -951,7 +951,7 @@
         const sensDrap = -cote; // le fanion flotte à l'opposé du bras tendu
         ctx.beginPath(); ctx.moveTo(flag.x, haut2); ctx.lineTo(flag.x + sensDrap * 0.32 * Hs, haut2 + 0.09 * Hs); ctx.lineTo(flag.x, haut2 + 0.2 * Hs); ctx.closePath(); ctx.fill();
         ctx.restore();
-        continue;
+        return;
       }
       dessinerPersonnage(px, py, { team: 'ARB', numero: 0 }, a, haut ? 'leveur' : 'course', COULEURS.ARB, {});
       // Fanion tenu à la main, côté terrain : DRESSÉ au signal (levé), BAISSÉ (pend vers le sol) après un tir manqué, relevé
@@ -1013,10 +1013,23 @@
   // Pendant une mêlée, le ballon est AU SOL SOUS les packs : dessiné avant les
   // joueurs ; son repère (anneau au sol) passe au-dessus. Sinon il est dans les
   // mains ou en l'air et passe par-dessus.
+  // La couche « joueurs » est la SCÈNE triée en profondeur : joueurs, arbitre, juges de touche, poteaux (et le ballon d'un tir
+  // au but). Les poteaux cachent ce qui est derrière eux et passent derrière ce qui est devant eux.
   function ordreCouches(state) {
     return state && state.ball && state.ball.state === 'SCRUM'
-      ? ['terrain', 'ballon', 'joueurs', 'repere', 'assistants', 'arbitre']
-      : ['terrain', 'joueurs', 'assistants', 'arbitre', 'ballon'];
+      ? ['terrain', 'ballon', 'joueurs', 'repere']
+      : ['terrain', 'joueurs', 'ballon'];
+  }
+  const tirAuBut = (state) => !!(state && state.ballon && state.ballon.enVol && (state.phase === 'TRANSFORMATION' || state.phase === 'PENALITE_TIR'));
+  // Profondeur d'un élément de la scène, du plus lointain au plus proche.
+  //  - Terrain debout (portrait) : la longueur suit la profondeur de l'écran ; les poteaux en H font face à la caméra et se trient
+  //    comme tout le reste, par la hauteur à l'écran de leur pied. Derrière les poteaux du haut, on est caché par eux ; derrière
+  //    ceux du bas (plus près de la caméra), on passe devant eux.
+  //  - Terrain couché (paysage) : les poteaux sont vus de profil ; ce qui est DERRIÈRE la ligne d'en-but (dans l'en-but, au-delà
+  //    des poteaux) est dessiné avant eux et caché par eux, ce qui est devant (côté terrain) passe par-dessus.
+  function cleProfondeur(x, py) {
+    if (!paysage) return [0, py];
+    return [x <= 0.05 || x >= LONGUEUR - 0.05 ? 0 : 2, py]; // sur la ligne d'en-but = dans l'en-but (loi 1)
   }
 
   function dessiner(state) {
@@ -1033,31 +1046,41 @@
     const estPorteur = (j) => !sansPorteur && state.porteur && j.team === state.porteur.team && j.numero === state.porteur.numero;
     let porteurDessine = false;
     const couches = {
-      terrain: () => { dessinerTerrain(); dessinerPoteaux(0); dessinerPoteaux(LONGUEUR); },
-      ballon: () => dessinerBallon(state, porteurDessine),
+      terrain: () => dessinerTerrain(),
+      ballon: () => { if (!tirAuBut(state)) dessinerBallon(state, porteurDessine); },
       joueurs: () => {
-        // Tri par profondeur : un joueur plus bas à l'écran (plus proche) passe devant.
+        // Tri par profondeur : un élément plus bas à l'écran (plus proche) passe devant ; voir cleProfondeur pour les poteaux.
         const liste = [];
         for (const team of ['A', 'B']) for (const j of state.teams[team]) {
           if (j.sinBin > 0) continue; // exclu temporaire : hors du terrain
           const a = anims.get(team + j.numero);
           const p = versCanvas(a.rx, a.ry);
-          liste.push({ j, a, p });
+          liste.push({ cle: cleProfondeur(a.rx, p.py), dessin: () => {
+            const porteur = estPorteur(j);
+            const posture = pose(j, a, state, porteur);
+            dernieresPostures[j.team + j.numero] = posture;
+            const ts = state.toucheSauteur;
+            const pris = dessinerPersonnage(p.px, p.py, j, a, posture, COULEURS[j.team],
+              { estPorteur: porteur, porteBallon: porteur, prog: ts ? ts.prog : 0 });
+            if (porteur && pris) porteurDessine = true;
+          } });
         }
-        liste.sort((u, v) => u.p.py - v.p.py);
-        for (const { j, a, p } of liste) {
-          const porteur = estPorteur(j);
-          const posture = pose(j, a, state, porteur);
-          dernieresPostures[j.team + j.numero] = posture;
-          const ts = state.toucheSauteur;
-          const pris = dessinerPersonnage(p.px, p.py, j, a, posture, COULEURS[j.team],
-            { estPorteur: porteur, porteBallon: porteur, prog: ts ? ts.prog : 0 });
-          if (porteur && pris) porteurDessine = true;
+        if (state.arbitre) liste.push({ cle: cleProfondeur(state.arbitre.x, versCanvas(state.arbitre.x, state.arbitre.y).py), dessin: () => dessinerArbitre(state) });
+        for (const assistant of (state.assistants || [])) {
+          liste.push({ cle: cleProfondeur(assistant.x, versCanvas(assistant.x, assistant.y).py), dessin: () => dessinerAssistant(assistant) });
         }
+        for (const xLigne of [0, LONGUEUR]) {
+          const py = versCanvas(xLigne, LARGEUR / 2).py;
+          liste.push({ cle: paysage ? [1, py] : [0, py], dessin: () => dessinerPoteaux(xLigne) });
+        }
+        if (tirAuBut(state)) {
+          const b = state.ballon;
+          liste.push({ cle: cleProfondeur(b.x, versCanvas(b.x, b.y).py), dessin: () => dessinerBallon(state, porteurDessine) });
+        }
+        liste.sort((u, v) => u.cle[0] - v.cle[0] || u.cle[1] - v.cle[1]);
+        for (const e of liste) e.dessin();
       },
       repere: () => dessinerRepereBallon(state),
-      assistants: () => dessinerAssistants(state),
-      arbitre: () => dessinerArbitre(state),
     };
     for (const c of ordreCouches(state)) couches[c]();
     dessinerMiniCarte(state);
