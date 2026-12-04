@@ -4983,7 +4983,9 @@ test('consigne des centres (FUNC-RM-004, P2-161) : percussion = plus de courses 
 test('consigne du demi de mêlée (FUNC-RM-004, P2-160) : ses chandelles depuis la base suivent la consigne, celles de l adversaire non', () => {
   const compter = (chandelleNeuf) => {
     const n = { A: 0, B: 0 };
-    for (let seed = 1; seed <= 16; seed++) {
+    // 32 graines (4 décembre 2026) : sur 16, « au pied » donnait 1,495 × le défaut par le seul déroulé (1,70 sur les
+    // graines 17 à 32, 1,59 sur les 32) ; le seuil de 1,5 n'est pas touché, l'échantillon est élargi (cf. P2-163).
+    for (let seed = 1; seed <= 32; seed++) {
       const m = new MatchEngine(seed, 4800, chandelleNeuf == null ? {} : { attaqueA: { chandelleNeuf } });
       while (m.phase !== 'TERMINE') {
         const avant = m._chandelleBaseA;
@@ -4997,7 +4999,7 @@ test('consigne du demi de mêlée (FUNC-RM-004, P2-160) : ses chandelles depuis 
   assert.deepStrictEqual(un, defaut, 'la valeur 1 donne exactement le comportement par défaut');
   assert.ok(pied.A >= defaut.A * 1.5, `au pied : ${pied.A} chandelles du 9 (défaut ${defaut.A})`);
   assert.ok(main.A <= defaut.A * 0.6, `à la main : ${main.A} chandelles du 9 (défaut ${defaut.A})`);
-  // L'adversaire garde son comportement : au plus le bruit d'un déroulé différent (comptage rare sur 16 graines : ±60 %).
+  // L'adversaire garde son comportement : au plus le bruit d'un déroulé différent (comptage rare : ±60 %).
   assert.ok(Math.abs(pied.B - defaut.B) <= 0.6 * defaut.B && Math.abs(main.B - defaut.B) <= 0.6 * defaut.B,
     `adversaire : ${defaut.B} / ${pied.B} / ${main.B}`);
 });
