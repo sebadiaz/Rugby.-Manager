@@ -774,7 +774,9 @@
   const MASSE_REF = 91.4;   // masse de référence des formules du moteur (forceMaul)
   const vitesseFraiche = (j) => 3.0 + (Math.max(0, Math.min(100, j.vitesse)) / 100) * 5.0;
   // Coût d'un effort selon l'endurance du joueur : un joueur peu endurant le paie plus cher, un très endurant moins.
-  const coutEndurance = (j) => Math.max(0.35, Math.min(2.0, 1 + (ENDURANCE_REF - (typeof j.endurance === 'number' ? j.endurance : ENDURANCE_REF)) / 35));
+  // Diviseur 30 et bornes [0,2 ; 2,5] (BUG-RM-021) : l'endurance tranche aux extrêmes (30 : ×2,2 ; 90 : ×0,2) et change peu
+  // un joueur moyen. Invariant endurance 90 contre 30 : 0,041 / 0,047 / 0,042 sur trois lots de 32 graines.
+  const coutEndurance = (j) => Math.max(0.2, Math.min(2.5, 1 + (ENDURANCE_REF - (typeof j.endurance === 'number' ? j.endurance : ENDURANCE_REF)) / 30));
   const masseDe = (j) => (j.car && typeof j.car.masse === 'number' ? j.car.masse : MASSE_REF);
   function fatigueDe(j) {
     return Math.max(0, Math.min(1, FATIGUE.POIDS_AIGU * (j._fatAigue || 0) + (1 - FATIGUE.POIDS_AIGU) * (j._fatFond || 0)));
@@ -9544,7 +9546,7 @@
       const ruck = this.phase === 'RUCK' && this.ruckPoint ? this.ruckPoint : null;
       for (const j of [...this.equipeA, ...this.equipeB]) {
         if (j.sinBin > 0) { // exclu temporaire : il ne court pas, sa fatigue aiguë redescend comme au repos
-          j._fx = undefined;
+          j._fx = undefined; j._lie = false;
           if (j._fatAigue > 0) j._fatAigue *= Math.exp(-dt / (FATIGUE.TAU_RECUP * coutEndurance(j)));
           j.fatigue = +fatigueDe(j).toFixed(3);
           continue;
@@ -9562,6 +9564,11 @@
           || (ruck && j !== this.porteur && !(j.auSol > 0) && Math.hypot(j.x - ruck.x, j.y - ruck.y) <= 2.2)
           || (melee && Math.abs(j.x - melee.x) < 3 && Math.abs(j.y - melee.y) < 1.9)
           || (maul && Math.hypot(j.x - maul.x, j.y - maul.y) < 3);
+        // Ce que les AUTRES voient : un corps lié en mêlée ou en maul. Au ruck, le rayon de 2,2 m sert à la charge de fatigue
+        // mais ne se lit pas comme une liaison : le joueur debout à la base, prêt à servir, y est aussi (arbitrage du
+        // 4 décembre 2026) ; le moteur ne distingue pas encore les corps réellement engagés au ruck.
+        j._lie = !!((melee && Math.abs(j.x - melee.x) < 3 && Math.abs(j.y - melee.y) < 1.9)
+          || (maul && Math.hypot(j.x - maul.x, j.y - maul.y) < 3));
         chargerEffort(j, (r * r * r + (lie ? FATIGUE.CONTACT_S : 0)) * charge * dt);
         if (r < FATIGUE.REPOS && !lie && j._fatAigue > 0) {
           j._fatAigue *= Math.exp(-dt / (FATIGUE.TAU_RECUP * coutEndurance(j)));
@@ -9990,11 +9997,16 @@
           // Coup de pied en vol : point de chute que révèle la trajectoire. Chaque agent le LIT avec sa propre erreur
           // (lecture du jeu) ; personne n'est désigné pour y aller.
           // `reste` : part du vol qui reste (1 au départ du pied, 0 à la chute) — le ballon qui redescend se lit mieux.
-          chute: this.phase === 'COUP_DE_PIED_JEU' && this.ballonEnVol ? { x: this.cibleCoupDePiedX, y: this.cibleCoupDePiedY,
-            reste: Math.max(0, 1 - this.timerPhase / Math.max(0.1, dureeVolCoupDePied(this.typeCoupDePiedJeu,
-              Math.hypot(this.cibleCoupDePiedX - this.xCoupDePiedJeu, this.cibleCoupDePiedY - this.yCoupDePiedJeu)))) } : null },
+          // `resteS` : secondes de vol restantes (le temps de suspension se lit en regardant le ballon).
+          chute: this.phase === 'COUP_DE_PIED_JEU' && this.ballonEnVol ? (() => {
+            const duree = Math.max(0.1, dureeVolCoupDePied(this.typeCoupDePiedJeu,
+              Math.hypot(this.cibleCoupDePiedX - this.xCoupDePiedJeu, this.cibleCoupDePiedY - this.yCoupDePiedJeu)));
+            return { x: this.cibleCoupDePiedX, y: this.cibleCoupDePiedY, reste: Math.max(0, 1 - this.timerPhase / duree),
+              resteS: Math.max(0, duree - this.timerPhase) };
+          })() : null },
         tempsMatch: this.tempsMatch, dureeMatch: this.dureeMatch, phase: this.phase, possession: this.possession, score: this.score,
         rayonPlaquage: this._rayonPlaquage || RAYON_PLAQUAGE, // distance à laquelle le moteur résout un plaquage (physique connue de tous)
+        perteVitesseFatigue: FATIGUE.PERTE_VITESSE, // ce que la fatigue retire à la vitesse de pointe (physique du moteur, doc 22)
         dropInterdit: this._dropInterditCF || null, // loi 8.29 : équipe qui ne peut pas marquer de drop après son coup franc (signal public de l'arbitre)
         melee: this.melee, maul: this.maul, ruck, statsJoueurs: this.statsJoueurs,
         // Pénalité sifflée en attente du choix : signal public de l'arbitre (marque, bénéficiaire, capitaine).

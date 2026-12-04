@@ -13,6 +13,7 @@
  */
 'use strict';
 const { CALLS } = require('./local-communication.js');
+const { vitesseMs } = require('./projection.js');
 
 const REGROUPEMENTS = new Set(['RUCK', 'MAUL', 'MELEE']);
 const TOLERANCE_LIGNE = 0.3;
@@ -104,25 +105,51 @@ function deriveSituation(b) {
   // déclaré y aller. Je ne l'écarte que si je le VOIS plus loin que moi de mon estimation (je le vois mal placé) ; un
   // partenaire déjà compté parce que je le vois plus près n'est pas compté deux fois. C'est MON écoute et MA lecture,
   // aucune désignation : chacun décide encore seul, et deux joueurs qui s'annoncent en même temps peuvent y aller tous les deux.
-  const vusPlusPres = chute ? Object.entries(b.teammates).filter(([, m]) => dist(m.lastSeen, chute) < distChute) : [];
-  // Un appel ne vaut que pendant sa durée de vie dans le transport (« J'ai ! » : 1,2 s), pas pendant toute la mémoire du
-  // joueur (6 s) : un « J'ai ! » du coup de pied précédent ne compte pas sur ce ballon-ci.
+  // Rang au TEMPS d'arrivée (BUG-RM-020) : ma vitesse de pointe (mes caractéristiques, ma fatigue) contre celle des
+  // partenaires que je vois (leurs qualités visibles) ; à défaut de qualités connues, la distance seule les départage.
+  const vitesseDe = (v, f) => vitesseMs(v) * (1 - (b.perteVitesseFatigue || 0) * (f || 0));
+  const maVitesse = typeof self.vitesse === 'number' ? vitesseDe(self.vitesse, self.fatigue) : null;
+  const tempsMoi = chute ? (maVitesse ? distChute / maVitesse : distChute) : Infinity;
+  const tempsDe = (m) => {
+    const d = dist(m.lastSeen, chute);
+    const v = m.qualites && typeof m.qualites.vitesse === 'number' ? vitesseDe(m.qualites.vitesse, 0) : null;
+    return maVitesse && v ? d / v : (maVitesse ? d / maVitesse : d);
+  };
+  const vusPlusPres = chute ? Object.entries(b.teammates).filter(([, m]) => tempsDe(m) < tempsMoi) : [];
+  // … plus les partenaires que j'ai ENTENDUS annoncer « J'ai ! » sur ce ballon (appel MINE, transport local) : ils ont
+  // déclaré y aller. Je ne l'écarte que si je le VOIS arriver après moi ; un partenaire déjà compté n'est pas compté deux
+  // fois. Un appel ne vaut que pendant sa durée de vie dans le transport (« J'ai ! » : 1,2 s), pas pendant toute la mémoire
+  // du joueur : un « J'ai ! » du coup de pied précédent ne compte pas sur ce ballon-ci. C'est MON écoute et MA lecture,
+  // aucune désignation : chacun décide encore seul, et deux joueurs qui s'annoncent en même temps peuvent y aller tous les deux.
   const appelants = chute ? new Set((b.heard || []).filter((h) => h.kind === 'MINE' && !(h.age > CALLS.MINE.ttlSeconds)).map((h) => h.from)) : new Set();
   let appelsDevant = 0;
   for (const id of appelants) {
     if (vusPlusPres.some(([vid]) => vid === id)) continue;
     const vu = b.teammates[id];
-    if (vu && dist(vu.lastSeen, chute) >= distChute) continue;
+    if (vu && tempsDe(vu) >= tempsMoi) continue;
     appelsDevant++;
   }
+  // Puis-je être sous le ballon AVANT qu'il ne tombe ? (secondes de vol restantes, lues sur le ballon ; inconnues : oui.)
+  const aTempsSousBallon = !!(chute && (typeof chute.resteS !== 'number' || tempsMoi <= chute.resteS));
   const rangChute = chute ? vusPlusPres.length + appelsDevant : Infinity;
-  const neuf = Object.entries(b.teammates).find(([, m]) => m.numero === 9);
-  const neufAuBallon = !!(neuf && ball && dist(neuf[1].lastSeen, ball.lastSeen) <= 4);
+  // Un partenaire est déjà AU BALLON pour le jouer : debout, disponible, NON lié au regroupement (je le vois), à 4 m au plus
+  // du ballon et plus près que moi. Quel que soit son numéro : c'est sa position et son état qui le font distributeur.
+  // Un partenaire debout, libre, au ballon (4 m) le sert à ma place s'il passe mieux que moi (qualité que je lui connais),
+  // ou, à qualité égale ou inconnue, s'il en est plus près. Aucun numéro lu.
+  const maPasse = typeof self.passe === 'number' ? self.passe : null;
+  const partenaireAuBallon = !!(ball && Object.values(b.teammates).some((m) => {
+    if (m.available === false || m.lie) return false;
+    const d = dist(m.lastSeen, ball.lastSeen);
+    if (d > 4) return false;
+    const saPasse = m.qualites && typeof m.qualites.passe === 'number' ? m.qualites.passe : null;
+    if (maPasse !== null && saPasse !== null && saPasse !== maPasse) return saPasse > maPasse;
+    return d < distBalle;
+  }));
   const pression = Object.values(b.opponents).filter((o) => o.age <= 1 && dist(o.lastSeen, self) <= 5).length;
   const score = b.score ? (team === 'A' ? b.score.A - b.score.B : b.score.B - b.score.A) : 0;
   const finDeMatch = b.t > 4800 * 0.8;
   return { t: b.t, numero: b.agent.numero, team, sens, phase, ball, maPoss, advPoss, pt, onside, distBalle, aLeBallon, danger,
-    partenairesPlusPres, rangAuBallon, ruckVu, chute, distChute, rangChute, neufAuBallon, pression, score, finDeMatch, fondVide, moiPlusPresDuFond, grounded: self.grounded, available: self.available,
+    partenairesPlusPres, rangAuBallon, ruckVu, chute, distChute, rangChute, aTempsSousBallon, partenaireAuBallon, pression, score, finDeMatch, fondVide, moiPlusPresDuFond, grounded: self.grounded, available: self.available,
     enVol: !!(ball && ball.state === 'AIR') || phase === 'COUP_DE_PIED_JEU' };
 }
 
@@ -151,7 +178,10 @@ const GOALS = Object.freeze([
   // Coup de pied en VOL : même logique, sur MON estimation du point de chute (le plus proche y va, le deuxième suit ; le
   // goût du duel aérien — profil `aerial` — module l'envie). Ballon en l'air sans point de chute (passe) : comme avant.
   G('CONTEST_AERIAL_BALL', 'OPPORTUNITY', (s) => s.enVol && s.available && s.onside
-      && !(s.ball && s.ball.state === 'LOOSE' && s.rangAuBallon >= 2) && !(s.chute && s.rangChute >= 2),
+      && !(s.ball && s.ball.state === 'LOOSE' && s.rangAuBallon >= 2)
+      // Sous un ballon en vol : jusqu'à deux partenaires y vont (le premier et sa doublure) ; mais si je ne peux pas y être avant
+      // la chute, je n'y vais que si personne, à ma connaissance, n'y arrive avant moi (sinon : soutien ou couverture).
+      && !(s.chute && (s.rangChute >= 2 || (!s.aTempsSousBallon && s.rangChute >= 1))),
     (s, p) => (s.ball && s.ball.state === 'LOOSE'
       ? (s.rangAuBallon === 0 ? 92 : 74) + 10 * clamp01(1 - s.distBalle / 10) // ballon à mes pieds : rien de plus pressant
       : s.chute ? (s.rangChute === 0 ? 88 : 72) * (0.8 + 0.2 * Math.min(1, p.aerial ?? 1))
@@ -171,9 +201,9 @@ const GOALS = Object.freeze([
   // que de défenseurs engagés) ne m'attire presque plus : je reste disponible pour la phase suivante.
   G('SECURE_RUCK', 'COMMIT', (s) => s.phase === 'RUCK' && s.maPoss && s.available && s.onside,
     (s, p) => (66 * p.ruck - 18 * Math.min(2, s.partenairesPlusPres) - 20 * p.fatigue) * (ruckDejaTenu(s) ? 0.15 : 1) * (p.ingrat ?? 1)),
-  G('DISTRIBUTE_BALL', 'COMMIT', (s, profile) => (s.phase === 'RUCK' && s.maPoss && s.available && s.onside && s.distBalle <= 6 && !s.neufAuBallon) || (s.aLeBallon && s.phase === 'PORTE' && (s.pression > 0 || (profile.distribute ?? 0) >= 0.3)),
+  G('DISTRIBUTE_BALL', 'COMMIT', (s, profile) => (s.phase === 'RUCK' && s.maPoss && s.available && s.onside && s.distBalle <= 6 && !s.partenaireAuBallon) || (s.aLeBallon && s.phase === 'PORTE' && (s.pression > 0 || (profile.distribute ?? 0) >= 0.3)),
     // Personne n'est à la base du ruck : le plus proche prend la distribution (même un 10 ou un 8).
-    (s, p) => 78 * p.distribute + (s.distBalle <= 3 && !s.neufAuBallon ? (p.distribute >= 0.3 ? 20 : 10) : 0)),
+    (s, p) => 78 * p.distribute + (s.distBalle <= 3 && !s.partenaireAuBallon ? (p.distribute >= 0.3 ? 20 : 10) : 0)),
   G('RETAIN_POSSESSION', 'COMMIT', (s) => s.aLeBallon && s.phase === 'PORTE', (s) => 62 + 8 * Math.min(3, s.pression) + (s.finDeMatch && s.score > 0 ? 12 : 0)),
   // Le pied est une décision de CONTEXTE : zone dangereuse (dégager), pression sans option de passe, fin de match.
   // Zone = distance à MA ligne de but ; hypothèses d'ingénierie à calibrer.

@@ -36,6 +36,7 @@ class GoalSelector {
     const car = beliefs.self && beliefs.self.car;
     // Moteur de fatigue (doc 22) : le joueur ressent SA fatigue réelle ; elle pèse sur ses buts coûteux (contester, plaquer).
     if (beliefs.self && typeof beliefs.self.fatigue === 'number') this.profile.fatigue = beliefs.self.fatigue;
+    if (Number.isFinite(beliefs.perteVitesseFatigue)) this.profile.perteVitesseFatigue = beliefs.perteVitesseFatigue; // physique du moteur
     const profil = appliquerAptitudes(personnaliserProfil(this.profile, lireTraits(car)), car);
     const candidats = [];
     for (const g of GOALS) {

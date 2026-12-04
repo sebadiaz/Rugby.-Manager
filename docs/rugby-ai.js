@@ -98,7 +98,7 @@ function factsFromBeliefs(b, sit) {
 
 // Coût et durée d'une action pour un agent donné (profil + situation).
 function estimateAction(action, sit, profile, beliefs, abandon = 0) {
-  const v = Math.max(VITESSE_MIN, (profile.vitesseMs || 6.5) * (1 - 0.15 * (profile.fatigue || 0)));
+  const v = Math.max(VITESSE_MIN, (profile.vitesseMs || 6.5) * (1 - (profile.perteVitesseFatigue || 0) * (profile.fatigue || 0)));
   const b = action.base;
   let metres = 0;
   if (b.meters === 'ruck' && sit.pt) metres = dist(beliefs.self, sit.pt);
@@ -558,7 +558,8 @@ function lireChute(chute, id, car) {
   for (let i = 0; i < cle.length; i++) { h ^= cle.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   const u = (h >>> 0) / 4294967296, v = ((Math.imul(h, 0x2c1b3c6d) >>> 0) >>> 0) / 4294967296;
   const r = amp * u, a = 2 * Math.PI * v;
-  return { x: +(chute.x + r * Math.cos(a)).toFixed(2), y: +(chute.y + r * Math.sin(a)).toFixed(2) };
+  return { x: +(chute.x + r * Math.cos(a)).toFixed(2), y: +(chute.y + r * Math.sin(a)).toFixed(2),
+    resteS: typeof chute.resteS === 'number' ? chute.resteS : null };
 }
 
 const DEFAUTS_CONTEXTE = Object.freeze({ reactionDelay: 0.2, memorySeconds: 6 });
@@ -626,6 +627,7 @@ class AgentContext {
       m.phase = obs.phase; m.possession = obs.possession; m.score = obs.score ? { A: obs.score.A, B: obs.score.B } : null;
       m.dropInterdit = obs.dropInterdit || null; // loi 8.29, signal de l'arbitre
       if (Number.isFinite(obs.rayonPlaquage)) m.rayonPlaquage = obs.rayonPlaquage; // distance de plaquage du moteur
+      if (Number.isFinite(obs.perteVitesseFatigue)) m.perteVitesseFatigue = obs.perteVitesseFatigue; // physique de la fatigue du moteur
       if (Number.isFinite(obs.dureeMatch)) m.dureeMatch = obs.dureeMatch; // la durée du match est connue de tous (tableau d'affichage)
     }
     // Proprioception : on connaît toujours sa propre position exacte.
@@ -653,7 +655,7 @@ class AgentContext {
     for (const id in this.mem.teammates) {
       const e = this.mem.teammates[id];
       mates[id] = { lastSeen: { x: e.x, y: e.y }, age: r3(t - e.seenAt), confidence: confiance(e),
-        numero: e.numero, vx: e.vx, vy: e.vy, available: e.available, kickOffside: e.kickOffside, recovery: e.recovery, qualites: e.qualites || null };
+        numero: e.numero, vx: e.vx, vy: e.vy, available: e.available, kickOffside: e.kickOffside, recovery: e.recovery, lie: !!e.lie, qualites: e.qualites || null };
     }
     const b = this.mem.ball;
     for (const id in this.mem.opponents) {
@@ -666,14 +668,14 @@ class AgentContext {
     const photo = {
       t, agent: this.agent, observedAt: this.lastObsT, refreshed: doitObserver,
       self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, grounded: moi.auSol > 0, available: !(moi.auSol > 0) && !(moi.sinBin > 0),
-        sensAttaque: moi.sensAttaque, jeuPied: moi.jeuPied, adresse: moi.adresse, vitesse: moi.vitesse, kickOffside: moi.horsJeuKick > 0,
+        sensAttaque: moi.sensAttaque, jeuPied: moi.jeuPied, adresse: moi.adresse, vitesse: moi.vitesse, passe: moi.passe, kickOffside: moi.horsJeuKick > 0,
         fatigue: typeof moi.fatigue === 'number' ? moi.fatigue : 0, // SA fatigue réelle (moteur de fatigue, doc 22) : il la ressent
         car: moi.car ? Object.assign({}, moi.car) : null, gestes: moi.gestes ? Object.assign({}, moi.gestes) : null },
       ball: ballon, teammates: mates, opponents: adv,
       ruck: this.mem.ruck ? { ballAvailable: this.mem.ruck.ballAvailable, defendersCommitted: this.mem.ruck.defendersCommitted,
         attackersCommitted: this.mem.ruck.attackersCommitted ?? 0,
         age: +(t - this.mem.ruck.seenAt).toFixed(3), confidence: +clamp01(mem === 0 ? 1 : 1 - (t - this.mem.ruck.seenAt) / mem).toFixed(3) } : null,
-      phase: this.mem.phase, possession: this.mem.possession, score: this.mem.score, dureeMatch: this.mem.dureeMatch ?? null, rayonPlaquage: this.mem.rayonPlaquage ?? null, dropInterdit: this.mem.dropInterdit || null,
+      phase: this.mem.phase, possession: this.mem.possession, score: this.mem.score, dureeMatch: this.mem.dureeMatch ?? null, rayonPlaquage: this.mem.rayonPlaquage ?? null, perteVitesseFatigue: this.mem.perteVitesseFatigue ?? null, dropInterdit: this.mem.dropInterdit || null,
       heard: this.heard.map((h) => ({ id: h.id, from: h.from, kind: h.kind, toId: h.toId, phaseId: h.phaseId, age: +(t - h.heardAt).toFixed(3), confidence: h.confidence, replyTo: h.replyTo })),
       omniscient: !!this.params.omniscient,
     };
@@ -847,6 +849,7 @@ class GoalBasedRugbyAgent {
     const sit = deriveSituation(beliefs);
     this._beliefs = beliefs; this._sit = sit;
     if (beliefs.self && typeof beliefs.self.fatigue === 'number') this.profile.fatigue = beliefs.self.fatigue; // doc 22 : sa fatigue réelle
+    if (Number.isFinite(beliefs.perteVitesseFatigue)) this.profile.perteVitesseFatigue = beliefs.perteVitesseFatigue; // physique du moteur, pas une copie
     // Appels reçus nouveaux : événement « urgent » pour réévaluer (sans imposer de plan).
     let appelNouveau = false;
     for (const h of beliefs.heard) {
@@ -1470,6 +1473,7 @@ class GoalSelector {
     const car = beliefs.self && beliefs.self.car;
     // Moteur de fatigue (doc 22) : le joueur ressent SA fatigue réelle ; elle pèse sur ses buts coûteux (contester, plaquer).
     if (beliefs.self && typeof beliefs.self.fatigue === 'number') this.profile.fatigue = beliefs.self.fatigue;
+    if (Number.isFinite(beliefs.perteVitesseFatigue)) this.profile.perteVitesseFatigue = beliefs.perteVitesseFatigue; // physique du moteur
     const profil = appliquerAptitudes(personnaliserProfil(this.profile, lireTraits(car)), car);
     const candidats = [];
     for (const g of GOALS) {
@@ -1528,6 +1532,7 @@ module.exports = { GoalSelector };
  */
 'use strict';
 const { CALLS } = require('./local-communication.js');
+const { vitesseMs } = require('./projection.js');
 
 const REGROUPEMENTS = new Set(['RUCK', 'MAUL', 'MELEE']);
 const TOLERANCE_LIGNE = 0.3;
@@ -1619,25 +1624,51 @@ function deriveSituation(b) {
   // déclaré y aller. Je ne l'écarte que si je le VOIS plus loin que moi de mon estimation (je le vois mal placé) ; un
   // partenaire déjà compté parce que je le vois plus près n'est pas compté deux fois. C'est MON écoute et MA lecture,
   // aucune désignation : chacun décide encore seul, et deux joueurs qui s'annoncent en même temps peuvent y aller tous les deux.
-  const vusPlusPres = chute ? Object.entries(b.teammates).filter(([, m]) => dist(m.lastSeen, chute) < distChute) : [];
-  // Un appel ne vaut que pendant sa durée de vie dans le transport (« J'ai ! » : 1,2 s), pas pendant toute la mémoire du
-  // joueur (6 s) : un « J'ai ! » du coup de pied précédent ne compte pas sur ce ballon-ci.
+  // Rang au TEMPS d'arrivée (BUG-RM-020) : ma vitesse de pointe (mes caractéristiques, ma fatigue) contre celle des
+  // partenaires que je vois (leurs qualités visibles) ; à défaut de qualités connues, la distance seule les départage.
+  const vitesseDe = (v, f) => vitesseMs(v) * (1 - (b.perteVitesseFatigue || 0) * (f || 0));
+  const maVitesse = typeof self.vitesse === 'number' ? vitesseDe(self.vitesse, self.fatigue) : null;
+  const tempsMoi = chute ? (maVitesse ? distChute / maVitesse : distChute) : Infinity;
+  const tempsDe = (m) => {
+    const d = dist(m.lastSeen, chute);
+    const v = m.qualites && typeof m.qualites.vitesse === 'number' ? vitesseDe(m.qualites.vitesse, 0) : null;
+    return maVitesse && v ? d / v : (maVitesse ? d / maVitesse : d);
+  };
+  const vusPlusPres = chute ? Object.entries(b.teammates).filter(([, m]) => tempsDe(m) < tempsMoi) : [];
+  // … plus les partenaires que j'ai ENTENDUS annoncer « J'ai ! » sur ce ballon (appel MINE, transport local) : ils ont
+  // déclaré y aller. Je ne l'écarte que si je le VOIS arriver après moi ; un partenaire déjà compté n'est pas compté deux
+  // fois. Un appel ne vaut que pendant sa durée de vie dans le transport (« J'ai ! » : 1,2 s), pas pendant toute la mémoire
+  // du joueur : un « J'ai ! » du coup de pied précédent ne compte pas sur ce ballon-ci. C'est MON écoute et MA lecture,
+  // aucune désignation : chacun décide encore seul, et deux joueurs qui s'annoncent en même temps peuvent y aller tous les deux.
   const appelants = chute ? new Set((b.heard || []).filter((h) => h.kind === 'MINE' && !(h.age > CALLS.MINE.ttlSeconds)).map((h) => h.from)) : new Set();
   let appelsDevant = 0;
   for (const id of appelants) {
     if (vusPlusPres.some(([vid]) => vid === id)) continue;
     const vu = b.teammates[id];
-    if (vu && dist(vu.lastSeen, chute) >= distChute) continue;
+    if (vu && tempsDe(vu) >= tempsMoi) continue;
     appelsDevant++;
   }
+  // Puis-je être sous le ballon AVANT qu'il ne tombe ? (secondes de vol restantes, lues sur le ballon ; inconnues : oui.)
+  const aTempsSousBallon = !!(chute && (typeof chute.resteS !== 'number' || tempsMoi <= chute.resteS));
   const rangChute = chute ? vusPlusPres.length + appelsDevant : Infinity;
-  const neuf = Object.entries(b.teammates).find(([, m]) => m.numero === 9);
-  const neufAuBallon = !!(neuf && ball && dist(neuf[1].lastSeen, ball.lastSeen) <= 4);
+  // Un partenaire est déjà AU BALLON pour le jouer : debout, disponible, NON lié au regroupement (je le vois), à 4 m au plus
+  // du ballon et plus près que moi. Quel que soit son numéro : c'est sa position et son état qui le font distributeur.
+  // Un partenaire debout, libre, au ballon (4 m) le sert à ma place s'il passe mieux que moi (qualité que je lui connais),
+  // ou, à qualité égale ou inconnue, s'il en est plus près. Aucun numéro lu.
+  const maPasse = typeof self.passe === 'number' ? self.passe : null;
+  const partenaireAuBallon = !!(ball && Object.values(b.teammates).some((m) => {
+    if (m.available === false || m.lie) return false;
+    const d = dist(m.lastSeen, ball.lastSeen);
+    if (d > 4) return false;
+    const saPasse = m.qualites && typeof m.qualites.passe === 'number' ? m.qualites.passe : null;
+    if (maPasse !== null && saPasse !== null && saPasse !== maPasse) return saPasse > maPasse;
+    return d < distBalle;
+  }));
   const pression = Object.values(b.opponents).filter((o) => o.age <= 1 && dist(o.lastSeen, self) <= 5).length;
   const score = b.score ? (team === 'A' ? b.score.A - b.score.B : b.score.B - b.score.A) : 0;
   const finDeMatch = b.t > 4800 * 0.8;
   return { t: b.t, numero: b.agent.numero, team, sens, phase, ball, maPoss, advPoss, pt, onside, distBalle, aLeBallon, danger,
-    partenairesPlusPres, rangAuBallon, ruckVu, chute, distChute, rangChute, neufAuBallon, pression, score, finDeMatch, fondVide, moiPlusPresDuFond, grounded: self.grounded, available: self.available,
+    partenairesPlusPres, rangAuBallon, ruckVu, chute, distChute, rangChute, aTempsSousBallon, partenaireAuBallon, pression, score, finDeMatch, fondVide, moiPlusPresDuFond, grounded: self.grounded, available: self.available,
     enVol: !!(ball && ball.state === 'AIR') || phase === 'COUP_DE_PIED_JEU' };
 }
 
@@ -1666,7 +1697,10 @@ const GOALS = Object.freeze([
   // Coup de pied en VOL : même logique, sur MON estimation du point de chute (le plus proche y va, le deuxième suit ; le
   // goût du duel aérien — profil `aerial` — module l'envie). Ballon en l'air sans point de chute (passe) : comme avant.
   G('CONTEST_AERIAL_BALL', 'OPPORTUNITY', (s) => s.enVol && s.available && s.onside
-      && !(s.ball && s.ball.state === 'LOOSE' && s.rangAuBallon >= 2) && !(s.chute && s.rangChute >= 2),
+      && !(s.ball && s.ball.state === 'LOOSE' && s.rangAuBallon >= 2)
+      // Sous un ballon en vol : jusqu'à deux partenaires y vont (le premier et sa doublure) ; mais si je ne peux pas y être avant
+      // la chute, je n'y vais que si personne, à ma connaissance, n'y arrive avant moi (sinon : soutien ou couverture).
+      && !(s.chute && (s.rangChute >= 2 || (!s.aTempsSousBallon && s.rangChute >= 1))),
     (s, p) => (s.ball && s.ball.state === 'LOOSE'
       ? (s.rangAuBallon === 0 ? 92 : 74) + 10 * clamp01(1 - s.distBalle / 10) // ballon à mes pieds : rien de plus pressant
       : s.chute ? (s.rangChute === 0 ? 88 : 72) * (0.8 + 0.2 * Math.min(1, p.aerial ?? 1))
@@ -1686,9 +1720,9 @@ const GOALS = Object.freeze([
   // que de défenseurs engagés) ne m'attire presque plus : je reste disponible pour la phase suivante.
   G('SECURE_RUCK', 'COMMIT', (s) => s.phase === 'RUCK' && s.maPoss && s.available && s.onside,
     (s, p) => (66 * p.ruck - 18 * Math.min(2, s.partenairesPlusPres) - 20 * p.fatigue) * (ruckDejaTenu(s) ? 0.15 : 1) * (p.ingrat ?? 1)),
-  G('DISTRIBUTE_BALL', 'COMMIT', (s, profile) => (s.phase === 'RUCK' && s.maPoss && s.available && s.onside && s.distBalle <= 6 && !s.neufAuBallon) || (s.aLeBallon && s.phase === 'PORTE' && (s.pression > 0 || (profile.distribute ?? 0) >= 0.3)),
+  G('DISTRIBUTE_BALL', 'COMMIT', (s, profile) => (s.phase === 'RUCK' && s.maPoss && s.available && s.onside && s.distBalle <= 6 && !s.partenaireAuBallon) || (s.aLeBallon && s.phase === 'PORTE' && (s.pression > 0 || (profile.distribute ?? 0) >= 0.3)),
     // Personne n'est à la base du ruck : le plus proche prend la distribution (même un 10 ou un 8).
-    (s, p) => 78 * p.distribute + (s.distBalle <= 3 && !s.neufAuBallon ? (p.distribute >= 0.3 ? 20 : 10) : 0)),
+    (s, p) => 78 * p.distribute + (s.distBalle <= 3 && !s.partenaireAuBallon ? (p.distribute >= 0.3 ? 20 : 10) : 0)),
   G('RETAIN_POSSESSION', 'COMMIT', (s) => s.aLeBallon && s.phase === 'PORTE', (s) => 62 + 8 * Math.min(3, s.pression) + (s.finDeMatch && s.score > 0 ? 12 : 0)),
   // Le pied est une décision de CONTEXTE : zone dangereuse (dégager), pression sans option de passe, fin de match.
   // Zone = distance à MA ligne de but ; hypothèses d'ingénierie à calibrer.
@@ -2191,7 +2225,7 @@ function individualPlacement(beliefs, goalId, playbook, profile = {}, jeuCourant
   const sens = s.sens;
   const evalues = cands.map((c) => {
     const d = P.dist(beliefs.self, c.target);
-    const v = Math.max(3, (profile.vitesseMs || 6.5) * (1 - 0.15 * (profile.fatigue || 0)));
+    const v = Math.max(3, (profile.vitesseMs || 6.5) * (1 - (profile.perteVitesseFatigue || 0) * (profile.fatigue || 0)));
     const t = d / v;
     const pt = s.pt;
     const horsJeu = pt && c.id !== 'PRESS_CARRIER' ? (c.target.x - pt.x) * sens > 0.3 && (s.phase === 'RUCK' || s.phase === 'MAUL') : false;
@@ -3148,22 +3182,25 @@ function observe(state, agent, params) {
       vx: vitesse * Math.cos(j.orientation || 0), vy: vitesse * Math.sin(j.orientation || 0),
       available: !(j.auSol > 0) && !(j.sinBin > 0), kickOffside: j.horsJeuKick > 0,
       recovery: j.ruckRecovery > 0 || j.missCooldown > 0 || j.fixeCooldown > 0,
+      lie: !!j._lie, // lié dans une mêlée ou un maul : on le voit (au ruck, le moteur ne distingue pas encore les corps engagés)
       // Ce que l'on sait d'un joueur qu'on VOIT : sa vitesse, son plaquage, ses appuis, son équilibre, son gabarit (les joueurs
       // se connaissent ; la projection du porteur les lit au lieu de supposer des valeurs, doc 21).
       qualites: { vitesse: j.vitesse, plaquage: j.plaquage, agilite: j.car && j.car.agilite, equilibre: j.car && j.car.equilibre,
-        masse: j.car && j.car.masse, lectureJeu: j.car && j.car.lectureJeu },
+        masse: j.car && j.car.masse, lectureJeu: j.car && j.car.lectureJeu, passe: j.passe },
     };
     (j.team === moi.team ? vus.teammates : vus.opponents)[id(j)] = entree;
   }
   const b = state.ball || state.ballon;
   if (b && Number.isFinite(b.x)) {
-    const visible = p.omniscient || (dansLeChamp(moi, b, Object.assign({}, p, { visionRange: Math.max(p.visionRange, p.ballRange) })) && !ballonCache(moi, b, tous, p));
+    // Un ballon EN L'AIR (coup de pied) passe au-dessus des têtes : les corps ne le cachent pas.
+    const enLAir = !!(state.ball && state.ball.state === 'AIR');
+    const visible = p.omniscient || (dansLeChamp(moi, b, Object.assign({}, p, { visionRange: Math.max(p.visionRange, p.ballRange) })) && (enLAir || !ballonCache(moi, b, tous, p)));
     if (visible) {
       vus.ball = {
         x: b.x, y: b.y, state: state.ball ? state.ball.state : null,
         owner: state.ball && state.ball.carrierTeam ? state.ball.carrierTeam + state.ball.carrierNumber : null,
         // Point de chute d'un coup de pied : ce que la trajectoire montre à qui VOIT le ballon (lu avec erreur ensuite).
-        chute: state.ball && state.ball.chute ? { x: state.ball.chute.x, y: state.ball.chute.y, reste: state.ball.chute.reste ?? 1 } : null,
+        chute: state.ball && state.ball.chute ? { x: state.ball.chute.x, y: state.ball.chute.y, reste: state.ball.chute.reste ?? 1, resteS: state.ball.chute.resteS ?? null } : null,
       };
     }
   }
@@ -3178,7 +3215,7 @@ function observe(state, agent, params) {
     self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, vitesse: moi.vitesseCourante || 0,
       auSol: moi.auSol > 0, sinBin: moi.sinBin > 0, sensAttaque: moi.sensAttaque,
       fatigue: typeof moi.fatigue === 'number' ? moi.fatigue : 0 }, // sa fatigue réelle (doc 22)
-    phase: state.phase, possession: state.possession, score: state.score, dureeMatch: state.dureeMatch, rayonPlaquage: state.rayonPlaquage, dropInterdit: state.dropInterdit || null,
+    phase: state.phase, possession: state.possession, score: state.score, dureeMatch: state.dureeMatch, rayonPlaquage: state.rayonPlaquage, perteVitesseFatigue: state.perteVitesseFatigue, dropInterdit: state.dropInterdit || null,
     vus,
   };
 }

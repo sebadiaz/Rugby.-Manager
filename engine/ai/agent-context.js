@@ -34,7 +34,8 @@ function lireChute(chute, id, car) {
   for (let i = 0; i < cle.length; i++) { h ^= cle.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   const u = (h >>> 0) / 4294967296, v = ((Math.imul(h, 0x2c1b3c6d) >>> 0) >>> 0) / 4294967296;
   const r = amp * u, a = 2 * Math.PI * v;
-  return { x: +(chute.x + r * Math.cos(a)).toFixed(2), y: +(chute.y + r * Math.sin(a)).toFixed(2) };
+  return { x: +(chute.x + r * Math.cos(a)).toFixed(2), y: +(chute.y + r * Math.sin(a)).toFixed(2),
+    resteS: typeof chute.resteS === 'number' ? chute.resteS : null };
 }
 
 const DEFAUTS_CONTEXTE = Object.freeze({ reactionDelay: 0.2, memorySeconds: 6 });
@@ -102,6 +103,7 @@ class AgentContext {
       m.phase = obs.phase; m.possession = obs.possession; m.score = obs.score ? { A: obs.score.A, B: obs.score.B } : null;
       m.dropInterdit = obs.dropInterdit || null; // loi 8.29, signal de l'arbitre
       if (Number.isFinite(obs.rayonPlaquage)) m.rayonPlaquage = obs.rayonPlaquage; // distance de plaquage du moteur
+      if (Number.isFinite(obs.perteVitesseFatigue)) m.perteVitesseFatigue = obs.perteVitesseFatigue; // physique de la fatigue du moteur
       if (Number.isFinite(obs.dureeMatch)) m.dureeMatch = obs.dureeMatch; // la durée du match est connue de tous (tableau d'affichage)
     }
     // Proprioception : on connaît toujours sa propre position exacte.
@@ -129,7 +131,7 @@ class AgentContext {
     for (const id in this.mem.teammates) {
       const e = this.mem.teammates[id];
       mates[id] = { lastSeen: { x: e.x, y: e.y }, age: r3(t - e.seenAt), confidence: confiance(e),
-        numero: e.numero, vx: e.vx, vy: e.vy, available: e.available, kickOffside: e.kickOffside, recovery: e.recovery, qualites: e.qualites || null };
+        numero: e.numero, vx: e.vx, vy: e.vy, available: e.available, kickOffside: e.kickOffside, recovery: e.recovery, lie: !!e.lie, qualites: e.qualites || null };
     }
     const b = this.mem.ball;
     for (const id in this.mem.opponents) {
@@ -142,14 +144,14 @@ class AgentContext {
     const photo = {
       t, agent: this.agent, observedAt: this.lastObsT, refreshed: doitObserver,
       self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, grounded: moi.auSol > 0, available: !(moi.auSol > 0) && !(moi.sinBin > 0),
-        sensAttaque: moi.sensAttaque, jeuPied: moi.jeuPied, adresse: moi.adresse, vitesse: moi.vitesse, kickOffside: moi.horsJeuKick > 0,
+        sensAttaque: moi.sensAttaque, jeuPied: moi.jeuPied, adresse: moi.adresse, vitesse: moi.vitesse, passe: moi.passe, kickOffside: moi.horsJeuKick > 0,
         fatigue: typeof moi.fatigue === 'number' ? moi.fatigue : 0, // SA fatigue réelle (moteur de fatigue, doc 22) : il la ressent
         car: moi.car ? Object.assign({}, moi.car) : null, gestes: moi.gestes ? Object.assign({}, moi.gestes) : null },
       ball: ballon, teammates: mates, opponents: adv,
       ruck: this.mem.ruck ? { ballAvailable: this.mem.ruck.ballAvailable, defendersCommitted: this.mem.ruck.defendersCommitted,
         attackersCommitted: this.mem.ruck.attackersCommitted ?? 0,
         age: +(t - this.mem.ruck.seenAt).toFixed(3), confidence: +clamp01(mem === 0 ? 1 : 1 - (t - this.mem.ruck.seenAt) / mem).toFixed(3) } : null,
-      phase: this.mem.phase, possession: this.mem.possession, score: this.mem.score, dureeMatch: this.mem.dureeMatch ?? null, rayonPlaquage: this.mem.rayonPlaquage ?? null, dropInterdit: this.mem.dropInterdit || null,
+      phase: this.mem.phase, possession: this.mem.possession, score: this.mem.score, dureeMatch: this.mem.dureeMatch ?? null, rayonPlaquage: this.mem.rayonPlaquage ?? null, perteVitesseFatigue: this.mem.perteVitesseFatigue ?? null, dropInterdit: this.mem.dropInterdit || null,
       heard: this.heard.map((h) => ({ id: h.id, from: h.from, kind: h.kind, toId: h.toId, phaseId: h.phaseId, age: +(t - h.heardAt).toFixed(3), confidence: h.confidence, replyTo: h.replyTo })),
       omniscient: !!this.params.omniscient,
     };

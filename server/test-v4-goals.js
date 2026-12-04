@@ -154,9 +154,13 @@ test('les postes sont des profils : un 10 proche du ballon distribue si le 9 n\'
   // Sans le 9 : on l'éloigne hors de vue et de portée.
   const n9 = joueur(sans9, 'A', 9); n9.x = x0(sans9) - 60; n9.y = 2;
   function x0(x) { return x.ruck.x; }
-  const a = decider(agent('A', 10), avec9), b = decider(agent('A', 10), sans9);
-  assert.notStrictEqual(a.goal, 'DISTRIBUTE_BALL', 'le 9 est au ballon : le 10 ne se précipite pas');
+  // Dans S01 le 9 est au sol au point de ruck (plaqué) : il ne peut pas servir. Debout, il est « au ballon ».
+  const au9Sol = copie(avec9);
+  joueur(avec9, 'A', 9).auSol = 0;
+  const a = decider(agent('A', 10), avec9), b = decider(agent('A', 10), sans9), c = decider(agent('A', 10), au9Sol);
+  assert.notStrictEqual(a.goal, 'DISTRIBUTE_BALL', 'le 9 est au ballon, debout, et passe mieux : le 10 ne se précipite pas');
   assert.strictEqual(b.goal, 'DISTRIBUTE_BALL', 'sans le 9, le 10 prend la distribution : ' + b.goal);
+  assert.strictEqual(c.goal, 'DISTRIBUTE_BALL', 'le 9 est au sol au ballon : le 10 sert à sa place : ' + c.goal);
 });
 
 test('un avant peut aussi choisir PREVENT_TRY en cas de danger (aucun but réservé à un poste)', () => {
@@ -212,6 +216,37 @@ test('architecture : aucun TeamCoordinator / TeamBlackboard / assignRoles / rese
     assert.ok(!/TeamCoordinator|TeamBlackboard|assignRoles|reserveRole/.test(src), f + ' : IA collective');
     assert.ok(!/Date\.now|Math\.random|performance\.now/.test(src), f + ' : source d\'aléa');
   }
+});
+
+test('vrai match : le joueur debout à la base du ruck (2,2 m du ballon) n\'est pas vu « lié » ; un partenaire moins bon passeur le voit au ballon', () => {
+  const { deriveSituation } = require('../engine/ai/goals.js');
+  const { configGOAP } = require('../engine/ai/goap-mode.js');
+  let cas = 0, vus = 0;
+  for (const seed of [1, 2]) {
+    const m = new MatchEngine(seed, 4800, configGOAP(null));
+    while (m.tempsMatch < 600 && cas < 40) {
+      m.tick(0.1);
+      if (m.phase !== 'RUCK' || !m.ruckPoint) continue;
+      const eq = m.possession === 'A' ? m.equipeA : m.equipeB;
+      const base = eq.find((j) => j !== m.porteur && !(j.auSol > 0) && !(j.sinBin > 0) && Math.hypot(j.x - m.ruckPoint.x, j.y - m.ruckPoint.y) <= 2.2);
+      if (!base) continue;
+      cas++;
+      assert.ok(!base._lie, `graine ${seed}, t=${m.tempsMatch.toFixed(1)} : le joueur debout à la base est marqué lié`);
+      // Un partenaire plus loin (4 à 6 m), moins bon passeur, qui le VOIT : il le compte comme partenaire au ballon.
+      const s = m.getState();
+      for (const j of eq) {
+        const d = Math.hypot(j.x - m.ruckPoint.x, j.y - m.ruckPoint.y);
+        if (j === base || j.auSol > 0 || d < 4 || d > 6 || !(j.passe < base.passe)) continue;
+        const ctx = new AgentContext({ team: j.team, numero: j.numero }, { reactionDelay: 0 });
+        const b = ctx.update(s);
+        const vu = b.teammates[j.team + base.numero];
+        if (!vu || !b.ball) continue;
+        vus++;
+        assert.ok(deriveSituation(b).partenaireAuBallon, `graine ${seed}, t=${m.tempsMatch.toFixed(1)} : ${j.team}${j.numero} ne voit pas ${j.team}${base.numero} au ballon`);
+      }
+    }
+  }
+  assert.ok(cas >= 20 && vus >= 5, `trop peu de cas observés (${cas} bases, ${vus} lectures)`);
 });
 
 console.log(`\n${nb} test(s) exécuté(s).`);

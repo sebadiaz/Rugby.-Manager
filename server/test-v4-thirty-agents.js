@@ -94,7 +94,11 @@ test('D03 dans le moteur : TACKLE_CARRIER — un plaquage réussi est constaté 
     const s = m.getState();
     for (const a of m._pilote.agents) {
       const n = a.events.filter((e) => e.action === 'TACKLE_CARRIER' && e.type === 'ACTION_SUCCEEDED').length;
-      const reel = (s.statsJoueurs[a.agent.team][a.agent.numero] || {}).tacklesMade || 0;
+      // Le contrôleur reste attaché au numéro : un joueur sorti (protocole, remplacement) garde ses plaquages dans
+      // statsJoueursSortis, ils comptent aussi.
+      const reel = ((s.statsJoueurs[a.agent.team][a.agent.numero] || {}).tacklesMade || 0)
+        + (s.statsJoueursSortis[a.agent.team] || []).filter((x) => x.numero === a.agent.numero)
+          .reduce((n, x) => n + ((x.stats && x.stats.tacklesMade) || 0), 0);
       assert.ok(n <= reel, `${a.id} : ${n} succès annoncés pour ${reel} plaquages réels`);
     }
   }

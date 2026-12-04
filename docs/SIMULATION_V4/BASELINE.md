@@ -4,7 +4,7 @@ Mesurée par `node server/v4/measure-baseline.js 30 --ecrire` (lecture seule, au
 
 ## Paramètres
 
-- SHA mesuré : `755c04ff77d833d66fcc6e88f814418c6aecfcde` (branche `claude/sharp-faraday-2c0k9h`) ; `origin/main` au moment de la mesure : `619514f096213d6c81faca8708c9b73c438e7af9`
+- SHA mesuré : `1236b413356129f995da1ce2fe409c29f232b04b` (branche `claude/sharp-faraday-2c0k9h`) ; `origin/main` au moment de la mesure : `1236b413356129f995da1ce2fe409c29f232b04b`
 - Graines 1..30, durée 4800 s, pas fixe dt = 0.1 s, `jouerJusquAuSifflet`, v22.23.4.
 - Équipes par défaut du moteur, sans blessures configurées autrement que par défaut. Valeurs cumulées des deux équipes par match (possession : équipe A).
 
@@ -12,26 +12,26 @@ Mesurée par `node server/v4/measure-baseline.js 30 --ecrire` (lecture seule, au
 
 | Métrique | Moyenne | Écart-type | Min | Max |
 |---|---:|---:|---:|---:|
-| essais | 7.27 | 2.43 | 2 | 12 |
-| points | 59.5 | 15.75 | 29 | 88 |
-| passes | 418.37 | 43.99 | 334 | 497 |
-| passesTentees | 422.63 | 44.29 | 338 | 498 |
-| courses | 274.67 | 25 | 227 | 321 |
-| metresGagnes | 1120.85 | 116.86 | 839.565 | 1319.407 |
-| coupsDePied | 61.73 | 6.28 | 49 | 77 |
-| plaquagesTentes | 358.6 | 32.98 | 284 | 429 |
-| plaquagesReussis | 305.33 | 30.07 | 241 | 364 |
-| rucks | 216.17 | 23.57 | 170 | 256 |
-| melees | 16.7 | 2.62 | 12 | 22 |
-| touches | 30.33 | 5.38 | 21 | 46 |
-| mauls | 7.87 | 3.18 | 2 | 15 |
-| penalitesConcedees | 23 | 4.66 | 15 | 34 |
-| turnovers | 19.77 | 3.93 | 13 | 28 |
-| enAvants | 12.73 | 2.5 | 7 | 17 |
-| cartonsJaunes | 0.63 | 0.91 | 0 | 3 |
-| tempsJeuEffectifMin | 34.65 | 2.62 | 29.627 | 39.325 |
-| possessionA | 50.27 | 4.56 | 43 | 57 |
-| essaisDuN15 | 0.37 | 0.55 | 0 | 2 |
+| essais | 7.1 | 1.89 | 2 | 10 |
+| points | 58.73 | 10.82 | 31 | 82 |
+| passes | 417.87 | 35.98 | 346 | 507 |
+| passesTentees | 421.7 | 36.17 | 347 | 509 |
+| courses | 274.5 | 23.2 | 232 | 352 |
+| metresGagnes | 1115.17 | 124.13 | 892 | 1357.996 |
+| coupsDePied | 64.03 | 9.01 | 44 | 93 |
+| plaquagesTentes | 362.03 | 31 | 311 | 466 |
+| plaquagesReussis | 309.43 | 26.64 | 253 | 388 |
+| rucks | 218.5 | 21.7 | 175 | 274 |
+| melees | 16.5 | 3.53 | 9 | 22 |
+| touches | 29.2 | 5.25 | 22 | 41 |
+| mauls | 6.87 | 2.58 | 3 | 11 |
+| penalitesConcedees | 23.57 | 5.53 | 16 | 37 |
+| turnovers | 19.17 | 3.98 | 11 | 27 |
+| enAvants | 13.03 | 3.11 | 6 | 17 |
+| cartonsJaunes | 0.53 | 0.76 | 0 | 3 |
+| tempsJeuEffectifMin | 34.72 | 2.58 | 31.078 | 43.703 |
+| possessionA | 49.77 | 4.46 | 41 | 60 |
+| essaisDuN15 | 0.47 | 0.62 | 0 | 2 |
 
 ## Données brutes
 

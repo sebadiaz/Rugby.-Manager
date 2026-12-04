@@ -17,7 +17,7 @@ Ce fichier donne une liste opérationnelle à partir du code, de reproductions i
   - Parcours navigateur : 584 sur 584.
   - Les deux patchs ont été validés par l'agent arbitre.
 
-### [ ] BUG-RM-020 — Trop de joueurs courent sous un ballon en vol — P2
+### [x] BUG-RM-020 — Trop de joueurs courent sous un ballon en vol — P2
 
 **Défaut préexistant, rendu visible par de nouvelles scènes de match.** Le test « COUP DE PIED EN VOL… pas de ruée » de `server/test-v4-individual-placement.js` échoue. Il trouve 5 joueurs de B sous le ballon à la graine 4 (t = 167 s), puis 4 à la graine 9 (t = 10,5 s).
 
@@ -27,18 +27,60 @@ En vrai match GOAP (graines 1 à 3, 40 min), plus de 3 joueurs d'une même équi
 
 **Acceptation.** Laisser le test rouge tant que la cause n'est pas traitée : ne pas l'assouplir et ne pas choisir les graines. Piste : classer les joueurs au point de chute selon le temps d'arrivée, calculé avec la vitesse de chacun, plutôt que selon la distance. Un joueur qui ne peut pas arriver avant le rebond va au soutien ou à la couverture. Mesurer ensuite les ruées et les ballons tombés sans receveur sur les mêmes graines.
 
-### [ ] BUG-RM-021 — L'endurance pèse deux fois moins en fin de match qu'avant le moteur de fatigue — P2
+**Corrigé (4 décembre 2026).**
+- **Classement au point de chute :** chaque joueur se classe au TEMPS d'arrivée. Il compare sa vitesse de pointe, sa fatigue comprise, aux qualités visibles des partenaires qu'il voit. La distance seule ne compte plus.
+- **Temps de vol :** le moteur publie les secondes de vol restantes (`chute.resteS`). Un joueur qui ne peut pas être sous le ballon avant la chute n'y va que s'il est, à sa connaissance, le premier à pouvoir y arriver. Sinon, il va au soutien ou à la couverture.
+- **Visibilité :** un ballon en l'air n'est plus masqué par les corps. Avant, le test de lecture du point de chute du même scénario échouait aussi, mais l'assertion sur la ruée, placée avant, le cachait.
+- **Mesures en GOAP**, 40 min :
+  - ruées de plus de 3 joueurs sous le ballon : 21 → 0 échantillons sur environ 2 100, graines 1 à 3 ;
+  - ballons tombés à plus de 10 m du receveur le plus proche : 2 → 3, et à plus de 20 m : 0 → 1, sur 45 chutes, graines 1 à 4. Dans le cas à plus de 20 m, l'arrière, compté devant, est resté en couverture.
+- **Piste écartée :** ne compter que les partenaires qui courent vers le point de chute a été essayé, puis retiré. Les ballons tombés loin de tout receveur passaient alors à 9.
+- **Test :** `test-v4-individual-placement` passe 20 sur 20.
+
+### [x] BUG-RM-021 — L'endurance pèse deux fois moins en fin de match qu'avant le moteur de fatigue — P2
 
 L'invariant « un joueur endurant garde sa vitesse de pointe en fin de match » oppose une endurance de 90 à 30, sur 32 graines. Il donne 0,040037 pour un seuil de 0,04, contre 0,082 avec l'ancienne horloge. L'endurance agit désormais sur chaque effort et sur la récupération, mais son effet net sur la vitesse finale est faible. Le moindre changement sans rapport peut faire rougir le test. [Coût d'endurance](engine/rugby-engine.js)
 
 **Acceptation.** Mesurer la marge sur trois lots de 32 graines. Si elle reste juste, revoir la part de la fatigue de fond, qui dépend le plus de l'endurance, sans faire sortir la calibration de sa fourchette. Ne jamais baisser le seuil du test.
 
-### [ ] QA-RM-010 — Deux dettes à la règle « rien de scripté » dans l'IA — P3
+**Corrigé (4 décembre 2026).**
+- **Coût d'endurance :** `clamp(1 + (66 − endurance) / 30 ; 0,2 ; 2,5)`, au lieu du diviseur 35 et des bornes [0,35 ; 2,0]. L'endurance pèse davantage aux extrêmes, et peu sur un joueur moyen.
+- **Invariant sur trois lots de 32 graines :** 0,041, 0,047 et 0,042, contre 0,040, 0,039 et 0,042 auparavant. Le seuil du test n'a pas été baissé.
+- **Calibration LEGACY sur 20 matchs :** 7,0 essais et 57,8 points.
+- **Variante écartée :** donner plus de poids à la fatigue de fond (0,65) renforçait l'endurance mais faisait sortir la calibration, à 8,4 essais et 65,7 points.
+- **Marge :** elle reste modeste, car l'estimateur du test (vitesse maximale observée) est bruité.
+
+### [x] QA-RM-010 — Deux dettes à la règle « rien de scripté » dans l'IA — P3
 
 - `engine/ai/goals.js` repère le demi de mêlée partenaire par `numero === 9` (`neufAuBallon`). Il s'agit d'une lecture de numéro de poste antérieure à ce patch.
 - `engine/ai/action-cost.js` et `engine/ai/individual-placement.js` écrivent en dur la perte de vitesse due à la fatigue (0,15). Elle devrait être lue depuis `FATIGUE.PERTE_VITESSE` du moteur, sinon les deux fichiers risquent de diverger au prochain réglage.
 
 **Acceptation.** Remplacer la lecture du numéro par ce que le joueur perçoit, par exemple le partenaire qui sert le ballon au ruck. Partager la constante de fatigue avec le moteur.
+
+**Corrigé (4 décembre 2026).**
+- **Lecture du numéro supprimée :** `neufAuBallon` (`numero === 9`) devient `partenaireAuBallon`.
+  - Un partenaire compte comme distributeur s'il est debout, disponible, non lié et à 4 m au plus du ballon.
+  - Il sert à ma place s'il passe mieux que moi (qualité `passe` vue), ou, à qualité égale, s'il est plus près que moi. Aucun numéro n'est lu.
+  - Les agents voient comme « liés » (`lie`) les corps d'une mêlée ou d'un maul.
+  - Au ruck, le rayon de 2,2 m sert seulement à la charge de fatigue. Il marquait aussi le joueur debout à la base, ce qui le cachait comme distributeur (refus de l'arbitre).
+  - Instants de ruck avec deux distributeurs ou plus, en GOAP sur 40 min : 3,0 % et 3,2 % (graines 1 et 2), contre 6,1 % et 5,9 % avec l'IA d'avant.
+  - Nouveau test en vrai match dans `test-v4-goals` : le joueur debout à la base est vu au ballon.
+- **Tests corrigés :**
+  - `test-v4-goals` : dans le scénario S01, le 9 est le plaqué, au sol. Le test le met debout pour le cas « 9 au ballon », et ajoute le cas « 9 au sol, le 10 sert ».
+  - `test-v4-thirty-agents` D03 : il compte aussi les plaquages d'un joueur sorti sur protocole, gardés dans `statsJoueursSortis`, au même numéro.
+- **Constante de fatigue partagée :** le moteur publie `perteVitesseFatigue` dans son état. Les agents la lisent au lieu de recopier 0,15.
+- **Reste à traiter :** d'autres lectures de numéro de partenaire subsistent dans l'IA (`action-cost.js`, `individual-placement.js`, `open-play.js`, `scrum-call.js`, `world-model.js`, `lineout-call.js`). Elles relèvent d'une passe dédiée.
+
+### [ ] QA-RM-011 — Réserves de l'arbitre sur le classement au point de chute et l'endurance — P3
+
+Le patch des corrections BUG-RM-020, BUG-RM-021 et QA-RM-010 a été validé avec trois réserves non bloquantes.
+
+- **Fatigue des partenaires ignorée :** un joueur compte sa propre fatigue, mais il estime ses partenaires à fatigue nulle (`vitesseDe(m.qualites.vitesse, 0)` dans `engine/ai/goals.js`). Il se juge donc plus lent qu'eux et leur laisse plus souvent le ballon. Piste : publier la fatigue visible des partenaires proches (essoufflement) dans la perception.
+- **Unités du repli :** sans attribut de vitesse, `tempsMoi` est une distance en mètres, comparée ensuite à `resteS` en secondes. Ce cas n'arrive pas en match réel, mais le repli doit rester homogène.
+- **Plancher d'endurance à 0,2 :** un joueur d'endurance 90 paie un effort environ cinq fois moins cher que la moyenne. Il faut justifier ce plancher dans la doc 22 et le surveiller dans la matrice de niveaux.
+- **Liaison au ruck non modélisée :** le moteur ne distingue pas les corps réellement engagés au ruck. Un avant lié à 4 m ou moins du ballon et meilleur passeur peut donc compter comme « au ballon ».
+- **Rucks sans distributeur :** environ 40 % des instants de ruck n'en ont aucun, en GOAP, avant comme après ce patch. Il faut chercher si le ballon n'est pas encore disponible pendant ces instants, ou si la base reste vraiment vide.
+- **Ballons tombés sans receveur :** à suivre sur plus de graines (3 cas sur 45 à plus de 10 m, 1 à plus de 20 m). Si ces cas augmentent, revoir la règle « je ne peux pas y être à temps et quelqu'un est devant ».
 
 ## Bilan du 4 décembre 2026 — réceptions et identité des joueurs
 

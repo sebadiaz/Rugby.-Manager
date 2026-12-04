@@ -83,22 +83,25 @@ function observe(state, agent, params) {
       vx: vitesse * Math.cos(j.orientation || 0), vy: vitesse * Math.sin(j.orientation || 0),
       available: !(j.auSol > 0) && !(j.sinBin > 0), kickOffside: j.horsJeuKick > 0,
       recovery: j.ruckRecovery > 0 || j.missCooldown > 0 || j.fixeCooldown > 0,
+      lie: !!j._lie, // lié dans une mêlée ou un maul : on le voit (au ruck, le moteur ne distingue pas encore les corps engagés)
       // Ce que l'on sait d'un joueur qu'on VOIT : sa vitesse, son plaquage, ses appuis, son équilibre, son gabarit (les joueurs
       // se connaissent ; la projection du porteur les lit au lieu de supposer des valeurs, doc 21).
       qualites: { vitesse: j.vitesse, plaquage: j.plaquage, agilite: j.car && j.car.agilite, equilibre: j.car && j.car.equilibre,
-        masse: j.car && j.car.masse, lectureJeu: j.car && j.car.lectureJeu },
+        masse: j.car && j.car.masse, lectureJeu: j.car && j.car.lectureJeu, passe: j.passe },
     };
     (j.team === moi.team ? vus.teammates : vus.opponents)[id(j)] = entree;
   }
   const b = state.ball || state.ballon;
   if (b && Number.isFinite(b.x)) {
-    const visible = p.omniscient || (dansLeChamp(moi, b, Object.assign({}, p, { visionRange: Math.max(p.visionRange, p.ballRange) })) && !ballonCache(moi, b, tous, p));
+    // Un ballon EN L'AIR (coup de pied) passe au-dessus des têtes : les corps ne le cachent pas.
+    const enLAir = !!(state.ball && state.ball.state === 'AIR');
+    const visible = p.omniscient || (dansLeChamp(moi, b, Object.assign({}, p, { visionRange: Math.max(p.visionRange, p.ballRange) })) && (enLAir || !ballonCache(moi, b, tous, p)));
     if (visible) {
       vus.ball = {
         x: b.x, y: b.y, state: state.ball ? state.ball.state : null,
         owner: state.ball && state.ball.carrierTeam ? state.ball.carrierTeam + state.ball.carrierNumber : null,
         // Point de chute d'un coup de pied : ce que la trajectoire montre à qui VOIT le ballon (lu avec erreur ensuite).
-        chute: state.ball && state.ball.chute ? { x: state.ball.chute.x, y: state.ball.chute.y, reste: state.ball.chute.reste ?? 1 } : null,
+        chute: state.ball && state.ball.chute ? { x: state.ball.chute.x, y: state.ball.chute.y, reste: state.ball.chute.reste ?? 1, resteS: state.ball.chute.resteS ?? null } : null,
       };
     }
   }
@@ -113,7 +116,7 @@ function observe(state, agent, params) {
     self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, vitesse: moi.vitesseCourante || 0,
       auSol: moi.auSol > 0, sinBin: moi.sinBin > 0, sensAttaque: moi.sensAttaque,
       fatigue: typeof moi.fatigue === 'number' ? moi.fatigue : 0 }, // sa fatigue réelle (doc 22)
-    phase: state.phase, possession: state.possession, score: state.score, dureeMatch: state.dureeMatch, rayonPlaquage: state.rayonPlaquage, dropInterdit: state.dropInterdit || null,
+    phase: state.phase, possession: state.possession, score: state.score, dureeMatch: state.dureeMatch, rayonPlaquage: state.rayonPlaquage, perteVitesseFatigue: state.perteVitesseFatigue, dropInterdit: state.dropInterdit || null,
     vus,
   };
 }

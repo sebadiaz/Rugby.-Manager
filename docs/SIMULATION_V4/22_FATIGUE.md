@@ -76,7 +76,7 @@ jeu. Les repères de validation, à tenir sur plusieurs graines, sont :
       Le demi au tunnel, à environ 2,3 m sur le côté, n'est pas lié ;
     - dans un maul, à moins de 3 m de son centre ;
   - plaquage donné ou subi : `1,5 · masse / 91,4` unité.
-- **Coût selon l'endurance :** `clamp(1 + (66 − endurance) / 35 ; 0,35 ; 2,0)`.
+- **Coût selon l'endurance :** `clamp(1 + (66 − endurance) / 30 ; 0,2 ; 2,5)` (BUG-RM-021).
 - **Fatigue aiguë :** elle reçoit 0,03 par unité d'effort et redescend au repos, sous 35 % de la vitesse de pointe et hors
   regroupement. La constante de temps de cette récupération est de `20 s × coût d'endurance`. La mi-temps l'efface.
 - **Fatigue de fond :** elle reçoit 0,0006 par unité d'effort et ne redescend pas.
@@ -92,7 +92,8 @@ jeu. Les repères de validation, à tenir sur plusieurs graines, sont :
   - Un exclu temporaire récupère sa fatigue aiguë comme au repos.
 - **Agents :** `beliefs.self.fatigue` porte la fatigue réelle du joueur, puis `profile.fatigue` la reprend.
   - Elle pèse sur ses buts coûteux (COMMIT, contester, ruck).
-  - Elle pèse sur sa vitesse dans le coût des actions, avec la même perte que le moteur (0,15 · fatigue).
+  - Elle pèse sur sa vitesse dans le coût des actions, avec la perte que le moteur publie dans son état
+    (`perteVitesseFatigue`), et non une copie.
 - **Plancher de plaquage :** il passe de 0,80 à 0,75. Avec la fatigue réelle, le bonus d'horloge de première mi-temps
   (+0,03) a disparu. Il décollait jusque-là les trois-quarts aux appuis vifs de la borne 0,80, que touchaient 93 % de
   leurs duels. Sans lui, leurs appuis ne comptaient plus. Avec 0,75 :
@@ -102,8 +103,9 @@ jeu. Les repères de validation, à tenir sur plusieurs graines, sont :
   - Avec une perte de vitesse de 0,2 et sans récupération à la mi-temps, on mesurait 8,3 essais et 67 points : les avants
     lourds étaient trop lents en défense.
   - La perte de 0,15 reste dans la cible de 5 à 15 % de vitesse perdue en fin de match.
-- **Endurance** (invariant, 32 graines, endurance 90 contre 30) : 0,040 de vitesse de pointe gardée en plus en fin de
-  match.
+- **Endurance** (invariant, endurance 90 contre 30) : 0,041, 0,047 et 0,042 de vitesse de pointe gardée en plus en fin de
+  match, sur trois lots de 32 graines (seuil 0,04). Avec l'ancien coût (diviseur 35, bornes [0,35 ; 2,0]), on mesurait
+  0,040, 0,039 et 0,042. Une calibration à 20 matchs donne alors 7,0 essais et 57,8 points.
 - **Fatigue ressentie selon la masse :** en fin de match, celle des joueurs de plus de 100 kg vaut environ deux fois celle
   des plus légers.
 - **Hors-jeu au ruck :** 18,0 avantages par match sur 12 graines (mesure faite avec la perte de vitesse de 0,2), contre
