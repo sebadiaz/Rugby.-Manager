@@ -4,6 +4,42 @@ Audit initial du **23 octobre 2026**. Sources examinées sur `main` au commit `4
 
 Ce fichier donne une liste opérationnelle à partir du code, de reproductions isolées, de simulations et d'un parcours de la démo. Il complète [TODO_AUDIT.md](TODO_AUDIT.md), qui conserve les preuves et l'historique détaillés, et [ROADMAP_FOOTBALL_MANAGER.md](ROADMAP_FOOTBALL_MANAGER.md), qui suit la profondeur de gestion. Ne pas supprimer leurs historiques, recréer une fonction déjà livrée ou interpréter une ancienne mesure comme l'état actuel.
 
+## Bilan du 4 décembre 2026 — moteur de fatigue et appels sous le ballon
+
+**Livré sur `claude/sharp-faraday-2c0k9h` puis fusionné dans `main`.**
+
+- **Moteur de fatigue individuel** ([d8f6cfe](https://github.com/sebadiaz/Rugby.-Manager/commit/d8f6cfe), [doc 22](docs/SIMULATION_V4/22_FATIGUE.md)). Il remplace l'horloge commune aux trente joueurs. Chaque joueur s'use selon ses courses mesurées, ses regroupements et ses plaquages, lus avec sa masse et son endurance.
+- **Plancher de plaquage abaissé à 0,75.** Avec 0,80, 93 % des duels d'un trois-quarts aux appuis vifs atteignaient la borne.
+- **Écoute des « J'ai ! » sous un ballon en vol** ([a88b273](https://github.com/sebadiaz/Rugby.-Manager/commit/a88b273)).
+- **Vérifications.**
+  - Invariants : 156 sur 156.
+  - Calibration LEGACY : 7,3 essais et 60 points par match, sur 20 matchs.
+  - Parcours navigateur : 584 sur 584.
+  - Les deux patchs ont été validés par l'agent arbitre.
+
+### [ ] BUG-RM-020 — Trop de joueurs courent sous un ballon en vol — P2
+
+**Défaut préexistant, rendu visible par de nouvelles scènes de match.** Le test « COUP DE PIED EN VOL… pas de ruée » de `server/test-v4-individual-placement.js` échoue. Il trouve 5 joueurs de B sous le ballon à la graine 4 (t = 167 s), puis 4 à la graine 9 (t = 10,5 s).
+
+L'IA d'avant le moteur de fatigue choisit exactement les mêmes joueurs sur les mêmes états de jeu. Le test fait décider chaque agent sur une perception d'un seul instant, sans mémoire ni appel. Le n°6 n'y connaît que 3 partenaires.
+
+En vrai match GOAP (graines 1 à 3, 40 min), plus de 3 joueurs d'une même équipe étaient sous le ballon dans 26 échantillons équipe × instant sur environ 2 400. Après l'écoute des « J'ai ! », il en reste 21. Les cas restants sont surtout de longs coups de pied tombant dans le vide, à 24 m ou plus de tout receveur. Certains joueurs y voient peu de partenaires, et l'appel ne porte qu'à 14 m.
+
+**Acceptation.** Laisser le test rouge tant que la cause n'est pas traitée : ne pas l'assouplir et ne pas choisir les graines. Piste : classer les joueurs au point de chute selon le temps d'arrivée, calculé avec la vitesse de chacun, plutôt que selon la distance. Un joueur qui ne peut pas arriver avant le rebond va au soutien ou à la couverture. Mesurer ensuite les ruées et les ballons tombés sans receveur sur les mêmes graines.
+
+### [ ] BUG-RM-021 — L'endurance pèse deux fois moins en fin de match qu'avant le moteur de fatigue — P2
+
+L'invariant « un joueur endurant garde sa vitesse de pointe en fin de match » oppose une endurance de 90 à 30, sur 32 graines. Il donne 0,040037 pour un seuil de 0,04, contre 0,082 avec l'ancienne horloge. L'endurance agit désormais sur chaque effort et sur la récupération, mais son effet net sur la vitesse finale est faible. Le moindre changement sans rapport peut faire rougir le test. [Coût d'endurance](engine/rugby-engine.js)
+
+**Acceptation.** Mesurer la marge sur trois lots de 32 graines. Si elle reste juste, revoir la part de la fatigue de fond, qui dépend le plus de l'endurance, sans faire sortir la calibration de sa fourchette. Ne jamais baisser le seuil du test.
+
+### [ ] QA-RM-010 — Deux dettes à la règle « rien de scripté » dans l'IA — P3
+
+- `engine/ai/goals.js` repère le demi de mêlée partenaire par `numero === 9` (`neufAuBallon`). Il s'agit d'une lecture de numéro de poste antérieure à ce patch.
+- `engine/ai/action-cost.js` et `engine/ai/individual-placement.js` écrivent en dur la perte de vitesse due à la fatigue (0,15). Elle devrait être lue depuis `FATIGUE.PERTE_VITESSE` du moteur, sinon les deux fichiers risquent de diverger au prochain réglage.
+
+**Acceptation.** Remplacer la lecture du numéro par ce que le joueur perçoit, par exemple le partenaire qui sert le ballon au ruck. Partager la constante de fatigue avec le moteur.
+
 ## Bilan du 4 décembre 2026 — réceptions et identité des joueurs
 
 Sur [main à 619514f](https://github.com/sebadiaz/Rugby.-Manager/commit/619514f096213d6c81faca8708c9b73c438e7af9), les trois scénarios de `server/test-invariants.js` consacrés à BUG-RM-015, 016 et 017 ont été rejoués avec succès. Les tests couvrent les deux équipes : soutien derrière le dernier joueur ayant touché le ballon, reprise sur la ligne d’essai après un coup de pied à suivre aplati par la défense, et direction de la touche rapide. Les trois entrées du 27 novembre conservent leur statut et leur historique.
