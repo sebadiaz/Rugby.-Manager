@@ -4,6 +4,22 @@ Audit initial du **23 octobre 2026**. Sources examinées sur `main` au commit `4
 
 Ce fichier donne une liste opérationnelle à partir du code, de reproductions isolées, de simulations et d'un parcours de la démo. Il complète [TODO_AUDIT.md](TODO_AUDIT.md), qui conserve les preuves et l'historique détaillés, et [ROADMAP_FOOTBALL_MANAGER.md](ROADMAP_FOOTBALL_MANAGER.md), qui suit la profondeur de gestion. Ne pas supprimer leurs historiques, recréer une fonction déjà livrée ou interpréter une ancienne mesure comme l'état actuel.
 
+## Bilan du 4 décembre 2026 — réceptions et identité des joueurs
+
+Sur [main à 619514f](https://github.com/sebadiaz/Rugby.-Manager/commit/619514f096213d6c81faca8708c9b73c438e7af9), les trois scénarios de `server/test-invariants.js` consacrés à BUG-RM-015, 016 et 017 ont été rejoués avec succès. Les tests couvrent les deux équipes : soutien derrière le dernier joueur ayant touché le ballon, reprise sur la ligne d’essai après un coup de pied à suivre aplati par la défense, et direction de la touche rapide. Les trois entrées du 27 novembre conservent leur statut et leur historique.
+
+### [ ] BUG-RM-018 — Après dix secondes, un joueur peut ramasser un ballon à près de 35 m — P1
+
+**Cas limite reproduit.** GOAP, graine 4, match de 4 800 s. Dans la phase `COUP_DE_PIED_JEU`, placer un petit coup de pied de A au sol en (85, 35), les trente joueurs debout et en jeu en (50, 35), avec `_receptionEnAttente=true`. À partir de 9,80 s d’attente, un pas de 0,1 s laisse le ballon libre. À partir de 9,95 s, le même pas rend B8 porteur à x = 50,02, soit à 34,98 m du ballon. Le délai désactive la condition de proximité. Le suivi P2-90 documente ce garde-fou. Sa fréquence en match spontané reste à mesurer. [Moteur](https://github.com/sebadiaz/Rugby.-Manager/blob/619514f/engine/rugby-engine.js#L5631-L5669) · [Historique P2-90](https://github.com/sebadiaz/Rugby.-Manager/blob/619514f/TODO_AUDIT.md#p2-90-ballon-au-sol-après-un-coup-de-pied--ramassé-par-le-premier-arrivé-jamais-à-distance)
+
+**Acceptation.** De part et d’autre des 10 s, garder le ballon libre tant qu’aucun joueur admissible n’est à portée. Laisser approcher un joueur et vérifier qu’il devient l’unique porteur au contact, en GOAP et en LEGACY. Mesurer aussi la durée des ballons libres pour détecter un éventuel blocage.
+
+### [ ] BUG-RM-019 — Changer de maillot modifie les traits de personnalité tirés pour un joueur identifié — P2
+
+**Réserve de la PR #58 reproduite par le constructeur du match.** GOAP, graine 4, équipe A, durée 4 800 s. Aligner successivement le même `joueurId: 'audit-6-7'` en 6 puis en 7, avec vitesse 65, plaquage 72 et puissance 70, sans personnalité explicite. La concentration passe de 47,5 à 30,1 et l’altruisme de 67,8 à 46,3. Dans les deux compositions, le joueur conserve ses 182 cm et ses 90 kg. Le numéro entre encore dans la clé du tirage des traits. L’effet sur les décisions d’un match complet n’a pas été mesuré. [Tirage des traits](https://github.com/sebadiaz/Rugby.-Manager/blob/619514f/engine/rugby-engine.js#L623-L629) · [PR #58](https://github.com/sebadiaz/Rugby.-Manager/pull/58)
+
+**Acceptation.** À graine, équipe et identité identiques, permuter les numéros 6, 7 et 8 et obtenir les mêmes traits. Vérifier également que deux identités distinctes peuvent différer et que les valeurs explicitement fournies gardent la priorité.
+
 ## Bilan du 27 novembre 2026 — trois défauts reproduits sur main
 
 Scénarios moteur isolés en mode GOAP, graine 4, sur [420aab2](https://github.com/sebadiaz/Rugby.-Manager/commit/420aab2). La fréquence de ces défauts en match complet reste à mesurer.
