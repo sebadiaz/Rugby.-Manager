@@ -4,6 +4,22 @@ Audit initial du **23 octobre 2026**. Sources examinées sur `main` au commit `4
 
 Ce fichier donne une liste opérationnelle à partir du code, de reproductions isolées, de simulations et d'un parcours de la démo. Il complète [TODO_AUDIT.md](TODO_AUDIT.md), qui conserve les preuves et l'historique détaillés, et [ROADMAP_FOOTBALL_MANAGER.md](ROADMAP_FOOTBALL_MANAGER.md), qui suit la profondeur de gestion. Ne pas supprimer leurs historiques, recréer une fonction déjà livrée ou interpréter une ancienne mesure comme l'état actuel.
 
+## Audit du 5 décembre 2026 — décisions immédiatement après plaquage
+
+### [ ] BUG-RM-022 — Le plaqueur abandonne un ballon exposé avant l’arrivée du soutien — P1
+
+**Reproduit** sur [`da56e56`](https://github.com/sebadiaz/Rugby.-Manager/commit/da56e56), GOAP, match de 40 min, graine 9, pas de 0,1 s. À 24:23,4, B13 plaque A15 vers (63,22 ; 44,55). Après son retour du bon côté, B13 est à 0,34 m du point (+1,0 s). Il choisit `DEFEND / CLOSE_GAP`, sort à 3,07 m (+2,1 s), alors que le premier soutien admissible d’A est encore à 7,45 m. A9 recycle. À 30:19, B11 quitte aussi A15 pour la couverture du fond avant l’arrivée du soutien. Sur les graines 1, 4 et 9 : 535 transitions contact → `RUCK` suivies, dont 176 avec aucun soutien admissible à 4 m ou moins au déclenchement (plaqueur initialement en jeu). Le filtre strict (plaqueur à 2,5 m ou moins après 0,3 s, puis à plus de 3 m, debout, animation terminée et soutien adverse encore à plus de 4 m) retient 2 cas. Ce n’est ni une mesure exhaustive ni une fréquence réelle.
+
+**Cause.** Le plaquage bascule directement en `RUCK` ; le plaqueur couché à l’écran n’est pas à terre côté moteur (`solVisuel` sans `auSol`). `CONTEST_BREAKDOWN` demande seulement l’arrivée dans un rayon de 3 m et n’émet aucun geste de récupération. Le moteur, lui, exige moins de 2,5 m et un numéro dans `contestants`, liste qu’il établit lui-même. En scène contrôlée et en miroir, un 7 debout à 1 m choisissant de contester gagne le ballon avec tirage forcé à zéro si son numéro est dans la liste ; sans ce numéro, le même scénario donne mêlée pour ballon injouable. [Plaquage](https://github.com/sebadiaz/Rugby.-Manager/blob/da56e56/engine/rugby-engine.js#L3536-L3565) · [Grattage](https://github.com/sebadiaz/Rugby.-Manager/blob/da56e56/engine/rugby-engine.js#L6402-L6427) · [But agent](https://github.com/sebadiaz/Rugby.-Manager/blob/da56e56/engine/ai/agent-controller.js#L37-L47)
+
+**Acceptation.** Distinguer plaquage et ruck formé ([lois 14 et 15](https://passport.world.rugby/fr/les-regles-du-jeu/regles-du-jeu-par-numero/14-le-plaquage/)). Le plaqueur lâche puis se relève ; s’il revient légalement devant un ballon exposé, lui permettre de choisir de le jouer. Un second défenseur légal doit pouvoir le devancer sans désignation du moteur. Si le ballon est protégé ou le ruck formé, l’agent choisit la garde ou un contre-ruck légal selon ce qu’il voit. Exiger un test miroir, un contrôle sans soutien, un contrôle avec soutien rapide, et une relecture des deux séquences ci-dessus. Ne pas forcer une récupération ni fixer un quota de turnovers.
+
+### [ ] QA-RM-012 — Les compteurs de voisinage sont présentés aux agents comme des joueurs engagés — P2
+
+**Reproduit.** Un attaquant à 7 m du point, au sol et hors du champ du défenseur, est absent de la liste des adversaires vus mais compte dans `attackersCommitted` dès que le ballon est visible. Le moteur transmet un total à 8 m, pas des liaisons ni des arrivées légales ; le fait `ballAvailable` s’ouvre sur le chrono à 1,2 s. [État moteur](https://github.com/sebadiaz/Rugby.-Manager/blob/da56e56/engine/rugby-engine.js#L9981-L9994) · [Perception](https://github.com/sebadiaz/Rugby.-Manager/blob/da56e56/engine/ai/perception.js#L105-L115)
+
+**Acceptation.** Séparer joueurs visibles, temps d’arrivée estimé, joueurs réellement engagés et ballon jouable. Un joueur masqué ou au sol ne doit pas compter comme un soutien engagé. Distinguer un joueur qui arrive à 2 m en course d’un joueur à 2 m derrière le regroupement ou indisponible.
+
 ## Bilan du 5 décembre 2026 — liaison réelle au ruck
 
 ### [x] FUNC-RM-030 — Personne ne se lie au ruck en GOAP : tous les soutiens tentent de ramasser le ballon — P2
