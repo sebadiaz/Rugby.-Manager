@@ -88,6 +88,8 @@ function observe(state, agent, params) {
       // se connaissent ; la projection du porteur les lit au lieu de supposer des valeurs, doc 21).
       qualites: { vitesse: j.vitesse, plaquage: j.plaquage, agilite: j.car && j.car.agilite, equilibre: j.car && j.car.equilibre,
         masse: j.car && j.car.masse, lectureJeu: j.car && j.car.lectureJeu, passe: j.passe },
+      // Un joueur qu'on voit souffler : sa fatigue se lit sur lui (doc 22 §3).
+      fatigue: typeof j.fatigue === 'number' ? j.fatigue : 0,
     };
     (j.team === moi.team ? vus.teammates : vus.opponents)[id(j)] = entree;
   }

@@ -57,5 +57,34 @@ test('un « J\'ai ! » vieux de plus de sa durée de vie (coup de pied précéde
   assert.strictEqual(deriveSituation(b).rangChute, 0);
 });
 
+test('un partenaire aussi rapide et un peu plus près, mais que je vois épuisé, arrive après moi : je reste premier', () => {
+  const vu = (fatigue) => ({ B15: Object.assign(mate(15, 31, 35), { fatigue, qualites: { vitesse: 70 } }) });
+  const b = (f) => { const x = croyances(vu(f), []); x.self.vitesse = 70; x.self.fatigue = 0; x.perteVitesseFatigue = 0.15; return x; };
+  assert.strictEqual(deriveSituation(b(0)).rangChute, 1, 'frais, il est devant moi');
+  assert.strictEqual(deriveSituation(b(1)).rangChute, 0, 'épuisé, il arrive après moi');
+});
+
+test('sans vitesse connue, rang à la distance et temps de vol non lu (pas de mètres comparés à des secondes)', () => {
+  const b = croyances({}, []);
+  b.ball.chute.resteS = 0.5; // 15 m en 0,5 s : impossible à 30 m/s près, mais sans vitesse on ne le sait pas
+  const s = deriveSituation(b);
+  assert.strictEqual(s.rangChute, 0);
+  assert.ok(s.aTempsSousBallon);
+});
+
+test('plusieurs partenaires seront sous la chandelle à temps : les mains les plus sûres la prennent, pas le plus proche', () => {
+  // Moi à 15 m (2,2 s à vitesse 60 env.), 3 s de vol : j'y serai. Un partenaire à 14 m, mains moins sûres ; un autre à 16 m, mains plus sûres.
+  const b = (avecMeilleur) => {
+    const tm = { B4: Object.assign(mate(4, 31, 35), { qualites: { vitesse: 60, passe: 30 } }) };
+    if (avecMeilleur) tm.B15 = Object.assign(mate(15, 29, 35), { qualites: { vitesse: 60, passe: 80 } });
+    const x = croyances(tm, []); x.self.vitesse = 60; x.self.passe = 50; x.ball.chute.resteS = 3; return x;
+  };
+  assert.strictEqual(deriveSituation(b(false)).rangChute, 0, 'le plus proche, moins sûr, ne passe pas devant moi');
+  assert.strictEqual(deriveSituation(b(true)).rangChute, 1, 'le plus sûr, même un peu plus loin, passe devant moi');
+  // Si le ballon tombe trop tôt pour que nous y soyons tous, c'est de nouveau le premier arrivé.
+  const court = b(false); court.ball.chute.resteS = 0.5;
+  assert.strictEqual(deriveSituation(court).rangChute, 1);
+});
+
 console.log(`\n${nb - echecs}/${nb} tests OK`);
 if (echecs) process.exit(1);

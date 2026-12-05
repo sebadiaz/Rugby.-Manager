@@ -131,7 +131,7 @@ class AgentContext {
     for (const id in this.mem.teammates) {
       const e = this.mem.teammates[id];
       mates[id] = { lastSeen: { x: e.x, y: e.y }, age: r3(t - e.seenAt), confidence: confiance(e),
-        numero: e.numero, vx: e.vx, vy: e.vy, available: e.available, kickOffside: e.kickOffside, recovery: e.recovery, lie: !!e.lie, qualites: e.qualites || null };
+        numero: e.numero, vx: e.vx, vy: e.vy, available: e.available, kickOffside: e.kickOffside, recovery: e.recovery, lie: !!e.lie, fatigue: typeof e.fatigue === 'number' ? e.fatigue : 0, qualites: e.qualites || null };
     }
     const b = this.mem.ball;
     for (const id in this.mem.opponents) {

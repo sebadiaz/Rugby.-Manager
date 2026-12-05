@@ -655,7 +655,7 @@ class AgentContext {
     for (const id in this.mem.teammates) {
       const e = this.mem.teammates[id];
       mates[id] = { lastSeen: { x: e.x, y: e.y }, age: r3(t - e.seenAt), confidence: confiance(e),
-        numero: e.numero, vx: e.vx, vy: e.vy, available: e.available, kickOffside: e.kickOffside, recovery: e.recovery, lie: !!e.lie, qualites: e.qualites || null };
+        numero: e.numero, vx: e.vx, vy: e.vy, available: e.available, kickOffside: e.kickOffside, recovery: e.recovery, lie: !!e.lie, fatigue: typeof e.fatigue === 'number' ? e.fatigue : 0, qualites: e.qualites || null };
     }
     const b = this.mem.ball;
     for (const id in this.mem.opponents) {
@@ -1625,18 +1625,30 @@ function deriveSituation(b) {
   // partenaire déjà compté parce que je le vois plus près n'est pas compté deux fois. C'est MON écoute et MA lecture,
   // aucune désignation : chacun décide encore seul, et deux joueurs qui s'annoncent en même temps peuvent y aller tous les deux.
   // Rang au TEMPS d'arrivée (BUG-RM-020) : ma vitesse de pointe (mes caractéristiques, ma fatigue) contre celle des
-  // partenaires que je vois (leurs qualités visibles) ; à défaut de qualités connues, la distance seule les départage.
+  // partenaires que je vois (leurs qualités visibles, la fatigue qu'on leur voit) ; à défaut de qualités connues, la distance.
   const vitesseDe = (v, f) => vitesseMs(v) * (1 - (b.perteVitesseFatigue || 0) * (f || 0));
   const maVitesse = typeof self.vitesse === 'number' ? vitesseDe(self.vitesse, self.fatigue) : null;
+  // Sans vitesse connue (jamais en match), tout se compare en mètres (tempsDe aussi) et le temps de vol n'est pas lu.
   const tempsMoi = chute ? (maVitesse ? distChute / maVitesse : distChute) : Infinity;
   const tempsDe = (m) => {
     const d = dist(m.lastSeen, chute);
-    const v = m.qualites && typeof m.qualites.vitesse === 'number' ? vitesseDe(m.qualites.vitesse, 0) : null;
+    const v = m.qualites && typeof m.qualites.vitesse === 'number' ? vitesseDe(m.qualites.vitesse, m.fatigue) : null;
     return maVitesse && v ? d / v : (maVitesse ? d / maVitesse : d);
   };
-  const vusPlusPres = chute ? Object.entries(b.teammates).filter(([, m]) => tempsDe(m) < tempsMoi) : [];
+  // Devant moi au point de chute : si nous pouvons TOUS DEUX y être avant qu'il ne tombe, celui qui a les mains les plus sûres
+  // (qualité « passe », celle que le moteur lit à la réception disputée) prend le ballon ; sinon, le premier arrivé. Quatre
+  // joueurs déjà sous une chandelle ne la disputent donc pas tous : ils savent qui a les meilleures mains.
+  const resteS = chute && typeof chute.resteS === 'number' && maVitesse ? chute.resteS : null;
+  const mainsMoi = typeof self.passe === 'number' ? self.passe : null;
+  const devantMoi = (m) => {
+    const tm = tempsDe(m);
+    const mains = m.qualites && typeof m.qualites.passe === 'number' ? m.qualites.passe : null;
+    if (resteS !== null && tm <= resteS && tempsMoi <= resteS && mains !== null && mainsMoi !== null && mains !== mainsMoi) return mains > mainsMoi;
+    return tm < tempsMoi;
+  };
+  const vusPlusPres = chute ? Object.entries(b.teammates).filter(([, m]) => devantMoi(m)) : [];
   // … plus les partenaires que j'ai ENTENDUS annoncer « J'ai ! » sur ce ballon (appel MINE, transport local) : ils ont
-  // déclaré y aller. Je ne l'écarte que si je le VOIS arriver après moi ; un partenaire déjà compté n'est pas compté deux
+  // déclaré y aller. Je ne l'écarte que si je le VOIS moins bien placé que moi (devantMoi) ; un partenaire déjà compté n'est pas compté deux
   // fois. Un appel ne vaut que pendant sa durée de vie dans le transport (« J'ai ! » : 1,2 s), pas pendant toute la mémoire
   // du joueur : un « J'ai ! » du coup de pied précédent ne compte pas sur ce ballon-ci. C'est MON écoute et MA lecture,
   // aucune désignation : chacun décide encore seul, et deux joueurs qui s'annoncent en même temps peuvent y aller tous les deux.
@@ -1645,11 +1657,11 @@ function deriveSituation(b) {
   for (const id of appelants) {
     if (vusPlusPres.some(([vid]) => vid === id)) continue;
     const vu = b.teammates[id];
-    if (vu && tempsDe(vu) >= tempsMoi) continue;
+    if (vu && !devantMoi(vu)) continue;
     appelsDevant++;
   }
   // Puis-je être sous le ballon AVANT qu'il ne tombe ? (secondes de vol restantes, lues sur le ballon ; inconnues : oui.)
-  const aTempsSousBallon = !!(chute && (typeof chute.resteS !== 'number' || tempsMoi <= chute.resteS));
+  const aTempsSousBallon = !!(chute && (typeof chute.resteS !== 'number' || !maVitesse || tempsMoi <= chute.resteS));
   const rangChute = chute ? vusPlusPres.length + appelsDevant : Infinity;
   // Un partenaire est déjà AU BALLON pour le jouer : debout, disponible, NON lié au regroupement (je le vois), à 4 m au plus
   // du ballon et plus près que moi. Quel que soit son numéro : c'est sa position et son état qui le font distributeur.
@@ -3187,6 +3199,8 @@ function observe(state, agent, params) {
       // se connaissent ; la projection du porteur les lit au lieu de supposer des valeurs, doc 21).
       qualites: { vitesse: j.vitesse, plaquage: j.plaquage, agilite: j.car && j.car.agilite, equilibre: j.car && j.car.equilibre,
         masse: j.car && j.car.masse, lectureJeu: j.car && j.car.lectureJeu, passe: j.passe },
+      // Un joueur qu'on voit souffler : sa fatigue se lit sur lui (doc 22 §3).
+      fatigue: typeof j.fatigue === 'number' ? j.fatigue : 0,
     };
     (j.team === moi.team ? vus.teammates : vus.opponents)[id(j)] = entree;
   }

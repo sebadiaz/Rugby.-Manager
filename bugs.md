@@ -73,6 +73,25 @@ L'invariant « un joueur endurant garde sa vitesse de pointe en fin de match » 
 
 ### [ ] QA-RM-011 — Réserves de l'arbitre sur le classement au point de chute et l'endurance — P3
 
+**Traité le 5 décembre 2026.**
+- **Fatigue des partenaires :** chaque joueur voit souffler ses partenaires. La perception publie leur fatigue, et le rang au point de chute s'en sert.
+- **Unités du repli :** sans vitesse connue, tout se compare en mètres et le temps de vol n'est pas lu.
+- **Égalité sous une chandelle :** un épisode de ruée réapparu (4 joueurs de A, graine 2, à 1 420 s) n'était pas une course. Les quatre joueurs étaient déjà sous le ballon, à égalité de temps, et aucun ne comptait les autres devant lui.
+  - Désormais, si deux partenaires peuvent tous deux être sous le ballon avant sa chute, celui qui a les mains les plus sûres le prend.
+  - Les mains sûres sont la qualité « passe », celle que le moteur lit lors d'une réception disputée. Sinon, le premier arrivé passe devant.
+  - Aucune constante n'est ajoutée.
+- **Mesures en GOAP, 40 min :**
+  - ruées de plus de 3 joueurs : 0 (graines 1 à 3) ;
+  - ballons tombés à plus de 10 m du receveur le plus proche : 3 sur 56, et à plus de 20 m : 0 (graines 1 à 4). Avant, 3 sur 45 et 1 ;
+  - distance médiane du receveur au point de chute : 0,4 m.
+- **Rucks sans distributeur :** le chiffre d'environ 40 % comptait surtout le temps où le ballon n'est pas encore jouable, soit 70 % des instants de ruck.
+  - Une fois le ballon jouable, les rucks qui restent plus d'une seconde sans distributeur ne sont que 3 à 8 %. Les rucks GOAP durent autant que ceux de LEGACY : médiane de 1,8 à 2,0 s, contre 1,6 à 1,8 s.
+  - Les fautes au ruck existent bien en GOAP : 21 à 29 pénalités par match, contre 22 à 29 en LEGACY.
+
+**Reste ouvert :** justifier le plancher d'endurance à 0,2 ; modéliser la liaison au ruck.
+
+**Réserves initiales :**
+
 Le patch des corrections BUG-RM-020, BUG-RM-021 et QA-RM-010 a été validé avec trois réserves non bloquantes.
 
 - **Fatigue des partenaires ignorée :** un joueur compte sa propre fatigue, mais il estime ses partenaires à fatigue nulle (`vitesseDe(m.qualites.vitesse, 0)` dans `engine/ai/goals.js`). Il se juge donc plus lent qu'eux et leur laisse plus souvent le ballon. Piste : publier la fatigue visible des partenaires proches (essoufflement) dans la perception.
