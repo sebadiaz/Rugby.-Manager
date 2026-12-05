@@ -35,6 +35,10 @@ const ACTIONS = Object.freeze([
     { fixed: 0.8, fatigue: 0.2, loss: 0, fault: 0.06 }, 'loi 15 : liaison à un coéquipier ou à un adversaire', 'événement de liaison valide'),
   A('A06', 'CLEAR_OUT_LEGALLY', { SELF_BOUND: true, BREAKDOWN_CONTEST_ACTIVE: true }, { BREAKDOWN_CONTEST_ACTIVE: false },
     { fixed: 1.5, fatigue: 0.35, loss: 0.15, fault: 0.1 }, 'loi 15 : nettoyage sans jeu dangereux', 'contest moteur résolu'),
+  // Gratter (loi 14 : debout, venu de son côté, avant que le ruck ne soit formé). Effet PRÉDIT : mains sur le ballon ; le moteur
+  // seul constate s'il y parvient, puis tranche la récupération selon les caractéristiques (jamais un turnover écrit par l'agent).
+  A('A67', 'JACKAL_BALL', { SELF_AT_RUCK: true, SELF_ONSIDE: true, SELF_GROUNDED: false, SELF_BOUND: false, OPPONENT_POSSESSION: true }, { SELF_CONTESTING: true },
+    { fixed: 0.6, fatigue: 0.2, loss: 0, fault: 0.08 }, 'lois 14 et 15 : jouer le ballon debout, de son côté, avant la formation du ruck', 'mains sur le ballon constatées par le moteur'),
   A('A07', 'SECURE_BALL', { SELF_AT_RUCK: true, BALL_AVAILABLE: true, TEAM_POSSESSION: true, SELF_GROUNDED: false, SELF_BOUND: false }, { HAS_BALL: true, POSSESSION_SECURED: true, SAFE_SUPPORT_LANE: false },
     { fixed: 0.8, fatigue: 0.1, loss: 0.1, fault: 0.03 }, 'loi 15 : ballon jouable seulement', 'carrierId exact'),
   A('A08', 'PASS_TO_10', { HAS_BALL: true, PASS_LANE_10_OPEN: true, RECEIVER_OPEN: true }, { DISTRIBUTED: true, HAS_BALL: false },

@@ -13,9 +13,9 @@ function test(nom, fn) {
   try { fn(); console.log('OK   ' + nom); } catch (e) { echecs++; console.error('FAIL ' + nom + '\n' + e.stack.split('\n').slice(0, 4).join('\n')); }
 }
 
-// Parcourt 600 s de match GOAP sur deux graines et relève liaisons, sorties de ruck et immobilité des liés.
+// Parcourt 600 s de match GOAP sur trois graines (élargi : les grattages coupent des séquences, le seuil d'échantillon reste) et relève liaisons, sorties de ruck et immobilité des liés.
 const obs = { rucks: 0, rucksAvecLie: 0, sortiesParLie: 0, sorties: 0, liesDeplaces: 0, liesObserves: 0, liesHorsRuck: 0, liesDuMauvaisCote: 0 };
-for (const seed of [1, 2]) {
+for (const seed of [1, 2, 3]) {
   const m = new MatchEngine(seed, 4800, configGOAP(null));
   let ruckVu = null, avecLie = false, liesAvant = new Map();
   while (m.tempsMatch < 600) {

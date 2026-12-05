@@ -6,7 +6,7 @@ Ce fichier donne une liste opérationnelle à partir du code, de reproductions i
 
 ## Audit du 5 décembre 2026 — décisions immédiatement après plaquage
 
-### [ ] BUG-RM-022 — Le plaqueur abandonne un ballon exposé avant l’arrivée du soutien — P1
+### [x] BUG-RM-022 — Le plaqueur abandonne un ballon exposé avant l’arrivée du soutien — P1
 
 **Reproduit** sur [`da56e56`](https://github.com/sebadiaz/Rugby.-Manager/commit/da56e56), GOAP, match de 40 min, graine 9, pas de 0,1 s. À 24:23,4, B13 plaque A15 vers (63,22 ; 44,55). Après son retour du bon côté, B13 est à 0,34 m du point (+1,0 s). Il choisit `DEFEND / CLOSE_GAP`, sort à 3,07 m (+2,1 s), alors que le premier soutien admissible d’A est encore à 7,45 m. A9 recycle. À 30:19, B11 quitte aussi A15 pour la couverture du fond avant l’arrivée du soutien. Sur les graines 1, 4 et 9 : 535 transitions contact → `RUCK` suivies, dont 176 avec aucun soutien admissible à 4 m ou moins au déclenchement (plaqueur initialement en jeu). Le filtre strict (plaqueur à 2,5 m ou moins après 0,3 s, puis à plus de 3 m, debout, animation terminée et soutien adverse encore à plus de 4 m) retient 2 cas. Ce n’est ni une mesure exhaustive ni une fréquence réelle.
 
@@ -14,11 +14,43 @@ Ce fichier donne une liste opérationnelle à partir du code, de reproductions i
 
 **Acceptation.** Distinguer plaquage et ruck formé ([lois 14 et 15](https://passport.world.rugby/fr/les-regles-du-jeu/regles-du-jeu-par-numero/14-le-plaquage/)). Le plaqueur lâche puis se relève ; s’il revient légalement devant un ballon exposé, lui permettre de choisir de le jouer. Un second défenseur légal doit pouvoir le devancer sans désignation du moteur. Si le ballon est protégé ou le ruck formé, l’agent choisit la garde ou un contre-ruck légal selon ce qu’il voit. Exiger un test miroir, un contrôle sans soutien, un contrôle avec soutien rapide, et une relecture des deux séquences ci-dessus. Ne pas forcer une récupération ni fixer un quota de turnovers.
 
-### [ ] QA-RM-012 — Les compteurs de voisinage sont présentés aux agents comme des joueurs engagés — P2
+**Traité le 5 décembre 2026.**
+- **Moteur (GOAP).** Le grattage devient un geste que le défenseur DEMANDE (intention `contester`). Le moteur constate s'il a les mains sur le ballon (`_contesterAuRuck`). Il faut qu'il soit :
+  - debout, non lié, de son côté, à 1,2 m du ballon ;
+  - relevé de son plaquage (loi 14.5 : le marqueur `solVisuel` doit être écoulé) ;
+  - arrivé avant la formation du ruck, c'est-à-dire avant qu'un attaquant soit lié au-dessus du ballon (loi 15). Arrivé avant, il peut continuer. Déblayé à plus de 1,5 m, il perd le ballon.
+- **Plus de liste de numéros.** La liste `contestants` n'est plus lue en GOAP : n'importe quel défenseur qui gratte compte.
+- **Issue tranchée par le moteur.** Le grattage du joueur pèse sur le turnover et sur la pénalité « ballon non rendu ». Avec un gratteur sur le ballon et sans soutien, le ruck n'attend plus 4 s.
+- **IA.**
+  - Nouveau fait `SELF_CONTESTING` (constat moteur) et nouvelle action A67 `JACKAL_BALL`.
+  - `CONTEST_BREAKDOWN` vise désormais « mains sur le ballon ».
+  - L'occasion se pèse à MON grattage quand je vois le ballon exposé et que j'y serai avant le premier attaquant que je vois arriver, temps de me relever compris.
+  - Avec un gratteur à 20, le joueur ne gratte jamais ; à 50 ou 85, il gratte 16 fois sur 16 en scène sans soutien.
+- **Test :** `server/test-v4-grattage.js` (7 tests) :
+  - miroir A/B sans soutien ;
+  - n°1, 12 et 14 ;
+  - issue variable, avec le turnover au gratteur ;
+  - soutien lié (ruck formé : plus de mains) ;
+  - gratteur arrivé avant la formation, puis déblayé ;
+  - légalité ;
+  - LEGACY.
+- **Mesure (6 matchs GOAP complets).** Turnovers 10,7 → 13,8 par match, dans le repère de 12 à 18. Les autres valeurs sont stables : points 37, essais 4,3, rucks 249, pénalités 22,7, mêlées 17,5.
+- **Reste à traiter :** le contre-ruck en poussant d'un défenseur lié (les défenseurs ne planifient pas encore `BIND_RUCK`), et la relecture image par image des deux séquences des graines 9 (24:23 et 30:19).
+
+### [x] QA-RM-012 — Les compteurs de voisinage sont présentés aux agents comme des joueurs engagés — P2
 
 **Reproduit.** Un attaquant à 7 m du point, au sol et hors du champ du défenseur, est absent de la liste des adversaires vus mais compte dans `attackersCommitted` dès que le ballon est visible. Le moteur transmet un total à 8 m, pas des liaisons ni des arrivées légales ; le fait `ballAvailable` s’ouvre sur le chrono à 1,2 s. [État moteur](https://github.com/sebadiaz/Rugby.-Manager/blob/da56e56/engine/rugby-engine.js#L9981-L9994) · [Perception](https://github.com/sebadiaz/Rugby.-Manager/blob/da56e56/engine/ai/perception.js#L105-L115)
 
 **Acceptation.** Séparer joueurs visibles, temps d’arrivée estimé, joueurs réellement engagés et ballon jouable. Un joueur masqué ou au sol ne doit pas compter comme un soutien engagé. Distinguer un joueur qui arrive à 2 m en course d’un joueur à 2 m derrière le regroupement ou indisponible.
+
+**Traité le 5 décembre 2026.** Chaque agent lit le ruck sur SA perception (`ruckLu` dans `deriveSituation`) :
+- les joueurs **engagés** (liés, ou debout à 1,5 m du ballon de leur côté) ;
+- ceux qui **arrivent** (de leur côté, debout, courant vers le ballon), avec un temps d'arrivée estimé d'après leur vitesse et leur fatigue visibles ;
+- son propre temps, relevé compris.
+
+Un joueur au sol, non vu, du mauvais côté ou qui ne vient pas vers le ballon ne compte pas. `risqueContestation`, `ruckDejaTenu` et le ballon exposé en dépendent. Les compteurs à 8 m restent transmis mais ne décident plus. Les tests des troisièmes lignes construisent désormais leurs scènes avec de vrais corps au lieu d'injecter des compteurs.
+
+**Reste à traiter :** `ballAvailable` reste fondé sur le chrono de 1,2 s.
 
 ## Bilan du 5 décembre 2026 — liaison réelle au ruck
 

@@ -39,7 +39,7 @@ const { ScrumMind } = require('./scrum-call.js');
 const BUTS_PLANIFIABLES = Object.freeze({
   RECOVER_AND_REJOIN: { SELF_GROUNDED: false, SELF_AVAILABLE: true },
   BECOME_ONSIDE: { SELF_ONSIDE: true },
-  CONTEST_BREAKDOWN: { SELF_AT_RUCK: true },
+  CONTEST_BREAKDOWN: { SELF_CONTESTING: true }, // gratter : avoir les mains sur le ballon (constat moteur)
   SECURE_RUCK: { SELF_BOUND: true }, // sécuriser = se lier au-dessus du ballon ; le sortir est le but DISTRIBUTE_BALL
   DISTRIBUTE_BALL: { DISTRIBUTED: true },
   SUPPORT_CARRIER: { SAFE_SUPPORT_LANE: true },
@@ -296,6 +296,12 @@ class GoalBasedRugbyAgent {
     const dansPortee = this.placementScope === 'all' || (this.placementScope === 'defense') === enDefense;
     if (this.usePlacement && !this._intent && !this.executor.busy && !this.plan && this.placement && state.phase === 'PORTE' && !porteur && dansPortee) {
       this._intent = { tx: this.placement.target.x, ty: this.placement.target.y, vmaxFactor: this.placement.vmaxFactor, jeuCourant: this.openPlay };
+    }
+    // GRATTAGE TENU : j'ai choisi de contester et j'ai les mains sur le ballon (constat moteur) : je reste au-dessus et je
+    // continue de le disputer jusqu'à ce que le moteur tranche ou qu'on me déblaye (je replanifie alors seul).
+    if (!this._intent && !this.executor.busy && !this.plan && this.goal === 'CONTEST_BREAKDOWN' && state.phase === 'RUCK'
+      && this._beliefs?.self?.gratte && this._sit?.pt) {
+      this._intent = { tx: this._sit.pt.x - this._sit.sens * 0.6, ty: this._sit.pt.y, vmaxFactor: 0.5, contester: true };
     }
     // DÉFENSE AU RUCK (G54) : le défenseur se place lui-même (zones de garde, ligne, trou à boucher) au lieu du créneau que
     // lui attribuait le moteur. Ses cibles sont toutes derrière la ligne de hors-jeu (placement) ; hors-jeu, il n'a pas de

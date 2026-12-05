@@ -24,6 +24,7 @@ const FACTS = Object.freeze({
   SELF_AVAILABLE: { scope: 'individuel', authority: 'self', implemented: true },
   SELF_GROUNDED: { scope: 'individuel', authority: 'self', implemented: true },
   SELF_BOUND: { scope: 'individuel', authority: 'self', implemented: true },
+  SELF_CONTESTING: { scope: 'individuel', authority: 'self', implemented: true }, // mains sur le ballon au sol (constat moteur)
   SELF_AT_RUCK: { scope: 'individuel', authority: 'self', implemented: true },
   SELF_AT_TARGET: { scope: 'individuel', authority: 'self', implemented: true }, // seulement si une cible est fournie
   HAS_BALL: { scope: 'individuel', authority: 'self', implemented: true },
@@ -59,6 +60,8 @@ const CONFLICTS = Object.freeze([
   ['BALL_IN_FLIGHT', 'BALL_AT_RUCK', 'ballon en vol et au ruck'],
   ['BALL_IN_FLIGHT', 'SCRUM_BALL_IN', 'ballon en vol et dans la mêlée'],
   ['SELF_GROUNDED', 'SELF_BOUND', 'joueur au sol et lié'],
+  ['SELF_GROUNDED', 'SELF_CONTESTING', 'joueur au sol et mains sur le ballon'],
+  ['SELF_BOUND', 'SELF_CONTESTING', 'lié au ruck et mains sur le ballon (loi 15)'],
   ['SELF_GROUNDED', 'SELF_AVAILABLE', 'joueur au sol et disponible'],
   ['SELF_GROUNDED', 'HAS_BALL', 'joueur au sol et porteur'],
   ['SELF_GROUNDED', 'SELF_AT_RUCK', 'joueur au sol et accès au ruck'],

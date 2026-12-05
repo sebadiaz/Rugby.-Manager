@@ -14,6 +14,7 @@
 'use strict';
 const { CALLS } = require('./local-communication.js');
 const { vitesseMs } = require('./projection.js');
+const { facteur, C_GRATTAGE } = require('./aptitudes.js');
 
 const REGROUPEMENTS = new Set(['RUCK', 'MAUL', 'MELEE']);
 const TOLERANCE_LIGNE = 0.3;
@@ -159,22 +160,67 @@ function deriveSituation(b) {
   }));
   const pression = Object.values(b.opponents).filter((o) => o.age <= 1 && dist(o.lastSeen, self) <= 5).length;
   const score = b.score ? (team === 'A' ? b.score.A - b.score.B : b.score.B - b.score.A) : 0;
+  // LE RUCK TEL QUE JE LE VOIS (QA-RM-012, BUG-RM-022) : je sépare les joueurs ENGAGÉS (liés, ou debout au-dessus du ballon,
+  // de leur côté) de ceux qui ARRIVENT (de leur côté, debout, qui courent vers le ballon), avec leur temps d'arrivée estimé
+  // d'après leur vitesse et leur fatigue visibles. Un joueur au sol, masqué (non vu) ou du mauvais côté n'est ni l'un ni l'autre.
+  // Mon propre temps compte celui de me relever si je viens de plaquer. Rayons et seuil de course : hypothèses d'ingénierie.
+  let ruckLu = null;
+  if (pt && phase === 'RUCK') {
+    const vit = (m) => (m.qualites && typeof m.qualites.vitesse === 'number' ? vitesseDe(m.qualites.vitesse, m.fatigue) : maVitesse);
+    const lire = (groupe, sensG, moiDedans) => {
+      let engages = 0, arrivent = 0, premierS = Infinity, forme = false;
+      for (const m of Object.values(groupe)) {
+        if (m.available === false || m.recovery) continue;
+        const p = m.lastSeen, d = dist(p, pt);
+        if ((p.x - pt.x) * sensG > 0.3) continue; // du mauvais côté : il doit d'abord revenir
+        if (m.lie || d <= 1.5) { engages++; if (m.lie) forme = true; continue; }
+        const vers = d > 0 ? ((m.vx || 0) * (pt.x - p.x) + (m.vy || 0) * (pt.y - p.y)) / d : 0;
+        if (vers < 1) continue; // il ne vient pas vers le ballon
+        const v = vit(m);
+        const ts = v ? d / v : d;
+        arrivent++; if (ts < premierS) premierS = ts;
+      }
+      if (moiDedans && (self.lie || distBalle <= 1.5)) engages++;
+      return { engages, arrivent, premierS, forme };
+    };
+    const advSens = -sens;
+    const miens = lire(b.teammates, sens, true), leurs = lire(b.opponents, advSens, false);
+    const monTempsS = (maVitesse ? Math.max(0, distBalle - 0.6) / maVitesse : distBalle) + (self.releve || 0);
+    const att = maPoss ? miens : leurs, def = maPoss ? leurs : miens;
+    ruckLu = { attEngages: att.engages, attArrivent: att.arrivent, attPremierS: att.premierS, defEngages: def.engages,
+      defArrivent: def.arrivent, forme: att.forme, monTempsS };
+  }
   const finDeMatch = b.t > 4800 * 0.8;
   return { t: b.t, numero: b.agent.numero, team, sens, phase, ball, maPoss, advPoss, pt, onside, distBalle, aLeBallon, danger,
-    partenairesPlusPres, rangAuBallon, ruckVu, chute, distChute, rangChute, aTempsSousBallon, partenaireAuBallon, pression, score, finDeMatch, fondVide, moiPlusPresDuFond, grounded: self.grounded, available: self.available,
+    partenairesPlusPres, rangAuBallon, ruckVu, ruckLu, gratte: !!self.gratte,
+    fGrattage: facteur(self.car && self.car.grattage, C_GRATTAGE), chute, distChute, rangChute, aTempsSousBallon, partenaireAuBallon, pression, score, finDeMatch, fondVide, moiPlusPresDuFond, grounded: self.grounded, available: self.available,
     enVol: !!(ball && ball.state === 'AIR') || phase === 'COUP_DE_PIED_JEU' };
 }
 
 // Attaquants que je vois autour du ballon au-delà du premier, NON contrebalancés par mes partenaires déjà engagés : seul
 // contre trois déblayeurs, je n'y vais pas ; à trois contre trois, la contestation reste jouable.
+// Lu sur MA perception (ruckLu) : attaquants engagés ou qui arriveront avant moi, contre mes partenaires engagés.
 function risqueContestation(s) {
-  return s.ruckVu ? Math.max(0, (s.ruckVu.attackersCommitted || 0) - 1 - (s.ruckVu.defendersCommitted || 0)) : 0;
+  const r = s.ruckLu;
+  if (!r) return 0;
+  const avantMoi = Number.isFinite(r.attPremierS) && r.attPremierS < r.monTempsS ? r.attArrivent : 0;
+  return Math.max(0, r.attEngages + avantMoi - 1 - Math.max(0, r.defEngages - (s.distBalle <= 1.5 ? 1 : 0)));
+}
+// BALLON EXPOSÉ à mes yeux : aucun attaquant engagé ni lié au-dessus, et j'y serai (relevé compris) avant le premier attaquant
+// que je vois arriver. 0 = protégé, 1 = au moins une seconde d'avance (hypothèse d'ingénierie). Aucun attaquant en vue : exposé.
+function ballonExpose(s) {
+  const r = s.ruckLu;
+  if (!r || !s.advPoss || r.attEngages > 0 || r.forme) return 0;
+  return Number.isFinite(r.attPremierS) ? clamp01(r.attPremierS - r.monTempsS) : 1;
 }
 // Ruck déjà tenu À MES YEUX : partenaires engagés (moi exclu si j'y suis) >= défenseurs engagés + 2.
+// Partenaires engagés ou qui arriveront avant moi (moi exclu), contre défenseurs engagés ou en route : tous VUS par moi.
 function ruckDejaTenu(s) {
-  if (!s.ruckVu) return false;
-  const autres = (s.ruckVu.attackersCommitted || 0) - (s.distBalle < 8 ? 1 : 0);
-  return autres >= (s.ruckVu.defendersCommitted || 0) + 2;
+  const r = s.ruckLu;
+  if (!r) return false;
+  const moiEngage = s.distBalle <= 1.5 ? 1 : 0;
+  const avantMoi = Number.isFinite(r.attPremierS) && r.attPremierS < r.monTempsS ? r.attArrivent : 0;
+  return r.attEngages - moiEngage + avantMoi >= r.defEngages + r.defArrivent + 2;
 }
 
 // --- Catalogue ---------------------------------------------------------------
@@ -208,7 +254,10 @@ const GOALS = Object.freeze([
   // qui tranche) : le risque grandit avec le nombre d'attaquants que JE vois autour du ballon sans partenaire pour les
   // contrebalancer, et je renonce quand il devient trop grand (pénalité ou déblayage presque sûrs). `p.contest` porte mon grattage.
   G('CONTEST_BREAKDOWN', 'OPPORTUNITY', (s) => s.phase === 'RUCK' && s.advPoss && s.available && s.onside && risqueContestation(s) < 3,
-    (s, p) => 62 * p.contest - 18 * Math.min(2, s.partenairesPlusPres) - 14 * risqueContestation(s) - 20 * p.fatigue),
+    // Ballon EXPOSÉ que je peux atteindre avant le soutien adverse (BUG-RM-022), ou mains déjà dessus : l'occasion se pèse
+    // à MON grattage (fGrattage, mes caractéristiques), quel que soit mon poste. Poids 60 : hypothèse d'ingénierie.
+    (s, p) => 62 * p.contest + 60 * (s.gratte ? 1 : ballonExpose(s)) * (s.fGrattage ?? 1)
+      - 18 * Math.min(2, s.partenairesPlusPres) - 14 * risqueContestation(s) - 20 * p.fatigue),
   // SÉCURISER LE RUCK : seulement si mon arrivée est utile. Un ruck que JE vois déjà tenu (au moins deux partenaires de plus
   // que de défenseurs engagés) ne m'attire presque plus : je reste disponible pour la phase suivante.
   G('SECURE_RUCK', 'COMMIT', (s) => s.phase === 'RUCK' && s.maPoss && s.available && s.onside,
@@ -236,4 +285,4 @@ const GOALS = Object.freeze([
 ]);
 const GOAL_IDS = Object.freeze(GOALS.map((g) => g.id));
 
-module.exports = { risqueContestation, ruckDejaTenu, GOALS, GOAL_IDS, PROFILS_PAR_NUMERO, profilePour, deriveSituation, REGROUPEMENTS };
+module.exports = { risqueContestation, ballonExpose, ruckDejaTenu, GOALS, GOAL_IDS, PROFILS_PAR_NUMERO, profilePour, deriveSituation, REGROUPEMENTS };

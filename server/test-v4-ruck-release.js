@@ -21,6 +21,9 @@ function scene(equipe, { soutien, neuf, contest, hasard = 0.3 }) {
   m._plaquerSurPlace(porteur, plaqueur);
   // Fin du délai de recyclage, après une arrivée initialement tardive.
   m.ruckPlaquage = 0;
+  // BUG-RM-022 : plus de contestataire désigné par le moteur. Le défenseur debout, relevé, DEMANDE à gratter ; le moteur
+  // constate s'il a les mains sur le ballon (refusé s'il est au sol).
+  if (contest) { plaqueur.solVisuel = 0; m._contesterAuRuck(plaqueur); }
   m.timerPhase = 20;
   m.ruckTempsSansSoutien = 4;
   m.rng = () => hasard;

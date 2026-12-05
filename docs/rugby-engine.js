@@ -6303,7 +6303,10 @@
         echelle: this._echelleArret,
       });
       if (this.timerPhase >= dureeEffective) {
-        if (!soutienArrive && this.timerPhase < dureeEffective + 4 * this._echelleArret) return;
+        // Sans soutien, on attend qu'il arrive… sauf si un défenseur a déjà les mains sur le ballon (GOAP) : le plaqué doit
+        // le libérer tout de suite (loi 14), l'attaque ne peut plus temporiser.
+        const gratteurSurBallon = goap && (this.possession === 'A' ? this.equipeB : this.equipeA).some(j => this._estContestataire(j));
+        if (!soutienArrive && !gratteurSurBallon && this.timerPhase < dureeEffective + 4 * this._echelleArret) return;
         if (!neufPret && this.timerPhase < dureeEffective + 1.2 * this._echelleArret) return;
         // Contest au ruck pondéré par les avants réellement engagés autour du
         // point de ruck (même proxy de force que le maul, forceMaul), plutôt
@@ -6403,8 +6406,9 @@
         const probaTurnover = Math.max(0.048, Math.min(0.20, 0.048 + (forceDef - forceAtt) / 1600 + bonusIsolement + bonusDominant));
         // Un défenseur doit réellement atteindre le ballon, debout et de
         // son côté. Le simple retard des soutiens n'est pas une faute.
-        const defenseAuBallon = goap ? equipeDef.filter(j => peutJouerAuRuck(j)
-          && this.contestants.includes(j.numero) && distance(j, pt) < 2.5) : [];
+        // En GOAP : les défenseurs qui ont CHOISI de gratter et ont les mains sur le ballon (_estContestataire), quel que soit leur
+        // numéro ; plus aucune liste établie par le moteur (BUG-RM-022).
+        const defenseAuBallon = goap ? equipeDef.filter(j => this._estContestataire(j)) : [];
         const contestReel = defenseAuBallon.length > 0;
         // GESTE DU GRATTEUR (GOAP) : la réussite dépend du grattage du meilleur défenseur au ballon parmi ceux que le moteur
         // retient comme contestataires (× 0,6 à 1,4 ; 50, joueur moyen, = inchangé). Le moteur tranche ; l'agent n'a fait que
@@ -6427,7 +6431,9 @@
           }
           this.log('TURNOVER', this.possession, `Ballon gratte au ruck, equipe ${this.possession} recupere`);
         } else if ((!goap || (!soutienArrive && contestReel))
-          && (this.ruckTempsSansSoutien || 0) > 1.5 * this._echelleArret && this.rng() < 0.5) {
+          // Le gratteur fait siffler le ballon non rendu d'autant plus souvent qu'il gratte bien (facteurGrattage, 1 sans gratteur
+          // et en LEGACY : inchangé). Le moteur tranche ; l'agent n'a fait que choisir de contester.
+          && (this.ruckTempsSansSoutien || 0) > 1.5 * this._echelleArret && this.rng() < 0.5 * facteurGrattage) {
           this.log('PENALITE_RUCK_ISOLE', equipeOriginale, `Porteur isole au ruck, ballon non rendu, penalite pour l'equipe adverse`);
           this._traiterPenalite(equipeOriginale === 'A' ? 'B' : 'A', pt);
           return;
@@ -9415,6 +9421,11 @@
       // Un joueur AU SOL n'est jamais déplacé (il est figé à sa chute).
       // Le ruck est fini (sortie, pénalité, mêlée) : plus personne n'y est lié, dès ce tick.
       if (this.phase !== 'RUCK') for (const j of [...this.equipeA, ...this.equipeB]) if (j._lieRuck) { j._lieRuck = null; j._lie = false; }
+      // Mains sur le ballon au ruck (constat du moteur, lu par l'agent lui-même) ; s'efface avec le ruck ou dès qu'il est déblayé.
+      for (const j of [...this.equipeA, ...this.equipeB]) {
+        j._gratte = !!j._conteste && this._estContestataire(j);
+        if (j._conteste && !j._gratte) j._conteste = null;
+      }
       this._separerJoueurs();
       // Suivi de l'avantage (loi 7) APRÈS la phase : on évalue sur l'état mis à
       // jour (possession, position du porteur) si l'avantage est joué ou s'il
@@ -9799,7 +9810,10 @@
       const passe = Number.isInteger(intention.passe) && intention.passe >= 1 && intention.passe <= 15 ? intention.passe : null;
       // Se LIER au ruck (loi 15) : le joueur le demande ; le moteur seul décide s'il y parvient (cf. _lierAuRuck).
       const lier = this.aiMode === 'GOAP' && intention.lier === true;
-      this._intentionsAgents.set(equipe + numero, { equipe, numero, tx: intention.tx, ty: intention.ty, vmaxFactor: f, passe, mouvement, jeuCourant: intention.jeuCourant === true, jeu, touche, penalite, receveur, melee, lier });
+      // GRATTER un ballon au sol (lois 14 et 15) : le défenseur le demande ; le moteur seul juge s'il a les mains sur le
+      // ballon légalement (cf. _contesterAuRuck), puis tranche à la résolution du ruck selon ses caractéristiques.
+      const contester = this.aiMode === 'GOAP' && intention.contester === true;
+      this._intentionsAgents.set(equipe + numero, { equipe, numero, tx: intention.tx, ty: intention.ty, vmaxFactor: f, passe, mouvement, jeuCourant: intention.jeuCourant === true, jeu, touche, penalite, receveur, melee, lier, contester });
       return true;
     }
     // LIAISON AU RUCK (loi 15) : un joueur debout qui arrive, de son côté, le corps au-dessus du ballon (1,5 m du point de ruck)
@@ -9815,6 +9829,27 @@
     }
     _estLieAuRuck(j) {
       return this.phase === 'RUCK' && !!this.ruckPoint && j._lieRuck === this.ruckPoint && !(j.auSol > 0);
+    }
+    // GRATTAGE (loi 14 : après un plaquage, un joueur DEBOUT venu de son côté peut jouer le ballon ; loi 15 : une fois le ruck
+    // FORMÉ, plus de mains). Un défenseur qui veut gratter met les mains sur le ballon s'il est debout, de son côté, au-dessus du
+    // ballon (1,2 m), non lié, relevé de son plaquage (solVisuel : le plaqueur lâche puis se relève, loi 14.5), et si le ruck
+    // n'est pas encore formé (aucun attaquant lié au-dessus du ballon). Arrivé AVANT la formation, il peut continuer (loi 15).
+    // Aucun numéro lu, aucune désignation : n'importe quel défenseur qui le choisit et y parvient. Rayon : hypothèse d'ingénierie.
+    _contesterAuRuck(j) {
+      const pt = this.ruckPoint;
+      if (this.phase !== 'RUCK' || !pt || j.team === this.possession || j.auSol > 0 || j.sinBin > 0 || j.horsJeuKick > 0 || j.solVisuel > 0) return false;
+      if (this._estLieAuRuck(j) || (j.x - pt.x) * j.sensAttaque > 0.3 || Math.hypot(j.x - pt.x, j.y - pt.y) > 1.2) return false;
+      if (j._conteste === pt) return true;
+      const att = this.possession === 'A' ? this.equipeA : this.equipeB;
+      if (att.some((k) => this._estLieAuRuck(k))) return false; // ruck formé : trop tard pour les mains (15.11)
+      j._conteste = pt;
+      return true;
+    }
+    // Il a toujours les mains sur le ballon : même ruck, debout, de son côté, au-dessus du ballon (1,5 m ; déblayé plus loin, il le perd).
+    _estContestataire(j) {
+      const pt = this.ruckPoint;
+      return this.phase === 'RUCK' && !!pt && j._conteste === pt && !(j.auSol > 0) && !(j.sinBin > 0) && j.team !== this.possession
+        && !this._estLieAuRuck(j) && (j.x - pt.x) * j.sensAttaque <= 0.3 && Math.hypot(j.x - pt.x, j.y - pt.y) <= 1.5;
     }
     clearAgentIntent(equipe, numero) {
       if (this._intentionsAgents) this._intentionsAgents.delete(equipe + numero);
@@ -9860,6 +9895,7 @@
         j.x = p.x; j.y = p.y; j.vitesseCourante = p.v; j.orientation = p.o; j._aBouge = p.ab;
         avancer(j, p.it.tx - j.x, p.it.ty - j.y, dt, vitesseMs(j) * p.it.vmaxFactor);
         if (p.it.lier) this._lierAuRuck(j);
+        if (p.it.contester) this._contesterAuRuck(j);
         // Demande de passe d'un agent : valable seulement pour le PORTEUR ; le moteur décide seul si la passe
         // est possible, légale, interceptée ou réussie (aucun résultat n'est écrit par l'agent).
         if (p.it.botte && this.porteur === j && !this._botteDemandee) {

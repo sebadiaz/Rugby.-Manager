@@ -12,6 +12,7 @@ Les libellés suivants doivent être centralisés dans `engine/ai/facts.js` ; **
 | `SELF_AVAILABLE` | bool | individuel | `auSol`, `sinBin`, liaison |
 | `SELF_GROUNDED` | bool | individuel | physique |
 | `SELF_BOUND` | bool | individuel | ruck / mêlée / maul |
+| `SELF_CONTESTING` | bool | individuel | mains sur le ballon au sol, constatées par le moteur (grattage légal, lois 14 et 15) |
 | `SELF_AT_RUCK` | bool | individuel | distance réelle et accès légal |
 | `SELF_AT_TARGET` | bool | individuel | position et tolérance métriques |
 | `HAS_BALL` | bool | individuel | `ball.carrierId` |
@@ -61,7 +62,7 @@ Un but est une condition du monde. Les poids ci-dessous sont **des exemples de p
 | G11 | `PRESS_RECEIVER` | réception défendue légalement | ligne défensive |
 | G12 | `PROTECT_BLIND_SIDE` | menace petit côté couverte | gardes et aile fermée |
 | G13 | `COVER_BACKFIELD` | dernier rideau préserve réception/interception | 15, ailier replié |
-| G14 | `CONTEST_BREAKDOWN` | ballon contesté légalement ou adverse ralenti | 6,7,8 selon contexte |
+| G14 | `CONTEST_BREAKDOWN` | mains légalement sur le ballon (`SELF_CONTESTING`, A67) ; occasion pesée à MON grattage quand je vois le ballon exposé et que j'y serai avant le soutien adverse | 6,7,8 selon contexte |
 | G15 | `TACKLE_LEGAL_CARRIER` | plaquage légal réalisé | défenseur disponible |
 | G16 | `SECURE_KICK_RECEIPT` | réception contrôlée ou touche défensive utile | 15,11,14 |
 | G17 | `CHASE_KICK_ONSIDE` | pression légale sur réception | joueurs pouvant décider localement de chasser |
@@ -178,6 +179,7 @@ La colonne "effet prédit" n'est jamais une autorisation d'écrire directement l
 | A64 | `CHASE_TEAMMATE_GROUND_KICK` | pied rasant réellement frappé, joueur onside, trajet accessible | poursuite du rebond choisie | course individuelle et adversaires contestent |
 | A65 | `REPLAN_AFTER_FAILED_DECOY` | défenseur n'a pas suivi le leurre, porteur encore apte | autre course/passe ou conservation envisagée | pas de combinaison imposée jusqu'à l'essai |
 | A66 | `TRANSITION_TO_DEFENSE_ON_LOST_KICK` | pied perdu ou récupéré par adversaire | priorité défensive mise à jour | repli individuel sans téléportation |
+| A67 | `JACKAL_BALL` | défenseur debout au ruck, de son côté, non lié, ruck pas encore formé (aucun attaquant lié), relevé de son plaquage | mains sur le ballon (`SELF_CONTESTING`) | le moteur constate le grattage légal (lois 14 et 15) puis tranche la récupération selon le grattage et les forces ; jamais un turnover écrit par l'agent |
 
 **Coût d'une action** (positif) = temps prédit + fatigue + risque de perte + risque de faute + pénalité d'abandon d'un engagement. Les unités et coefficients doivent être documentés et ajustés par scénarios. Une action « illégale mais rentable » n'a pas un coût élevé : elle est **interdite par les préconditions / l'exécuteur**. **Le déplacement, le choix d'un point d'interception, d'un couloir et de sa vitesse sont calculés par le joueur lui-même**, d'après son but actif, les circonstances et le plan de jeu qu'il connaît.
 

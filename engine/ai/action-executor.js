@@ -93,6 +93,15 @@ ACTEURS.TACKLE_CARRIER = {
   failGuard: (c) => ((mesStats(c).plaquagesManques || 0) > c.memo.manques ? 'TACKLE_MISSED' : null),
   abortGuard: (c) => (!porteurAdverse(c) ? 'NO_CARRIER' : !c.facts.SELF_ONSIDE ? 'OFFSIDE' : null),
 };
+// JACKAL_BALL (A67) : le défenseur se place au-dessus du ballon, de son côté, et DEMANDE à le gratter (contester) ; le moteur
+// constate s'il a les mains dessus (debout, relevé, ruck pas encore formé). Ruck formé avant lui : l'action échoue, il replanifie.
+ACTEURS.JACKAL_BALL = {
+  maxSeconds: 2.5,
+  startGuard: (c) => (!c.facts.SELF_AT_RUCK ? 'NOT_AT_RUCK' : c.facts.SELF_BOUND ? 'ALREADY_BOUND' : c.facts.SELF_CONTESTING ? 'ALREADY_CONTESTING' : null),
+  intent: (c) => (c.pt ? { tx: c.pt.x - c.sens * 0.6, ty: c.pt.y, vmaxFactor: 0.7, contester: true } : null),
+  successGuard: (c) => c.facts.SELF_CONTESTING,
+  abortGuard: (c) => (c.state.phase !== 'RUCK' ? 'PHASE_CHANGED' : !c.facts.SELF_ONSIDE ? 'OFFSIDE' : null),
+};
 // SECURE_BALL (A07) : le 9 est au ruck, le ballon est jouable ; le MOTEUR le lui remet (sortie de ruck).
 // Réussite = il est réellement porteur ; la fin du ruck sans lui = abandon.
 ACTEURS.SECURE_BALL = {

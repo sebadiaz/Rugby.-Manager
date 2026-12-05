@@ -139,11 +139,13 @@ class AgentContext {
       const dBalle = b ? Math.hypot(e.x - b.x, e.y - b.y) : 40;
       adv[id] = { lastSeen: { x: e.x, y: e.y }, age: r3(t - e.seenAt), confidence: confiance(e),
         numero: e.numero, vx: e.vx, vy: e.vy, available: e.available, kickOffside: e.kickOffside, recovery: e.recovery, qualites: e.qualites || null,
+        lie: !!e.lie, fatigue: typeof e.fatigue === 'number' ? e.fatigue : 0, // lié au regroupement, essoufflé : cela se voit
         threat: r3(clamp01(1 - dBalle / 40)) };
     }
     const photo = {
       t, agent: this.agent, observedAt: this.lastObsT, refreshed: doitObserver,
-      self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, grounded: moi.auSol > 0, available: !(moi.auSol > 0) && !(moi.sinBin > 0), lie: !!moi._lie,
+      self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, grounded: moi.auSol > 0, available: !(moi.auSol > 0) && !(moi.sinBin > 0), lie: !!moi._lie, gratte: !!moi._gratte, releve: moi.solVisuel > 0 ? moi.solVisuel : 0, // releve : temps qu'il me faut pour me relever d'un plaquage
+       
         sensAttaque: moi.sensAttaque, jeuPied: moi.jeuPied, adresse: moi.adresse, vitesse: moi.vitesse, passe: moi.passe, kickOffside: moi.horsJeuKick > 0,
         fatigue: typeof moi.fatigue === 'number' ? moi.fatigue : 0, // SA fatigue réelle (moteur de fatigue, doc 22) : il la ressent
         car: moi.car ? Object.assign({}, moi.car) : null, gestes: moi.gestes ? Object.assign({}, moi.gestes) : null },

@@ -27,15 +27,28 @@ function etatRuck(seed = 1) {
   assert.strictEqual(m.phase, 'RUCK', 'un ruck est trouvé');
   return { m, e: copie(m.getAgentState()) };
 }
-// Place le joueur à 3 m du ruck, de son côté, et règle ce qu'il en voit.
+// Place le joueur à 3 m du ruck, de son côté, et construit ce qu'il en VOIT avec de vrais corps (QA-RM-012) : `attackersCommitted`
+// attaquants et `defendersCommitted` défenseurs debout au-dessus du ballon, de leur côté ; tous les autres joueurs debout sont
+// renvoyés à 25 m derrière leur ligne (ni engagés ni en route). Le plaqué, au sol, reste où il est. Plus aucun compteur injecté.
 function scene(e, team, numero, { car = {}, ruck = {} } = {}) {
   const s = copie(e);
-  const eq = team === 'A' ? s.equipeA : s.equipeB;
-  const j = eq.find((x) => x.numero === numero);
-  const sens = team === 'A' ? 1 : -1;
-  j.x = s.ruck.x - sens * 3; j.y = s.ruck.y + 1; j.auSol = 0; j.sinBin = 0; j.horsJeuKick = 0;
+  const pt = s.ruck, poss = s.possession;
+  const sensDe = (t) => (t === 'A' ? 1 : -1);
+  const j = (team === 'A' ? s.equipeA : s.equipeB).find((x) => x.numero === numero);
+  const nb = { [poss]: ruck.attackersCommitted || 0, [poss === 'A' ? 'B' : 'A']: ruck.defendersCommitted || 0 };
+  for (const t of ['A', 'B']) {
+    let k = 0;
+    for (const x of t === 'A' ? s.equipeA : s.equipeB) {
+      if (x === j || x.auSol > 0) continue;
+      x.vitesseCourante = 0; x._lie = false;
+      if (k < nb[t]) { x.x = pt.x - sensDe(t) * 0.8; x.y = pt.y + (k - (nb[t] - 1) / 2) * 0.5; k++; }
+      else { x.x = pt.x - sensDe(t) * 25; x.y = 5 + (x.numero * 4) % 60; }
+    }
+  }
+  const sens = sensDe(team);
+  j.x = pt.x - sens * 3; j.y = pt.y + 1; j.auSol = 0; j.sinBin = 0; j.horsJeuKick = 0; j.vitesseCourante = 0;
   Object.assign(j.car, car);
-  Object.assign(s.ruck, ruck);
+  if ('ballAvailable' in ruck) s.ruck.ballAvailable = ruck.ballAvailable;
   return s;
 }
 function but(e, team, numero) {

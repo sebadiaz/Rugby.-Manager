@@ -91,6 +91,8 @@ function faitsPersonnels(state, agent, options) {
     (state.phase === 'RUCK' && !!j._lie)
     || (state.phase === 'MAUL' && proche <= RAYON_LIE)
     || (state.phase === 'MELEE' && j.numero <= 8 && proche <= 12));
+  // Mains sur le ballon au sol : l'état que le MOTEUR a constaté (_gratte, grattage légal), jamais une distance.
+  f.SELF_CONTESTING = !f.SELF_GROUNDED && state.phase === 'RUCK' && !!j._gratte;
   f.SELF_AT_RUCK = !f.SELF_GROUNDED && !!pt && (state.phase === 'RUCK' || state.phase === 'MAUL')
     && proche <= RAYON_RUCK && enJeu(state, j, pt);
   // Un joueur au sol n'a plus le ballon EN JEU, même si le moteur le désigne encore porteur le temps du plaquage

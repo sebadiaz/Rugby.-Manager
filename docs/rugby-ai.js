@@ -62,6 +62,7 @@ function factsFromBeliefs(b, sit) {
       f.SELF_AT_RUCK = !s.grounded && d <= 3 && s.onside;
       // Au ruck : ma liaison telle que je la sens (le moteur l'a constatée) ; au maul : la proximité.
       f.SELF_BOUND = !s.grounded && (s.phase === 'RUCK' ? !!(b.self && b.self.lie) : s.phase === 'MAUL' && d <= 2);
+      f.SELF_CONTESTING = !s.grounded && s.phase === 'RUCK' && !!(b.self && b.self.gratte);
     }
   }
   if (b.ruck && b.ruck.confidence >= CONFIANCE_MIN) {
@@ -228,6 +229,15 @@ ACTEURS.TACKLE_CARRIER = {
   successGuard: (c) => (mesStats(c).tacklesMade || 0) > c.memo.faits,
   failGuard: (c) => ((mesStats(c).plaquagesManques || 0) > c.memo.manques ? 'TACKLE_MISSED' : null),
   abortGuard: (c) => (!porteurAdverse(c) ? 'NO_CARRIER' : !c.facts.SELF_ONSIDE ? 'OFFSIDE' : null),
+};
+// JACKAL_BALL (A67) : le défenseur se place au-dessus du ballon, de son côté, et DEMANDE à le gratter (contester) ; le moteur
+// constate s'il a les mains dessus (debout, relevé, ruck pas encore formé). Ruck formé avant lui : l'action échoue, il replanifie.
+ACTEURS.JACKAL_BALL = {
+  maxSeconds: 2.5,
+  startGuard: (c) => (!c.facts.SELF_AT_RUCK ? 'NOT_AT_RUCK' : c.facts.SELF_BOUND ? 'ALREADY_BOUND' : c.facts.SELF_CONTESTING ? 'ALREADY_CONTESTING' : null),
+  intent: (c) => (c.pt ? { tx: c.pt.x - c.sens * 0.6, ty: c.pt.y, vmaxFactor: 0.7, contester: true } : null),
+  successGuard: (c) => c.facts.SELF_CONTESTING,
+  abortGuard: (c) => (c.state.phase !== 'RUCK' ? 'PHASE_CHANGED' : !c.facts.SELF_ONSIDE ? 'OFFSIDE' : null),
 };
 // SECURE_BALL (A07) : le 9 est au ruck, le ballon est jouable ; le MOTEUR le lui remet (sortie de ruck).
 // Réussite = il est réellement porteur ; la fin du ruck sans lui = abandon.
@@ -492,6 +502,10 @@ const ACTIONS = Object.freeze([
     { fixed: 0.8, fatigue: 0.2, loss: 0, fault: 0.06 }, 'loi 15 : liaison à un coéquipier ou à un adversaire', 'événement de liaison valide'),
   A('A06', 'CLEAR_OUT_LEGALLY', { SELF_BOUND: true, BREAKDOWN_CONTEST_ACTIVE: true }, { BREAKDOWN_CONTEST_ACTIVE: false },
     { fixed: 1.5, fatigue: 0.35, loss: 0.15, fault: 0.1 }, 'loi 15 : nettoyage sans jeu dangereux', 'contest moteur résolu'),
+  // Gratter (loi 14 : debout, venu de son côté, avant que le ruck ne soit formé). Effet PRÉDIT : mains sur le ballon ; le moteur
+  // seul constate s'il y parvient, puis tranche la récupération selon les caractéristiques (jamais un turnover écrit par l'agent).
+  A('A67', 'JACKAL_BALL', { SELF_AT_RUCK: true, SELF_ONSIDE: true, SELF_GROUNDED: false, SELF_BOUND: false, OPPONENT_POSSESSION: true }, { SELF_CONTESTING: true },
+    { fixed: 0.6, fatigue: 0.2, loss: 0, fault: 0.08 }, 'lois 14 et 15 : jouer le ballon debout, de son côté, avant la formation du ruck', 'mains sur le ballon constatées par le moteur'),
   A('A07', 'SECURE_BALL', { SELF_AT_RUCK: true, BALL_AVAILABLE: true, TEAM_POSSESSION: true, SELF_GROUNDED: false, SELF_BOUND: false }, { HAS_BALL: true, POSSESSION_SECURED: true, SAFE_SUPPORT_LANE: false },
     { fixed: 0.8, fatigue: 0.1, loss: 0.1, fault: 0.03 }, 'loi 15 : ballon jouable seulement', 'carrierId exact'),
   A('A08', 'PASS_TO_10', { HAS_BALL: true, PASS_LANE_10_OPEN: true, RECEIVER_OPEN: true }, { DISTRIBUTED: true, HAS_BALL: false },
@@ -665,11 +679,13 @@ class AgentContext {
       const dBalle = b ? Math.hypot(e.x - b.x, e.y - b.y) : 40;
       adv[id] = { lastSeen: { x: e.x, y: e.y }, age: r3(t - e.seenAt), confidence: confiance(e),
         numero: e.numero, vx: e.vx, vy: e.vy, available: e.available, kickOffside: e.kickOffside, recovery: e.recovery, qualites: e.qualites || null,
+        lie: !!e.lie, fatigue: typeof e.fatigue === 'number' ? e.fatigue : 0, // lié au regroupement, essoufflé : cela se voit
         threat: r3(clamp01(1 - dBalle / 40)) };
     }
     const photo = {
       t, agent: this.agent, observedAt: this.lastObsT, refreshed: doitObserver,
-      self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, grounded: moi.auSol > 0, available: !(moi.auSol > 0) && !(moi.sinBin > 0), lie: !!moi._lie,
+      self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, grounded: moi.auSol > 0, available: !(moi.auSol > 0) && !(moi.sinBin > 0), lie: !!moi._lie, gratte: !!moi._gratte, releve: moi.solVisuel > 0 ? moi.solVisuel : 0, // releve : temps qu'il me faut pour me relever d'un plaquage
+       
         sensAttaque: moi.sensAttaque, jeuPied: moi.jeuPied, adresse: moi.adresse, vitesse: moi.vitesse, passe: moi.passe, kickOffside: moi.horsJeuKick > 0,
         fatigue: typeof moi.fatigue === 'number' ? moi.fatigue : 0, // SA fatigue réelle (moteur de fatigue, doc 22) : il la ressent
         car: moi.car ? Object.assign({}, moi.car) : null, gestes: moi.gestes ? Object.assign({}, moi.gestes) : null },
@@ -730,7 +746,7 @@ const { ScrumMind } = require('./scrum-call.js');
 const BUTS_PLANIFIABLES = Object.freeze({
   RECOVER_AND_REJOIN: { SELF_GROUNDED: false, SELF_AVAILABLE: true },
   BECOME_ONSIDE: { SELF_ONSIDE: true },
-  CONTEST_BREAKDOWN: { SELF_AT_RUCK: true },
+  CONTEST_BREAKDOWN: { SELF_CONTESTING: true }, // gratter : avoir les mains sur le ballon (constat moteur)
   SECURE_RUCK: { SELF_BOUND: true }, // sécuriser = se lier au-dessus du ballon ; le sortir est le but DISTRIBUTE_BALL
   DISTRIBUTE_BALL: { DISTRIBUTED: true },
   SUPPORT_CARRIER: { SAFE_SUPPORT_LANE: true },
@@ -988,6 +1004,12 @@ class GoalBasedRugbyAgent {
     if (this.usePlacement && !this._intent && !this.executor.busy && !this.plan && this.placement && state.phase === 'PORTE' && !porteur && dansPortee) {
       this._intent = { tx: this.placement.target.x, ty: this.placement.target.y, vmaxFactor: this.placement.vmaxFactor, jeuCourant: this.openPlay };
     }
+    // GRATTAGE TENU : j'ai choisi de contester et j'ai les mains sur le ballon (constat moteur) : je reste au-dessus et je
+    // continue de le disputer jusqu'à ce que le moteur tranche ou qu'on me déblaye (je replanifie alors seul).
+    if (!this._intent && !this.executor.busy && !this.plan && this.goal === 'CONTEST_BREAKDOWN' && state.phase === 'RUCK'
+      && this._beliefs?.self?.gratte && this._sit?.pt) {
+      this._intent = { tx: this._sit.pt.x - this._sit.sens * 0.6, ty: this._sit.pt.y, vmaxFactor: 0.5, contester: true };
+    }
     // DÉFENSE AU RUCK (G54) : le défenseur se place lui-même (zones de garde, ligne, trou à boucher) au lieu du créneau que
     // lui attribuait le moteur. Ses cibles sont toutes derrière la ligne de hors-jeu (placement) ; hors-jeu, il n'a pas de
     // placement de défense mais le but BECOME_ONSIDE. Le moteur garde son placement pour qui n'a pas d'intention.
@@ -1221,6 +1243,7 @@ const FACTS = Object.freeze({
   SELF_AVAILABLE: { scope: 'individuel', authority: 'self', implemented: true },
   SELF_GROUNDED: { scope: 'individuel', authority: 'self', implemented: true },
   SELF_BOUND: { scope: 'individuel', authority: 'self', implemented: true },
+  SELF_CONTESTING: { scope: 'individuel', authority: 'self', implemented: true }, // mains sur le ballon au sol (constat moteur)
   SELF_AT_RUCK: { scope: 'individuel', authority: 'self', implemented: true },
   SELF_AT_TARGET: { scope: 'individuel', authority: 'self', implemented: true }, // seulement si une cible est fournie
   HAS_BALL: { scope: 'individuel', authority: 'self', implemented: true },
@@ -1256,6 +1279,8 @@ const CONFLICTS = Object.freeze([
   ['BALL_IN_FLIGHT', 'BALL_AT_RUCK', 'ballon en vol et au ruck'],
   ['BALL_IN_FLIGHT', 'SCRUM_BALL_IN', 'ballon en vol et dans la mêlée'],
   ['SELF_GROUNDED', 'SELF_BOUND', 'joueur au sol et lié'],
+  ['SELF_GROUNDED', 'SELF_CONTESTING', 'joueur au sol et mains sur le ballon'],
+  ['SELF_BOUND', 'SELF_CONTESTING', 'lié au ruck et mains sur le ballon (loi 15)'],
   ['SELF_GROUNDED', 'SELF_AVAILABLE', 'joueur au sol et disponible'],
   ['SELF_GROUNDED', 'HAS_BALL', 'joueur au sol et porteur'],
   ['SELF_GROUNDED', 'SELF_AT_RUCK', 'joueur au sol et accès au ruck'],
@@ -1535,6 +1560,7 @@ module.exports = { GoalSelector };
 'use strict';
 const { CALLS } = require('./local-communication.js');
 const { vitesseMs } = require('./projection.js');
+const { facteur, C_GRATTAGE } = require('./aptitudes.js');
 
 const REGROUPEMENTS = new Set(['RUCK', 'MAUL', 'MELEE']);
 const TOLERANCE_LIGNE = 0.3;
@@ -1680,22 +1706,67 @@ function deriveSituation(b) {
   }));
   const pression = Object.values(b.opponents).filter((o) => o.age <= 1 && dist(o.lastSeen, self) <= 5).length;
   const score = b.score ? (team === 'A' ? b.score.A - b.score.B : b.score.B - b.score.A) : 0;
+  // LE RUCK TEL QUE JE LE VOIS (QA-RM-012, BUG-RM-022) : je sépare les joueurs ENGAGÉS (liés, ou debout au-dessus du ballon,
+  // de leur côté) de ceux qui ARRIVENT (de leur côté, debout, qui courent vers le ballon), avec leur temps d'arrivée estimé
+  // d'après leur vitesse et leur fatigue visibles. Un joueur au sol, masqué (non vu) ou du mauvais côté n'est ni l'un ni l'autre.
+  // Mon propre temps compte celui de me relever si je viens de plaquer. Rayons et seuil de course : hypothèses d'ingénierie.
+  let ruckLu = null;
+  if (pt && phase === 'RUCK') {
+    const vit = (m) => (m.qualites && typeof m.qualites.vitesse === 'number' ? vitesseDe(m.qualites.vitesse, m.fatigue) : maVitesse);
+    const lire = (groupe, sensG, moiDedans) => {
+      let engages = 0, arrivent = 0, premierS = Infinity, forme = false;
+      for (const m of Object.values(groupe)) {
+        if (m.available === false || m.recovery) continue;
+        const p = m.lastSeen, d = dist(p, pt);
+        if ((p.x - pt.x) * sensG > 0.3) continue; // du mauvais côté : il doit d'abord revenir
+        if (m.lie || d <= 1.5) { engages++; if (m.lie) forme = true; continue; }
+        const vers = d > 0 ? ((m.vx || 0) * (pt.x - p.x) + (m.vy || 0) * (pt.y - p.y)) / d : 0;
+        if (vers < 1) continue; // il ne vient pas vers le ballon
+        const v = vit(m);
+        const ts = v ? d / v : d;
+        arrivent++; if (ts < premierS) premierS = ts;
+      }
+      if (moiDedans && (self.lie || distBalle <= 1.5)) engages++;
+      return { engages, arrivent, premierS, forme };
+    };
+    const advSens = -sens;
+    const miens = lire(b.teammates, sens, true), leurs = lire(b.opponents, advSens, false);
+    const monTempsS = (maVitesse ? Math.max(0, distBalle - 0.6) / maVitesse : distBalle) + (self.releve || 0);
+    const att = maPoss ? miens : leurs, def = maPoss ? leurs : miens;
+    ruckLu = { attEngages: att.engages, attArrivent: att.arrivent, attPremierS: att.premierS, defEngages: def.engages,
+      defArrivent: def.arrivent, forme: att.forme, monTempsS };
+  }
   const finDeMatch = b.t > 4800 * 0.8;
   return { t: b.t, numero: b.agent.numero, team, sens, phase, ball, maPoss, advPoss, pt, onside, distBalle, aLeBallon, danger,
-    partenairesPlusPres, rangAuBallon, ruckVu, chute, distChute, rangChute, aTempsSousBallon, partenaireAuBallon, pression, score, finDeMatch, fondVide, moiPlusPresDuFond, grounded: self.grounded, available: self.available,
+    partenairesPlusPres, rangAuBallon, ruckVu, ruckLu, gratte: !!self.gratte,
+    fGrattage: facteur(self.car && self.car.grattage, C_GRATTAGE), chute, distChute, rangChute, aTempsSousBallon, partenaireAuBallon, pression, score, finDeMatch, fondVide, moiPlusPresDuFond, grounded: self.grounded, available: self.available,
     enVol: !!(ball && ball.state === 'AIR') || phase === 'COUP_DE_PIED_JEU' };
 }
 
 // Attaquants que je vois autour du ballon au-delà du premier, NON contrebalancés par mes partenaires déjà engagés : seul
 // contre trois déblayeurs, je n'y vais pas ; à trois contre trois, la contestation reste jouable.
+// Lu sur MA perception (ruckLu) : attaquants engagés ou qui arriveront avant moi, contre mes partenaires engagés.
 function risqueContestation(s) {
-  return s.ruckVu ? Math.max(0, (s.ruckVu.attackersCommitted || 0) - 1 - (s.ruckVu.defendersCommitted || 0)) : 0;
+  const r = s.ruckLu;
+  if (!r) return 0;
+  const avantMoi = Number.isFinite(r.attPremierS) && r.attPremierS < r.monTempsS ? r.attArrivent : 0;
+  return Math.max(0, r.attEngages + avantMoi - 1 - Math.max(0, r.defEngages - (s.distBalle <= 1.5 ? 1 : 0)));
+}
+// BALLON EXPOSÉ à mes yeux : aucun attaquant engagé ni lié au-dessus, et j'y serai (relevé compris) avant le premier attaquant
+// que je vois arriver. 0 = protégé, 1 = au moins une seconde d'avance (hypothèse d'ingénierie). Aucun attaquant en vue : exposé.
+function ballonExpose(s) {
+  const r = s.ruckLu;
+  if (!r || !s.advPoss || r.attEngages > 0 || r.forme) return 0;
+  return Number.isFinite(r.attPremierS) ? clamp01(r.attPremierS - r.monTempsS) : 1;
 }
 // Ruck déjà tenu À MES YEUX : partenaires engagés (moi exclu si j'y suis) >= défenseurs engagés + 2.
+// Partenaires engagés ou qui arriveront avant moi (moi exclu), contre défenseurs engagés ou en route : tous VUS par moi.
 function ruckDejaTenu(s) {
-  if (!s.ruckVu) return false;
-  const autres = (s.ruckVu.attackersCommitted || 0) - (s.distBalle < 8 ? 1 : 0);
-  return autres >= (s.ruckVu.defendersCommitted || 0) + 2;
+  const r = s.ruckLu;
+  if (!r) return false;
+  const moiEngage = s.distBalle <= 1.5 ? 1 : 0;
+  const avantMoi = Number.isFinite(r.attPremierS) && r.attPremierS < r.monTempsS ? r.attArrivent : 0;
+  return r.attEngages - moiEngage + avantMoi >= r.defEngages + r.defArrivent + 2;
 }
 
 // --- Catalogue ---------------------------------------------------------------
@@ -1729,7 +1800,10 @@ const GOALS = Object.freeze([
   // qui tranche) : le risque grandit avec le nombre d'attaquants que JE vois autour du ballon sans partenaire pour les
   // contrebalancer, et je renonce quand il devient trop grand (pénalité ou déblayage presque sûrs). `p.contest` porte mon grattage.
   G('CONTEST_BREAKDOWN', 'OPPORTUNITY', (s) => s.phase === 'RUCK' && s.advPoss && s.available && s.onside && risqueContestation(s) < 3,
-    (s, p) => 62 * p.contest - 18 * Math.min(2, s.partenairesPlusPres) - 14 * risqueContestation(s) - 20 * p.fatigue),
+    // Ballon EXPOSÉ que je peux atteindre avant le soutien adverse (BUG-RM-022), ou mains déjà dessus : l'occasion se pèse
+    // à MON grattage (fGrattage, mes caractéristiques), quel que soit mon poste. Poids 60 : hypothèse d'ingénierie.
+    (s, p) => 62 * p.contest + 60 * (s.gratte ? 1 : ballonExpose(s)) * (s.fGrattage ?? 1)
+      - 18 * Math.min(2, s.partenairesPlusPres) - 14 * risqueContestation(s) - 20 * p.fatigue),
   // SÉCURISER LE RUCK : seulement si mon arrivée est utile. Un ruck que JE vois déjà tenu (au moins deux partenaires de plus
   // que de défenseurs engagés) ne m'attire presque plus : je reste disponible pour la phase suivante.
   G('SECURE_RUCK', 'COMMIT', (s) => s.phase === 'RUCK' && s.maPoss && s.available && s.onside,
@@ -1757,7 +1831,7 @@ const GOALS = Object.freeze([
 ]);
 const GOAL_IDS = Object.freeze(GOALS.map((g) => g.id));
 
-module.exports = { risqueContestation, ruckDejaTenu, GOALS, GOAL_IDS, PROFILS_PAR_NUMERO, profilePour, deriveSituation, REGROUPEMENTS };
+module.exports = { risqueContestation, ballonExpose, ruckDejaTenu, GOALS, GOAL_IDS, PROFILS_PAR_NUMERO, profilePour, deriveSituation, REGROUPEMENTS };
 
   };
   defs["goap-mode.js"] = function (module, exports, require) {
@@ -3920,6 +3994,8 @@ function faitsPersonnels(state, agent, options) {
     (state.phase === 'RUCK' && !!j._lie)
     || (state.phase === 'MAUL' && proche <= RAYON_LIE)
     || (state.phase === 'MELEE' && j.numero <= 8 && proche <= 12));
+  // Mains sur le ballon au sol : l'état que le MOTEUR a constaté (_gratte, grattage légal), jamais une distance.
+  f.SELF_CONTESTING = !f.SELF_GROUNDED && state.phase === 'RUCK' && !!j._gratte;
   f.SELF_AT_RUCK = !f.SELF_GROUNDED && !!pt && (state.phase === 'RUCK' || state.phase === 'MAUL')
     && proche <= RAYON_RUCK && enJeu(state, j, pt);
   // Un joueur au sol n'a plus le ballon EN JEU, même si le moteur le désigne encore porteur le temps du plaquage
