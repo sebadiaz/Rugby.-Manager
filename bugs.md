@@ -24,6 +24,19 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
 - Les agents émettent une intention à chaque décision de porteur.
 - Mesurer ensuite, sans recalage, les coups de pied (43,5 par match aujourd'hui), les points et les essais.
 
+**Essai du 5 décembre 2026 : non livré, mesures ci-dessous** (3 matchs GOAP complets par variante, graines 1 à 3).
+
+| Variante | Points | Essais | Coups de pied | Passes |
+|---|---|---|---|---|
+| Repli coupé, lecture par défaut (`lirePorteur`) | 34 à 50 | 3 à 5 | 8 à 13 | 326 à 423 |
+| Repli coupé, projection (`projection: true`, doc 21) | 59 à 104 | 6 à 15 | 24 à 33 | 170 à 261 |
+| Projection seule, repli conservé | 49 à 111 | 5 à 14 | 27 à 35 | 218 à 291 |
+
+- **Lecture par défaut.** `lirePorteur` renvoie volontairement « rien » dans les lectures serrées pour laisser le moteur décider. Une fois le repli coupé, le porteur ne tape presque plus. Ce n'est pas livrable : le projet refuse un patch où il n'y a presque aucun coup de pied.
+- **Projection.** Elle décide sans seuil et sait tout évaluer, y compris la chandelle ajoutée dans l'essai. Mais elle surévalue les courses : les scores explosent, et ce défaut existe déjà quand le repli est conservé.
+- **Conclusion.** Il faut d'abord calibrer les GESTES projetés : course, contact et plaquage projetés contre la physique du moteur (G84). Ensuite seulement on pourra activer la projection par défaut et couper le repli.
+- **Diff de l'essai conservé** (chandelle comme geste et option projetée évaluée avec l'arbitrage du moteur, repli coupé) : `func-rm-032-essai.patch`, dans le scratchpad de la session.
+
 ## Bilan du 5 décembre 2026 (suite) — sortie de ruck sans numéro
 
 ### [x] FUNC-RM-031 — La sortie de ruck GOAP donnait le ballon au n°9 parce qu'il porte le 9 — P2
