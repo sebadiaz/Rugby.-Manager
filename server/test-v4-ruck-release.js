@@ -45,11 +45,21 @@ for (const equipe of ['A', 'B']) {
   }
   {
     const { m } = scene(equipe, { soutien: 1.5, neuf: 2, contest: {} });
+    // Le 9 a CHOISI de jouer ce ballon (intention `ramasser`) ; le 10, plus près, non : le ballon revient à celui qui le demande.
+    m.setAgentIntent(equipe, 9, { tx: 50 - (equipe === 'A' ? 1 : -1) * 2, ty: 35, ramasser: true });
     m._tickRuck(0.05);
     assert.equal(m.phase, 'PORTE');
     assert.equal(m.porteur.numero, 9, 'un soutien arrivé efface le motif d’isolement à la sortie');
     assert.equal(m.possession, equipe);
     assert.equal(m.stats[equipe].penalitesConcedees, 0);
+  }
+  {
+    // Contre-épreuve : aucun numéro n'est lu. Le 10 demande le ballon et pas le 9 : c'est le 10 qui le reçoit.
+    const { m } = scene(equipe, { soutien: 1.5, neuf: 2, contest: {} });
+    m.setAgentIntent(equipe, 10, { tx: 50 - (equipe === 'A' ? 1 : -1) * 1.5, ty: 35, ramasser: true });
+    m._tickRuck(0.05);
+    assert.equal(m.phase, 'PORTE');
+    assert.equal(m.porteur.numero, 10, 'le ballon va à celui qui a choisi de le jouer, pas au maillot 9');
   }
   {
     const { m } = scene(equipe, { soutien: 3.5, contest: { auSol: 2 }, hasard: 0 });
@@ -86,4 +96,25 @@ for (const equipe of ['A', 'B']) {
     assert.equal(m.stats[equipe].penalitesConcedees, 0);
   }
 }
+// Arbitrage du 5 décembre 2026 : en GOAP, le moteur ne décide plus à la place du joueur qui a ramassé à la base (ni chandelle
+// tirée au hasard, ni avant lancé désigné). Hors combinaisons de lancement (mêlée, touche, maul : dette distincte).
+{
+  let chandellesMoteur = 0, designations = 0, sorties = 0;
+  for (const seed of [1, 2]) {
+    const m = new MatchEngine(seed, 4800, configGOAP());
+    const designer = m._designerAvantLance.bind(m);
+    m._designerAvantLance = (...a) => { if (!m.combinaison) designations++; return designer(...a); };
+    let chandelleBase = null;
+    Object.defineProperty(m, '_chandelleBaseA', { get: () => chandelleBase, set: (v) => { if (v != null) chandellesMoteur++; chandelleBase = v; } });
+    const vus = new Set();
+    while (m.tempsMatch < 1200) {
+      m.tick(0.1);
+      for (const e of m.events) { if (vus.has(e.id)) continue; vus.add(e.id); if (e.type === 'RUCK_SORTIE') sorties++; }
+    }
+  }
+  assert.ok(sorties >= 80, `trop peu de sorties de ruck (${sorties})`);
+  assert.equal(chandellesMoteur, 0, 'GOAP : aucune chandelle depuis la base tirée par le moteur');
+  assert.equal(designations, 0, 'GOAP : aucun avant lancé désigné par le moteur hors combinaison');
+}
+
 console.log('OK : sept situations de ruck vérifiées dans les deux sens du terrain');

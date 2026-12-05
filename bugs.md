@@ -4,6 +4,37 @@ Audit initial du **23 octobre 2026**. Sources examinées sur `main` au commit `4
 
 Ce fichier donne une liste opérationnelle à partir du code, de reproductions isolées, de simulations et d'un parcours de la démo. Il complète [TODO_AUDIT.md](TODO_AUDIT.md), qui conserve les preuves et l'historique détaillés, et [ROADMAP_FOOTBALL_MANAGER.md](ROADMAP_FOOTBALL_MANAGER.md), qui suit la profondeur de gestion. Ne pas supprimer leurs historiques, recréer une fonction déjà livrée ou interpréter une ancienne mesure comme l'état actuel.
 
+## Bilan du 5 décembre 2026 (suite) — sortie de ruck sans numéro
+
+### [x] FUNC-RM-031 — La sortie de ruck GOAP donnait le ballon au n°9 parce qu'il porte le 9 — P2
+
+**Constat.** Réserve de l'arbitre : `aPortee.find(j => j.numero === 9)` choisissait le relayeur, et le ruck attendait « le 9 » (`neuf9`, `neufPret`, `serviceRapide`). C'était un rôle désigné par le maillot, contraire à la règle « rien n'est scripté ».
+
+**Corrigé.**
+- **Moteur (GOAP).** Le joueur libre qui a choisi de jouer le ballon le demande (intention `ramasser`). Le moteur le lui remet s'il est libre et à portée ; s'il y a plusieurs volontaires, le plus proche le prend. Sinon le ballon va au joueur libre le plus proche.
+- **Attente.** Le ruck attend au plus 1,2 s un volontaire qui n'est pas encore à portée, et n'attend personne si nul ne s'est proposé.
+- **Événement.** Nouvel événement `RUCK_SORTIE` (« Sortie de ruck par le n°X »). LEGACY est inchangé.
+- **Agent.** Un attaquant dont le but est `DISTRIBUTE_BALL` va à la base du ballon et le demande.
+- **Mesure** (graines 1 et 2, 20 min) : 137 sorties, dont 126 par un volontaire.
+
+  | Joueur qui sort le ballon | Sorties |
+  |---|---|
+  | n°9 | 118 |
+  | n°10 | 8 |
+  | avants et autres | 11 |
+
+  C'est encore surtout le 9, mais par son choix (préférence pondérée de distribution), et un autre prend le ballon quand il n'est pas là.
+- **Test.** `server/test-v4-ruck-release.js` : le 9 qui demande reçoit le ballon, et dans la contre-épreuve c'est le 10 qui demande et le reçoit, dans les deux sens.
+
+- **Décision de repli prise depuis la base.** En GOAP, le moteur ne décide plus à la place du joueur qui a ramassé à la base. Il ne tire plus de chandelle (probabilités fixes 0,25 et 0,15), ni de percée à 0,10, et ne désigne plus d'avant lancé (`_designerAvantLance`). Le joueur décide seul par son intention ; le moteur lui laisse seulement 0,15 s, le temps que le ballon arrive.
+  - Une première version avait ouvert cette branche à tout ramasseur. L'arbitre l'a REFUSÉE, puisque le moteur y décide à la place du joueur.
+  - LEGACY est inchangé.
+  - **Test** (graines 1 et 2, 20 min, hors combinaisons de lancement) : 0 chandelle tirée par le moteur et 0 désignation. Le même espion compte 4 chandelles et 284 désignations en LEGACY.
+
+**Reste à traiter :**
+- mesurer les ballons injouables, avant puis après le patch ;
+- le reste de la logique de porteur LEGACY (`_tickPorte`) lit encore le n°9 et le n°10, ce qui sort du périmètre GOAP de ce patch.
+
 ## Audit du 5 décembre 2026 — décisions immédiatement après plaquage
 
 ### [x] BUG-RM-022 — Le plaqueur abandonne un ballon exposé avant l’arrivée du soutien — P1

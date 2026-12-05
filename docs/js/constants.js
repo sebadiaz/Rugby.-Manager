@@ -51,7 +51,7 @@
     // le fil d'événements (cf. docs/js/ui.js) — moins lisible pour le joueur.
     AVANTAGE: '⏳', AVANTAGE_JOUE: '✅', AVANTAGE_REVIENT: '⏪',
     COUP_DE_PIED: '🦶', OFFLOAD: '🤲', PLAQUAGE_MANQUE: '💨',
-    TOUCHE_LANCER: '📤', TOUCHE_BALLON_GAGNE: '🙋', RUCK_SORTIE_9: '9️⃣', COMBINAISON: '🧩',
+    TOUCHE_LANCER: '📤', TOUCHE_BALLON_GAGNE: '🙋', RUCK_SORTIE_9: '9️⃣', RUCK_SORTIE: '🏉', COMBINAISON: '🧩',
     // Machine à états de la mêlée (loi 19/20, cf. ETATS_MELEE dans le moteur).
     MELEE: '⚪', MELEE_CROUCH: '⬇️', MELEE_BIND: '🤝', MELEE_SET: '💥', MELEE_INTRODUCTION: '↘️',
     MELEE_CONTESTATION: '💪', MELEE_DOMINEE: '🚀', MELEE_GAGNEE: '✅', MELEE_PRESSION: '⚠️',

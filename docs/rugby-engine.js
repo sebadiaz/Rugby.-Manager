@@ -3956,7 +3956,8 @@
       // (cf. _designerAvantLance) : avant, c'était le plus proche du 9, et le
       // joueur voyait un avant arriver lancé pendant qu'un autre recevait
       // (43 % de cohérence mesurée, cf. test R10).
-      const avantLanceRun = porteur.numero === 9 ? this._designerAvantLance(porteur, att) : null;
+      // GOAP : aucun avant n'est désigné pour se lancer ; chaque agent choisit sa course (BUT SUPPORT_CARRIER / BE_PASS_OPTION).
+      const avantLanceRun = porteur.numero === 9 && this.aiMode !== 'GOAP' ? this._designerAvantLance(porteur, att) : null;
       this._avantLanceRun = avantLanceRun;
       for (const j of att) {
         if (j === porteur) continue;
@@ -4532,7 +4533,13 @@
           return 'KICK';
         }
       }
-      if (porteur.numero === 9 && this._neufLibre) {
+      // GOAP : le joueur qui a ramassé à la base décide SEUL (intention `jeu` / `botte`) ; le moteur ne tire pour lui ni
+      // chandelle, ni percée, ni avant lancé (arbitrage du 5 décembre 2026, règle « rien n'est scripté »). Il lui laisse
+      // seulement le temps que le ballon arrive de la base. LEGACY : la branche du 9 ci-dessous, inchangée.
+      if (this.aiMode === 'GOAP' && this._neufLibre) {
+        if (this.timerPhase < 0.15) return null;
+        this._neufLibre = false;
+      } else if (porteur.numero === 9 && this._neufLibre) {
         if (this.timerPhase < 0.15) return null; // le ballon finit d'arriver de la base (sortie éclair)
         this._neufLibre = false;
         // CHANDELLE DEPUIS LA BASE (box kick, P2-57). Dans son propre camp, le
@@ -6276,8 +6283,12 @@
       // (ce qui faisait « filer » le ballon loin de la base au lieu d'une vraie
       // sortie de demi de mêlée). Passé ce délai, on sort quand même (un avant
       // relaie), pour ne jamais bloquer le jeu.
-      const neuf9 = eqAtt.find(j => j.numero === 9 && j.auSol === 0 && j.sinBin <= 0);
-      const neufPret = !neuf9 || distance(neuf9, pt) < 4;
+      // GOAP : aucun numéro. On attend (au plus 1,2 s, comme avant) le joueur libre qui a CHOISI de jouer ce ballon (intention
+      // `ramasser`, but DISTRIBUTE_BALL) s'il n'est pas encore à portée ; personne ne l'a choisi : on n'attend personne.
+      const veutJouer = (j) => goap && this._intentionsAgents?.get(j.team + j.numero)?.ramasser === true;
+      const demandeurs = goap ? eqAtt.filter(j => j !== this.porteur && veutJouer(j) && peutJouerAuRuck(j)) : [];
+      const neuf9 = goap ? null : eqAtt.find(j => j.numero === 9 && j.auSol === 0 && j.sinBin <= 0);
+      const neufPret = goap ? (demandeurs.length === 0 || demandeurs.some(j => distance(j, pt) < 4)) : (!neuf9 || distance(neuf9, pt) < 4);
       // NB : une porte « attendre que le 10 soit replacé » a été testée ici puis
       // RETIRÉE : elle rallongeait la sortie médiane de 1,5 à 2,1 s (l'inverse du
       // but — sorties de ruck jugées lentes) pour un gain de score dans le bruit
@@ -6291,7 +6302,7 @@
       // Un ruck contesté/dominé ou un 9 en retard garde sa durée pleine —
       // exactement la dynamique réelle du ballon rapide.
       const serviceRapide = soutienArrive && !this.ruckDominant
-        && neuf9 && distance(neuf9, pt) < 3;
+        && (goap ? demandeurs.some(j => distance(j, pt) < 3) : (neuf9 && distance(neuf9, pt) < 3));
       // Le gain du service rapide est BORNÉ et plafonné par le plancher du
       // profil : un ballon déjà rapide sort encore plus tôt (et déclenche
       // _defenseTardive), un ballon disputé reste un ballon lent. Cf.
@@ -6453,14 +6464,17 @@
         let relayeur;
         if (goap) {
           const aPortee = turnover ? defenseAuBallon : att.filter(j => peutJouerAuRuck(j) && distance(j, pt) < 4);
-          relayeur = (!turnover && aPortee.find(j => j.numero === 9)) || joueurLePlusProche(aPortee, pt.x, pt.y).joueur;
+          // Le ballon revient au joueur libre qui a choisi de le jouer (le plus proche s'ils sont plusieurs), sinon au plus
+          // proche à portée : jamais à un numéro (BUG du n°9 désigné, réserve d'arbitrage du 5 décembre 2026).
+          const volontaires = turnover ? [] : aPortee.filter(veutJouer);
+          relayeur = joueurLePlusProche(volontaires.length ? volontaires : aPortee, pt.x, pt.y).joueur;
           if (!relayeur) {
             this.log('MELEE_RUCK_INJOUABLE', equipeOriginale, 'Ballon injouable : aucun joueur en position pour le sortir');
             this._accorderMeleeA(equipeOriginale, pt);
             return;
           }
-          this._neufLibre = !turnover && relayeur.numero === 9;
-          if (this._neufLibre) this.log('RUCK_SORTIE_9', this.possession, 'Sortie de ruck par le 9');
+          this._neufLibre = !turnover && veutJouer(relayeur);
+          if (!turnover) this.log('RUCK_SORTIE', this.possession, `Sortie de ruck par le n°${relayeur.numero}`);
         } else if (turnover) {
           // Ballon gratté : c'est le joueur qui l'a arraché (le plus proche du
           // ruck dans la nouvelle équipe, déjà sur place) qui le récupère, là
@@ -9813,7 +9827,9 @@
       // GRATTER un ballon au sol (lois 14 et 15) : le défenseur le demande ; le moteur seul juge s'il a les mains sur le
       // ballon légalement (cf. _contesterAuRuck), puis tranche à la résolution du ruck selon ses caractéristiques.
       const contester = this.aiMode === 'GOAP' && intention.contester === true;
-      this._intentionsAgents.set(equipe + numero, { equipe, numero, tx: intention.tx, ty: intention.ty, vmaxFactor: f, passe, mouvement, jeuCourant: intention.jeuCourant === true, jeu, touche, penalite, receveur, melee, lier, contester });
+      // JOUER LE BALLON à la sortie du ruck : le joueur le demande ; le moteur le lui remet s'il est libre et à portée.
+      const ramasser = this.aiMode === 'GOAP' && intention.ramasser === true;
+      this._intentionsAgents.set(equipe + numero, { equipe, numero, tx: intention.tx, ty: intention.ty, vmaxFactor: f, passe, mouvement, jeuCourant: intention.jeuCourant === true, jeu, touche, penalite, receveur, melee, lier, contester, ramasser });
       return true;
     }
     // LIAISON AU RUCK (loi 15) : un joueur debout qui arrive, de son côté, le corps au-dessus du ballon (1,5 m du point de ruck)

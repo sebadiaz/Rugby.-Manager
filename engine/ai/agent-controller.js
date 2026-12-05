@@ -303,6 +303,14 @@ class GoalBasedRugbyAgent {
       && this._beliefs?.self?.gratte && this._sit?.pt) {
       this._intent = { tx: this._sit.pt.x - this._sit.sens * 0.6, ty: this._sit.pt.y, vmaxFactor: 0.5, contester: true };
     }
+    // JOUER LE BALLON À LA SORTIE : j'ai choisi de distribuer ce ruck (DISTRIBUTE_BALL) ; je vais à la base du ballon, de mon
+    // côté, et je le DEMANDE (ramasser). Le moteur me le remet si je suis libre et à portée ; sinon il va à un autre joueur.
+    if (state.phase === 'RUCK' && !enDefense && this.goal === 'DISTRIBUTE_BALL' && this._sit?.pt && this._sit.onside) {
+      if (!this._intent || !Number.isFinite(this._intent.tx)) {
+        this._intent = Object.assign({}, this._intent, { tx: this._sit.pt.x - this._sit.sens * 0.8, ty: this._sit.pt.y, vmaxFactor: 1 });
+      }
+      this._intent = Object.assign({}, this._intent, { ramasser: true });
+    }
     // DÉFENSE AU RUCK (G54) : le défenseur se place lui-même (zones de garde, ligne, trou à boucher) au lieu du créneau que
     // lui attribuait le moteur. Ses cibles sont toutes derrière la ligne de hors-jeu (placement) ; hors-jeu, il n'a pas de
     // placement de défense mais le but BECOME_ONSIDE. Le moteur garde son placement pour qui n'a pas d'intention.

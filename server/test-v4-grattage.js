@@ -52,7 +52,7 @@ function jouer(m, d) {
     m.tick(0.1);
     if (d._gratte && !gratte) { gratte = true; tGratte = m.timerPhase; }
   }
-  for (const e of m.events) if (!vu.has(e.id) && ['TURNOVER', 'PENALITE_RUCK_ISOLE', 'PENALITE_RUCK', 'MELEE_RUCK_INJOUABLE', 'RUCK_SORTIE_9'].includes(e.type)) { fin = fin || e.type; }
+  for (const e of m.events) if (!vu.has(e.id) && ['TURNOVER', 'PENALITE_RUCK_ISOLE', 'PENALITE_RUCK', 'MELEE_RUCK_INJOUABLE', 'RUCK_SORTIE_9', 'RUCK_SORTIE'].includes(e.type)) { fin = fin || e.type; }
   return { gratte, tGratte, fin, possApres: m.possession, possAvant };
 }
 

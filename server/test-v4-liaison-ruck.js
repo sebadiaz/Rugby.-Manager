@@ -20,6 +20,7 @@ for (const seed of [1, 2, 3]) {
   let ruckVu = null, avecLie = false, liesAvant = new Map();
   while (m.tempsMatch < 600) {
     const avant = m.phase;
+    const vus = new Set(m.events.map((e) => e.id));
     m.tick(0.1);
     const tous = [...m.equipeA, ...m.equipeB];
     if (m.phase === 'RUCK') {
@@ -39,7 +40,11 @@ for (const seed of [1, 2, 3]) {
     } else {
       // Hors ruck, aucun joueur ne reste « lié au ruck » (mêlée et maul mis à part).
       if (!['MELEE', 'MAUL'].includes(m.phase)) for (const j of tous) if (j._lieRuck && j._lie) obs.liesHorsRuck++;
-      if (avant === 'RUCK' && m.phase === 'PORTE' && m.porteur) {
+      // Vraie sortie de ruck (ballon sorti ou gratté) : une pénalité sifflée au ruck puis jouée vite par un ancien lié est
+      // légale (le ruck est fini) et ne compte pas.
+      const sortieReelle = m.events.some((e) => !vus.has(e.id) && ['RUCK_SORTIE', 'RUCK_SORTIE_9', 'TURNOVER'].includes(e.type))
+        && !m.events.some((e) => !vus.has(e.id) && /^PENALITE/.test(e.type));
+      if (avant === 'RUCK' && m.phase === 'PORTE' && m.porteur && sortieReelle) {
         obs.sorties++;
         if (liesAvant.has(m.porteur)) obs.sortiesParLie++;
       }

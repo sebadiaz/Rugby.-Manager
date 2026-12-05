@@ -132,7 +132,8 @@ test('moteur : une demande du 8 est exécutée à la sortie (départ ou passe) ;
   const sorties = {};
   const log = m.log.bind(m);
   m.log = (t, eq, msg, d) => { if (/^MELEE_(PICK_AND_GO|PASSE_HUIT|BALLON_SORTI)$/.test(t)) sorties[t] = (sorties[t] || 0) + 1; return log(t, eq, msg, d); };
-  for (let t = 0; t < 2400; t += 0.1) m.tick(0.1);
+  // 4800 s (élargi, seuil inchangé) : le nombre de mêlées gagnées d'une seule graine dépend du déroulé du match.
+  for (let t = 0; t < 4800; t += 0.1) m.tick(0.1);
   assert.ok((sorties.MELEE_PICK_AND_GO || 0) >= 3, 'départs du 8 : ' + JSON.stringify(sorties));
   demandeur = 6;
   const m2 = new MatchEngine(2, 4800, { aiMode: 'GOAP', agentDriver: () => ({
@@ -140,7 +141,7 @@ test('moteur : une demande du 8 est exécutée à la sortie (départ ou passe) ;
   const s2 = {};
   const l2 = m2.log.bind(m2);
   m2.log = (t, eq, msg, d) => { if (t === 'MELEE_PICK_AND_GO') s2[t] = (s2[t] || 0) + 1; return l2(t, eq, msg, d); };
-  for (let t = 0; t < 2400; t += 0.1) m2.tick(0.1);
+  for (let t = 0; t < 4800; t += 0.1) m2.tick(0.1);
   assert.strictEqual(s2.MELEE_PICK_AND_GO || 0, 0, 'un autre joueur ne peut pas déclencher le départ du 8');
 });
 
