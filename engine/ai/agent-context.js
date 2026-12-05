@@ -143,7 +143,7 @@ class AgentContext {
     }
     const photo = {
       t, agent: this.agent, observedAt: this.lastObsT, refreshed: doitObserver,
-      self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, grounded: moi.auSol > 0, available: !(moi.auSol > 0) && !(moi.sinBin > 0),
+      self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, grounded: moi.auSol > 0, available: !(moi.auSol > 0) && !(moi.sinBin > 0), lie: !!moi._lie,
         sensAttaque: moi.sensAttaque, jeuPied: moi.jeuPied, adresse: moi.adresse, vitesse: moi.vitesse, passe: moi.passe, kickOffside: moi.horsJeuKick > 0,
         fatigue: typeof moi.fatigue === 'number' ? moi.fatigue : 0, // SA fatigue réelle (moteur de fatigue, doc 22) : il la ressent
         car: moi.car ? Object.assign({}, moi.car) : null, gestes: moi.gestes ? Object.assign({}, moi.gestes) : null },

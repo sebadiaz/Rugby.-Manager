@@ -86,8 +86,10 @@ function faitsPersonnels(state, agent, options) {
   f.SELF_AVAILABLE = !(j.auSol > 0) && !(j.sinBin > 0) && !(j.ruckRecovery > 0);
   f.SELF_ONSIDE = enJeu(state, j, pt);
   const proche = pt ? dist(j, pt) : Infinity;
+  // Au ruck, « lié » est l'état que le MOTEUR a constaté (_lieRuck, liaison réelle) ; au maul, la proximité.
   f.SELF_BOUND = !f.SELF_GROUNDED && !!pt && (
-    ((state.phase === 'RUCK' || state.phase === 'MAUL') && proche <= RAYON_LIE)
+    (state.phase === 'RUCK' && !!j._lie)
+    || (state.phase === 'MAUL' && proche <= RAYON_LIE)
     || (state.phase === 'MELEE' && j.numero <= 8 && proche <= 12));
   f.SELF_AT_RUCK = !f.SELF_GROUNDED && !!pt && (state.phase === 'RUCK' || state.phase === 'MAUL')
     && proche <= RAYON_RUCK && enJeu(state, j, pt);

@@ -40,7 +40,7 @@ const BUTS_PLANIFIABLES = Object.freeze({
   RECOVER_AND_REJOIN: { SELF_GROUNDED: false, SELF_AVAILABLE: true },
   BECOME_ONSIDE: { SELF_ONSIDE: true },
   CONTEST_BREAKDOWN: { SELF_AT_RUCK: true },
-  SECURE_RUCK: { HAS_BALL: true },
+  SECURE_RUCK: { SELF_BOUND: true }, // sécuriser = se lier au-dessus du ballon ; le sortir est le but DISTRIBUTE_BALL
   DISTRIBUTE_BALL: { DISTRIBUTED: true },
   SUPPORT_CARRIER: { SAFE_SUPPORT_LANE: true },
   BE_PASS_OPTION: { RECEIVER_OPEN: true },

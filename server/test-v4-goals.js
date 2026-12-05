@@ -228,7 +228,8 @@ test('vrai match : le joueur debout à la base du ruck (2,2 m du ballon) n\'est 
       m.tick(0.1);
       if (m.phase !== 'RUCK' || !m.ruckPoint) continue;
       const eq = m.possession === 'A' ? m.equipeA : m.equipeB;
-      const base = eq.find((j) => j !== m.porteur && !(j.auSol > 0) && !(j.sinBin > 0) && Math.hypot(j.x - m.ruckPoint.x, j.y - m.ruckPoint.y) <= 2.2);
+      // Joueur debout à la base, que le moteur n'a pas lié (FUNC-RM-030) : la seule distance ne vaut pas liaison.
+      const base = eq.find((j) => j !== m.porteur && !(j.auSol > 0) && !(j.sinBin > 0) && j._lieRuck !== m.ruckPoint && Math.hypot(j.x - m.ruckPoint.x, j.y - m.ruckPoint.y) <= 2.2);
       if (!base) continue;
       cas++;
       assert.ok(!base._lie, `graine ${seed}, t=${m.tempsMatch.toFixed(1)} : le joueur debout à la base est marqué lié`);

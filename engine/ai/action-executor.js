@@ -65,7 +65,8 @@ const ACTEURS = {
   BIND_RUCK: {
     maxSeconds: 4,
     startGuard: (c) => (!c.facts.SELF_AT_RUCK ? 'NOT_AT_RUCK' : c.facts.SELF_BOUND ? 'ALREADY_BOUND' : null),
-    intent: (c) => ({ tx: c.pt.x - c.sens * 0.8, ty: c.pt.y, vmaxFactor: 0.6 }),
+    // Il DEMANDE à se lier (lier) ; le moteur décide s'il est lié (côté, contact). Cible : au-dessus du ballon, de son côté.
+    intent: (c) => ({ tx: c.pt.x - c.sens * 0.5, ty: c.pt.y, vmaxFactor: 0.6, lier: true }),
     successGuard: (c) => c.facts.SELF_BOUND,
     abortGuard: (c) => (c.state.phase !== 'RUCK' && c.state.phase !== 'MAUL' ? 'PHASE_CHANGED' : null),
   },

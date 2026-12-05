@@ -50,7 +50,7 @@ Un but est une condition du monde. Les poids ci-dessous sont **des exemples de p
 |---|---|---|---|
 | G01 | `BECOME_ONSIDE` | `SELF_ONSIDE` | tout joueur |
 | G02 | `RECOVER_AND_REJOIN` | debout + disponible + en jeu | tout joueur |
-| G03 | `SECURE_RUCK` | ballon gagné et sécurisé sans faute | 1–8, centres de soutien |
+| G03 | `SECURE_RUCK` | joueur lié au-dessus du ballon (`SELF_BOUND`), qui le protège ; le sortir relève de `DISTRIBUTE_BALL` | 1–8, centres de soutien |
 | G04 | `DISTRIBUTE_BALL` | passe légale reçue par partenaire | 9, puis remplaçant capable |
 | G05 | `SUPPORT_CARRIER` | soutien dans couloir légal au moment utile | tout joueur disponible |
 | G06 | `CREATE_OUTSIDE_OVERLAP` | surnombre réel ou défenseur fixé laissant libre | 10–15, avants extérieurs |
@@ -116,9 +116,9 @@ La colonne "effet prédit" n'est jamais une autorisation d'écrire directement l
 | A02 | `GET_UP` | au sol, récupération autorisée | disponible | `auSol === 0` |
 | A03 | `MOVE_TO_RUCK` | actif, non lié, onside | à la base | distance <= tolérance, chemin légal |
 | A04 | `APPROACH_FROM_GATE` | ruck et entrée possible | entrée légale | trajectoire respecte porte d'entrée |
-| A05 | `BIND_RUCK` | onside, à bonne distance, debout | lié | événement de liaison valide |
+| A05 | `BIND_RUCK` | onside, à bonne distance, debout | lié | le moteur constate la liaison (debout, de son côté, à 1,5 m du ballon) ; lié, le joueur tient sa place, pousse et ne joue pas le ballon à la main (loi 15) |
 | A06 | `CLEAR_OUT_LEGALLY` | soutien lié, contact autorisé | ballon défendu | contest moteur résolu |
-| A07 | `SECURE_BALL` | ballon gagné, accessible, joueur admissible | porteur / ballon contrôlé | `carrierId` exact |
+| A07 | `SECURE_BALL` | ballon gagné, accessible, joueur admissible et non lié | porteur / ballon contrôlé | `carrierId` exact |
 | A08 | `PASS_TO_10` | ballon porté, 10 libre/onside, couloir légal | distribué | trajectoire et réception du 10 |
 | A09 | `PASS_TO_POD` | porteur, pod réellement en place | distribué | réception par agent assigné |
 | A10 | `PASS_TO_OUTSIDE` | porteur, couloir/surnombre extérieur | distribué | réception légale |

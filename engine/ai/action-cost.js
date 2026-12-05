@@ -47,7 +47,8 @@ function factsFromBeliefs(b, sit) {
     if (s.pt) {
       const d = dist(b.self, s.pt);
       f.SELF_AT_RUCK = !s.grounded && d <= 3 && s.onside;
-      f.SELF_BOUND = !s.grounded && d <= 2 && (s.phase === 'RUCK' || s.phase === 'MAUL');
+      // Au ruck : ma liaison telle que je la sens (le moteur l'a constatée) ; au maul : la proximité.
+      f.SELF_BOUND = !s.grounded && (s.phase === 'RUCK' ? !!(b.self && b.self.lie) : s.phase === 'MAUL' && d <= 2);
     }
   }
   if (b.ruck && b.ruck.confidence >= CONFIANCE_MIN) {

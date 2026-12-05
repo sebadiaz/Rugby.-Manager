@@ -4,6 +4,48 @@ Audit initial du **23 octobre 2026**. Sources examinées sur `main` au commit `4
 
 Ce fichier donne une liste opérationnelle à partir du code, de reproductions isolées, de simulations et d'un parcours de la démo. Il complète [TODO_AUDIT.md](TODO_AUDIT.md), qui conserve les preuves et l'historique détaillés, et [ROADMAP_FOOTBALL_MANAGER.md](ROADMAP_FOOTBALL_MANAGER.md), qui suit la profondeur de gestion. Ne pas supprimer leurs historiques, recréer une fonction déjà livrée ou interpréter une ancienne mesure comme l'état actuel.
 
+## Bilan du 5 décembre 2026 — liaison réelle au ruck
+
+### [x] FUNC-RM-030 — Personne ne se lie au ruck en GOAP : tous les soutiens tentent de ramasser le ballon — P2
+
+**Constat.** L'action `BIND_RUCK` n'était jamais jouée. Le but `SECURE_RUCK` avait pour objectif « avoir le ballon » (`HAS_BALL`), donc chaque soutien planifiait `SECURE_BALL`. Sur 20 min (graine 1), on comptait 198 tentatives de ramassage pour 35 réussites. Le moteur ne savait pas non plus qui était lié : seule la distance au ballon comptait, et le n°9 était préféré pour la sortie.
+
+**Corrigé (5 décembre 2026).**
+- **Moteur (loi 15).** Un joueur qui demande à se lier (intention `lier`) l'est si le moteur le constate : il est debout, de son côté, le corps au-dessus du ballon (1,5 m).
+  - Lié, il tient sa place jusqu'à la fin du ruck et fait mur face aux autres corps. Il pousse quel que soit son numéro, et ne joue pas le ballon à la main : c'est un joueur libre qui le sort.
+  - Les autres joueurs voient la liaison (`lie`), et elle pèse sur la fatigue.
+  - Elle cesse dès que le ruck se termine.
+  - LEGACY n'est pas concerné : sans intention d'agent, personne n'est lié.
+- **IA.**
+  - L'objectif de `SECURE_RUCK` devient « être lié » (`SELF_BOUND`). Le fait `SELF_BOUND` est celui que le moteur a constaté, et non plus une simple distance.
+  - `SECURE_BALL` exige de ne pas être lié.
+  - `BIND_RUCK` vise le dessus du ballon, de son côté.
+- **Mesures** (graine 1, 20 min) : 165 liaisons réussies, et 28 tentatives de ramassage au lieu de 198.
+- **Statistiques GOAP** (6 matchs complets, avant puis après) :
+
+| Statistique | Avant | Après |
+|---|---|---|
+| Points | 34 | 39,5 |
+| Essais | 3,3 | 3,8 |
+| Rucks | 254 | 224 |
+| Turnovers | 11 | 10,7 |
+| Mêlées | 18,2 | 18,7 |
+| Pénalités | 26 | 23,7 |
+| Passes | 448 | 405 |
+| Plaquages | 309 | 282 |
+| Ballons injouables au ruck | 0,7 | 2 |
+
+  La hausse des ballons injouables est attendue : un joueur lié ne ramasse plus.
+- **Test :** `server/test-v4-liaison-ruck.js`, en vrai match. Il vérifie que :
+  - des joueurs se lient dans plus de la moitié des rucks ;
+  - aucun joueur lié ne sort le ballon ;
+  - un joueur lié tient sa place, de son côté, et que la liaison cesse avec le ruck ;
+  - LEGACY n'est pas touché.
+
+**Reste à traiter :**
+- les défenseurs ne se lient pas encore pour contre-rucker (contestation par proximité, liste `contestants` du moteur) ;
+- la sortie de ruck préfère encore le n°9 quand plusieurs joueurs libres sont à portée (`aPortee.find(j => j.numero === 9)`).
+
 ## Bilan du 4 décembre 2026 — moteur de fatigue et appels sous le ballon
 
 **Livré sur `claude/sharp-faraday-2c0k9h` puis fusionné dans `main`.**

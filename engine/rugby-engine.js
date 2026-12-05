@@ -6076,6 +6076,7 @@
       let iContestants = 0, iSoutien = 0;
       for (const j of [...this.equipeA, ...this.equipeB]) {
         if (j === this.porteur) continue;
+        if (this._estLieAuRuck(j)) { j.vitesseCourante = 0; continue; } // lié : il tient sa place dans le ruck
         const estContestant = this.contestants.includes(j.numero) && j.team !== this.possession;
         const estSoutienAttaque = soutiensRuck.has(j);
         // Le demi de mêlée court vers la base du ruck quelle que soit sa
@@ -6252,10 +6253,10 @@
       // ballon reste au sol et on attend (le porteur isolé voit son risque de
       // turnover/pénalité grandir), avec un plafond pour ne jamais bloquer.
       const peutJouerAuRuck = j => j.auSol === 0 && j.sinBin <= 0 && !(j.horsJeuKick > 0)
-        && (j.x - pt.x) * j.sensAttaque <= 0.3;
+        && (j.x - pt.x) * j.sensAttaque <= 0.3 && !this._estLieAuRuck(j); // lié : pas de mains dans le ruck (15.11)
       const eqAtt = this.possession === 'A' ? this.equipeA : this.equipeB;
       const soutienArrive = eqAtt.some(j => j !== this.porteur && j.auSol === 0
-        && j.sinBin <= 0 && (!goap || peutJouerAuRuck(j)) && distance(j, pt) < 2.5);
+        && j.sinBin <= 0 && (!goap || peutJouerAuRuck(j) || this._estLieAuRuck(j)) && distance(j, pt) < 2.5);
       // Temps sans aucun soutien d'attaque RÉELLEMENT ARRIVÉ au ruck (porteur
       // isolé au sol) : accru ce tick tant que personne n'a encore sécurisé le
       // ballon, jamais réinitialisé tant que le ruck dure — c'est ce cumul qui
@@ -6341,12 +6342,13 @@
         // soutiens au ruck (réalisme, cf. soutiensRuck) sans perdre le ballon
         // plus qu'avant — un ruck bien nettoyé à 2 se gagne, comme en vrai.
         let forceAtt = 0, forceDef = 0;
-        for (const j of equipeAtt) if (j.numero <= 8 && j.auSol === 0) {
+        // Un joueur RÉELLEMENT lié au ruck pousse, quel que soit son numéro (son gabarit fait sa force, cf. forceMaul).
+        for (const j of equipeAtt) if ((j.numero <= 8 || this._estLieAuRuck(j)) && j.auSol === 0) {
           const dj = distance(j, pt);
           if (dj < 3) forceAtt += forceMaul(j) * 1.6;
           else if (dj < 8) forceAtt += forceMaul(j);
         }
-        for (const j of equipeDef) if (j.numero <= 8 && j.auSol === 0) {
+        for (const j of equipeDef) if ((j.numero <= 8 || this._estLieAuRuck(j)) && j.auSol === 0) {
           const dj = distance(j, pt);
           if (dj < 3) forceDef += forceMaul(j) * 1.6;
           else if (dj < 8) forceDef += forceMaul(j);
@@ -9411,6 +9413,8 @@
       // cible (chasse au ballon, ruck, tee de transformation...) finissent
       // superposés à l'écran, et l'un semble « avancer à travers » l'autre.
       // Un joueur AU SOL n'est jamais déplacé (il est figé à sa chute).
+      // Le ruck est fini (sortie, pénalité, mêlée) : plus personne n'y est lié, dès ce tick.
+      if (this.phase !== 'RUCK') for (const j of [...this.equipeA, ...this.equipeB]) if (j._lieRuck) { j._lieRuck = null; j._lie = false; }
       this._separerJoueurs();
       // Suivi de l'avantage (loi 7) APRÈS la phase : on évalue sur l'état mis à
       // jour (possession, position du porteur) si l'avantage est joué ou s'il
@@ -9466,11 +9470,14 @@
             const ang = (id1 - id2) * 2.399963;
             ux = Math.cos(ang); uy = Math.sin(ang);
           }
-          const push = (minSep - d) / 2;
-          j1.x = Math.max(0, Math.min(LONGUEUR, j1.x - ux * push));
-          j1.y = Math.max(0, Math.min(LARGEUR, j1.y - uy * push));
-          j2.x = Math.max(0, Math.min(LONGUEUR, j2.x + ux * push));
-          j2.y = Math.max(0, Math.min(LARGEUR, j2.y + uy * push));
+          // Un corps LIÉ au ruck fait mur (il tient sa place dans le regroupement) : c'est l'autre qui s'écarte.
+          const lie1 = this._estLieAuRuck(j1), lie2 = this._estLieAuRuck(j2);
+          const part1 = lie1 && !lie2 ? 0 : !lie1 && lie2 ? 1 : 0.5;
+          const ecart = minSep - d;
+          j1.x = Math.max(0, Math.min(LONGUEUR, j1.x - ux * ecart * part1));
+          j1.y = Math.max(0, Math.min(LARGEUR, j1.y - uy * ecart * part1));
+          j2.x = Math.max(0, Math.min(LONGUEUR, j2.x + ux * ecart * (1 - part1)));
+          j2.y = Math.max(0, Math.min(LARGEUR, j2.y + uy * ecart * (1 - part1)));
         }
       }
     }
@@ -9560,15 +9567,16 @@
         // Lié dans un regroupement, d'après sa POSITION (jamais son numéro) : corps du ruck (debout à 2,2 m du point, même
         // critère que _retenirJoueursDuRuck), bloc de mêlée (moins de 3 m en profondeur et 1,9 m de côté : le demi au tunnel,
         // à ~2,3 m de côté, n'y est pas), maul (3 m du centre).
-        const lie = !!j._tenuRuck
+        if (j._lieRuck && !this._estLieAuRuck(j)) j._lieRuck = null; // le ruck est fini (ou le joueur est à terre)
+        const lie = !!j._tenuRuck || this._estLieAuRuck(j)
           || (ruck && j !== this.porteur && !(j.auSol > 0) && Math.hypot(j.x - ruck.x, j.y - ruck.y) <= 2.2)
           || (melee && Math.abs(j.x - melee.x) < 3 && Math.abs(j.y - melee.y) < 1.9)
           || (maul && Math.hypot(j.x - maul.x, j.y - maul.y) < 3);
-        // Ce que les AUTRES voient : un corps lié en mêlée ou en maul. Au ruck, le rayon de 2,2 m sert à la charge de fatigue
-        // mais ne se lit pas comme une liaison : le joueur debout à la base, prêt à servir, y est aussi (arbitrage du
-        // 4 décembre 2026) ; le moteur ne distingue pas encore les corps réellement engagés au ruck.
+        // Ce que les AUTRES voient : un corps lié en mêlée, en maul, ou réellement lié au ruck (_lierAuRuck). Le rayon de 2,2 m
+        // du ruck sert à la charge de fatigue mais ne se lit pas comme une liaison : le joueur debout à la base, prêt à servir,
+        // y est aussi (arbitrage du 4 décembre 2026).
         j._lie = !!((melee && Math.abs(j.x - melee.x) < 3 && Math.abs(j.y - melee.y) < 1.9)
-          || (maul && Math.hypot(j.x - maul.x, j.y - maul.y) < 3));
+          || (maul && Math.hypot(j.x - maul.x, j.y - maul.y) < 3) || this._estLieAuRuck(j));
         chargerEffort(j, (r * r * r + (lie ? FATIGUE.CONTACT_S : 0)) * charge * dt);
         if (r < FATIGUE.REPOS && !lie && j._fatAigue > 0) {
           j._fatAigue *= Math.exp(-dt / (FATIGUE.TAU_RECUP * coutEndurance(j)));
@@ -9789,8 +9797,24 @@
       const TYPES_PIED = ['TOUCHE', 'DEGAGEMENT', 'OCCUPATION', 'CHANDELLE', 'CHIP'];
       const botte = TYPES_PIED.includes(intention.botte) ? intention.botte : null;
       const passe = Number.isInteger(intention.passe) && intention.passe >= 1 && intention.passe <= 15 ? intention.passe : null;
-      this._intentionsAgents.set(equipe + numero, { equipe, numero, tx: intention.tx, ty: intention.ty, vmaxFactor: f, passe, mouvement, jeuCourant: intention.jeuCourant === true, jeu, touche, penalite, receveur, melee });
+      // Se LIER au ruck (loi 15) : le joueur le demande ; le moteur seul décide s'il y parvient (cf. _lierAuRuck).
+      const lier = this.aiMode === 'GOAP' && intention.lier === true;
+      this._intentionsAgents.set(equipe + numero, { equipe, numero, tx: intention.tx, ty: intention.ty, vmaxFactor: f, passe, mouvement, jeuCourant: intention.jeuCourant === true, jeu, touche, penalite, receveur, melee, lier });
       return true;
+    }
+    // LIAISON AU RUCK (loi 15) : un joueur debout qui arrive, de son côté, le corps au-dessus du ballon (1,5 m du point de ruck)
+    // et qui VEUT se lier y est lié jusqu'à la fin du ruck. Lié, il protège le ballon et pousse (force du ruck), mais ne peut
+    // plus le jouer à la main (15.11) : c'est un joueur libre, derrière, qui le sort. Aucun numéro lu : la position et l'intention
+    // du joueur suffisent. Rayon de 1,5 m : contact physique avec le regroupement (hypothèse d'ingénierie).
+    _lierAuRuck(j) {
+      const pt = this.ruckPoint;
+      if (this.phase !== 'RUCK' || !pt || j.auSol > 0 || j.sinBin > 0 || j === this.porteur || j.horsJeuKick > 0) return false;
+      if ((j.x - pt.x) * j.sensAttaque > 0.3 || Math.hypot(j.x - pt.x, j.y - pt.y) > 1.5) return false;
+      j._lieRuck = pt;
+      return true;
+    }
+    _estLieAuRuck(j) {
+      return this.phase === 'RUCK' && !!this.ruckPoint && j._lieRuck === this.ruckPoint && !(j.auSol > 0);
     }
     clearAgentIntent(equipe, numero) {
       if (this._intentionsAgents) this._intentionsAgents.delete(equipe + numero);
@@ -9814,6 +9838,7 @@
         const it = this._intentionsAgents.get(cle);
         const j = (it.equipe === 'A' ? this.equipeA : this.equipeB).find((x) => x.numero === it.numero);
         if (!it.mouvement || !j || j.auSol > 0 || j.sinBin > 0) continue;
+        if (this._estLieAuRuck(j)) continue; // lié au ruck : il y reste jusqu'à sa résolution
         if (it.jeuCourant && (this.phase !== 'PORTE' || this.penaliteRecul || this.penaliteChoix || j.horsJeuKick > 0)) continue;
         if (this._deplacementImposeParLaLoi(j)) continue;
         out.push({ it, j, x: j.x, y: j.y, v: j.vitesseCourante, o: j.orientation, ab: j._aBouge });
@@ -9824,6 +9849,7 @@
       for (const p of pilotes) {
         const j = p.j;
         if (j.auSol > 0 || j.sinBin > 0) continue; // devenu inactif pendant le tick
+        if (this._estLieAuRuck(j)) continue;
         if (p.it.jeuCourant && (this.phase !== 'PORTE' || this.penaliteRecul || this.penaliteChoix || j.horsJeuKick > 0)) continue;
         if (this._deplacementImposeParLaLoi(j)) continue;
         // Le receveur d'une passe en vol court sur le ballon : sa course est conduite par le moteur, pas par son
@@ -9833,6 +9859,7 @@
         // on rétablit son état d'avant le tick, puis il avance de SON intention.
         j.x = p.x; j.y = p.y; j.vitesseCourante = p.v; j.orientation = p.o; j._aBouge = p.ab;
         avancer(j, p.it.tx - j.x, p.it.ty - j.y, dt, vitesseMs(j) * p.it.vmaxFactor);
+        if (p.it.lier) this._lierAuRuck(j);
         // Demande de passe d'un agent : valable seulement pour le PORTEUR ; le moteur décide seul si la passe
         // est possible, légale, interceptée ou réussie (aucun résultat n'est écrit par l'agent).
         if (p.it.botte && this.porteur === j && !this._botteDemandee) {

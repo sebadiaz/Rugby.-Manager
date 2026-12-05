@@ -60,7 +60,8 @@ function factsFromBeliefs(b, sit) {
     if (s.pt) {
       const d = dist(b.self, s.pt);
       f.SELF_AT_RUCK = !s.grounded && d <= 3 && s.onside;
-      f.SELF_BOUND = !s.grounded && d <= 2 && (s.phase === 'RUCK' || s.phase === 'MAUL');
+      // Au ruck : ma liaison telle que je la sens (le moteur l'a constatée) ; au maul : la proximité.
+      f.SELF_BOUND = !s.grounded && (s.phase === 'RUCK' ? !!(b.self && b.self.lie) : s.phase === 'MAUL' && d <= 2);
     }
   }
   if (b.ruck && b.ruck.confidence >= CONFIANCE_MIN) {
@@ -200,7 +201,8 @@ const ACTEURS = {
   BIND_RUCK: {
     maxSeconds: 4,
     startGuard: (c) => (!c.facts.SELF_AT_RUCK ? 'NOT_AT_RUCK' : c.facts.SELF_BOUND ? 'ALREADY_BOUND' : null),
-    intent: (c) => ({ tx: c.pt.x - c.sens * 0.8, ty: c.pt.y, vmaxFactor: 0.6 }),
+    // Il DEMANDE à se lier (lier) ; le moteur décide s'il est lié (côté, contact). Cible : au-dessus du ballon, de son côté.
+    intent: (c) => ({ tx: c.pt.x - c.sens * 0.5, ty: c.pt.y, vmaxFactor: 0.6, lier: true }),
     successGuard: (c) => c.facts.SELF_BOUND,
     abortGuard: (c) => (c.state.phase !== 'RUCK' && c.state.phase !== 'MAUL' ? 'PHASE_CHANGED' : null),
   },
@@ -490,7 +492,7 @@ const ACTIONS = Object.freeze([
     { fixed: 0.8, fatigue: 0.2, loss: 0, fault: 0.06 }, 'loi 15 : liaison à un coéquipier ou à un adversaire', 'événement de liaison valide'),
   A('A06', 'CLEAR_OUT_LEGALLY', { SELF_BOUND: true, BREAKDOWN_CONTEST_ACTIVE: true }, { BREAKDOWN_CONTEST_ACTIVE: false },
     { fixed: 1.5, fatigue: 0.35, loss: 0.15, fault: 0.1 }, 'loi 15 : nettoyage sans jeu dangereux', 'contest moteur résolu'),
-  A('A07', 'SECURE_BALL', { SELF_AT_RUCK: true, BALL_AVAILABLE: true, TEAM_POSSESSION: true, SELF_GROUNDED: false }, { HAS_BALL: true, POSSESSION_SECURED: true, SAFE_SUPPORT_LANE: false },
+  A('A07', 'SECURE_BALL', { SELF_AT_RUCK: true, BALL_AVAILABLE: true, TEAM_POSSESSION: true, SELF_GROUNDED: false, SELF_BOUND: false }, { HAS_BALL: true, POSSESSION_SECURED: true, SAFE_SUPPORT_LANE: false },
     { fixed: 0.8, fatigue: 0.1, loss: 0.1, fault: 0.03 }, 'loi 15 : ballon jouable seulement', 'carrierId exact'),
   A('A08', 'PASS_TO_10', { HAS_BALL: true, PASS_LANE_10_OPEN: true, RECEIVER_OPEN: true }, { DISTRIBUTED: true, HAS_BALL: false },
     { fixed: 0.7, fatigue: 0.05, loss: 0.06, fault: 0.03 }, 'loi 11 : passe en arrière ou latérale', 'trajectoire et réception du 10'),
@@ -667,7 +669,7 @@ class AgentContext {
     }
     const photo = {
       t, agent: this.agent, observedAt: this.lastObsT, refreshed: doitObserver,
-      self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, grounded: moi.auSol > 0, available: !(moi.auSol > 0) && !(moi.sinBin > 0),
+      self: { x: moi.x, y: moi.y, orientation: moi.orientation || 0, grounded: moi.auSol > 0, available: !(moi.auSol > 0) && !(moi.sinBin > 0), lie: !!moi._lie,
         sensAttaque: moi.sensAttaque, jeuPied: moi.jeuPied, adresse: moi.adresse, vitesse: moi.vitesse, passe: moi.passe, kickOffside: moi.horsJeuKick > 0,
         fatigue: typeof moi.fatigue === 'number' ? moi.fatigue : 0, // SA fatigue réelle (moteur de fatigue, doc 22) : il la ressent
         car: moi.car ? Object.assign({}, moi.car) : null, gestes: moi.gestes ? Object.assign({}, moi.gestes) : null },
@@ -729,7 +731,7 @@ const BUTS_PLANIFIABLES = Object.freeze({
   RECOVER_AND_REJOIN: { SELF_GROUNDED: false, SELF_AVAILABLE: true },
   BECOME_ONSIDE: { SELF_ONSIDE: true },
   CONTEST_BREAKDOWN: { SELF_AT_RUCK: true },
-  SECURE_RUCK: { HAS_BALL: true },
+  SECURE_RUCK: { SELF_BOUND: true }, // sécuriser = se lier au-dessus du ballon ; le sortir est le but DISTRIBUTE_BALL
   DISTRIBUTE_BALL: { DISTRIBUTED: true },
   SUPPORT_CARRIER: { SAFE_SUPPORT_LANE: true },
   BE_PASS_OPTION: { RECEIVER_OPEN: true },
@@ -3913,8 +3915,10 @@ function faitsPersonnels(state, agent, options) {
   f.SELF_AVAILABLE = !(j.auSol > 0) && !(j.sinBin > 0) && !(j.ruckRecovery > 0);
   f.SELF_ONSIDE = enJeu(state, j, pt);
   const proche = pt ? dist(j, pt) : Infinity;
+  // Au ruck, « lié » est l'état que le MOTEUR a constaté (_lieRuck, liaison réelle) ; au maul, la proximité.
   f.SELF_BOUND = !f.SELF_GROUNDED && !!pt && (
-    ((state.phase === 'RUCK' || state.phase === 'MAUL') && proche <= RAYON_LIE)
+    (state.phase === 'RUCK' && !!j._lie)
+    || (state.phase === 'MAUL' && proche <= RAYON_LIE)
     || (state.phase === 'MELEE' && j.numero <= 8 && proche <= 12));
   f.SELF_AT_RUCK = !f.SELF_GROUNDED && !!pt && (state.phase === 'RUCK' || state.phase === 'MAUL')
     && proche <= RAYON_RUCK && enJeu(state, j, pt);
