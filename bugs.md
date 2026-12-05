@@ -4,6 +4,26 @@ Audit initial du **23 octobre 2026**. Sources examinées sur `main` au commit `4
 
 Ce fichier donne une liste opérationnelle à partir du code, de reproductions isolées, de simulations et d'un parcours de la démo. Il complète [TODO_AUDIT.md](TODO_AUDIT.md), qui conserve les preuves et l'historique détaillés, et [ROADMAP_FOOTBALL_MANAGER.md](ROADMAP_FOOTBALL_MANAGER.md), qui suit la profondeur de gestion. Ne pas supprimer leurs historiques, recréer une fonction déjà livrée ou interpréter une ancienne mesure comme l'état actuel.
 
+## Constat d'arbitrage du 5 décembre 2026 — décisions de porteur encore prises par le moteur
+
+### [ ] FUNC-RM-032 — Sans intention `jeu` de l'agent, le porteur GOAP retombe dans l'arbre de décision LEGACY — P1
+
+**Constat (arbitre, espion sur `choisirActionPorteur`, GOAP, graines 1 et 2, 40 min).** Le moteur tire au hasard des passes, des coups de pied par zone, du jeu au large et des contacts, et applique `piedOuvreur` au porteur `numero === 10`.
+
+| Décision | Moteur | Agent |
+|---|---|---|
+| Passes | 98 et 93 | 91 et 114 |
+| Coups de pied | 14 et 14 | 3 et 1 |
+| Jeu au large | 11 et 11 | — |
+| Contact | 13 et 22 | — |
+
+Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP sont donc décidés à la place du joueur, contrairement aux points 3 et 6 de la règle permanente. Script : `fallback.js` (scratchpad de session).
+
+**Acceptation.**
+- En GOAP, sans intention, le porteur continue sa course et le moteur ne choisit ni passe, ni coup de pied, ni contact.
+- Les agents émettent une intention à chaque décision de porteur.
+- Mesurer ensuite, sans recalage, les coups de pied (43,5 par match aujourd'hui), les points et les essais.
+
 ## Bilan du 5 décembre 2026 (suite) — sortie de ruck sans numéro
 
 ### [x] FUNC-RM-031 — La sortie de ruck GOAP donnait le ballon au n°9 parce qu'il porte le 9 — P2
