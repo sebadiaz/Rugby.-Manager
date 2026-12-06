@@ -147,7 +147,7 @@ Le moteur reste seul juge du résultat. Le crochet, la percussion, la glisse dé
 
   | Nos 22 | Notre moitié | Leur moitié | Leurs 22 |
   |---|---|---|---|
-  | 15 | 35 | 45 | 60 |
+  | 15 | 30 (35 avant le 6 décembre 2026, voir § 10) | 45 | 60 |
 
   Chaque club peut fixer la sienne (`cfgAttaque.prixPossession`). Une équipe qui demande plus de jeu au pied
   (`tauxJeuAuPied`) abaisse ces prix. Les valeurs du plan par défaut sont des **hypothèses à calibrer**.
@@ -233,3 +233,34 @@ manquantes.
   que la loi 8.29 le permette : l'arbitre signale l'interdiction (`dropInterdit`) et le joueur la connaît.
 - **En mode projection :** le moteur tranche toujours, et l'ancienne lecture du drop n'est plus utilisée.
 - **Tests :** `node server/test-v4-projection.js`, 20 tests.
+
+## 10. Projection par défaut, repli du moteur coupé (FUNC-RM-032, 6 décembre 2026)
+
+- **Activation :** en mode agents, le porteur décide par projection par défaut (`projection: false` pour revenir à
+  l'ancienne lecture). Sans décision de sa part, il garde le ballon et court ; le moteur ne tire plus pour lui ni passe,
+  ni coup de pied, ni jeu au large, ni contact. LEGACY est inchangé.
+- **Chandelle :** nouveau geste maîtrisé (`chandelle`, selon la précision au pied), projeté avec la portée, le vol et
+  l'arbitrage de la réception disputée du MOTEUR.
+- **La course projetée était juste.** Mesure sur 505 courses choisies (2 matchs) : la projection promet 6,7 m en moyenne,
+  le moteur en donne 5,9. Ce n'est pas elle qui faisait exploser les scores.
+- **La vraie cause : les défenseurs ne plaquaient plus après une passe.** Trois défauts de l'agent défenseur, corrigés
+  sans rien imposer (chacun décide toujours seul) :
+  - un plaquage abandonné parce que le porteur a passé le ballon (plus de porteur pendant le vol) était compté comme un
+    échec et interdisait au défenseur de plaquer pendant 1 s. Le receveur courait 1 s sans opposition ;
+  - même interdiction quand le défenseur voulait démarrer son plaquage pendant le vol du ballon (pas encore de porteur) ;
+  - un ballon attrapé (en l'air → porté) ou un nouveau porteur ne faisait pas réévaluer le but : un défenseur collé au
+    porteur gardait jusqu'à 0,7 s le but « disputer un ballon aérien ».
+- **Consigne recalibrée** (doc 21 § 8, choix du propriétaire) : « notre moitié » passe de 35 à 30 m. Le balayage sur
+  20 min montre une forte sensibilité (25 m : 41 coups de pied par 20 min ; 35 m : 11).
+- **Mesure (matchs GOAP complets, graines 1 à 4) :**
+
+  | Par match | Repli moteur (avant) | Projection, consigne 35 | Projection, consigne 30 (livré) |
+  |---|---|---|---|
+  | Points | 27,8 | 60 | 58 |
+  | Essais | 2,8 | 7,3 | 7,3 |
+  | Coups de pied | 43,5 | 23,5 | 37 |
+  | Passes | — | 249 | 218 |
+  | Plaquages | — | 271 | 244 |
+
+- **Limites :** les essais restent dans le haut de la fourchette (2 à 8) et varient beaucoup d'une graine à l'autre
+  (3 à 12). Le porteur ne décide que dans les 0,35 s qui suivent la réception ; il ne réévalue pas sa course ensuite.

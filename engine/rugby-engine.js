@@ -599,6 +599,8 @@
       chistera: g('chistera', niveauGeste(car.passeApresContact, 62, 75, 88)),
       passeAuPied: g('passeAuPied', niveauGeste(car.precisionPied, 65, 78, 90)),
       petitPied: g('petitPied', niveauGeste(car.piedRasant, 60, 75, 88)),
+      // Chandelle (up-and-under, box kick) : ballon haut à disputer. Précision au pied (seuils : hypothèses d'ingénierie).
+      chandelle: g('chandelle', niveauGeste(car.precisionPied, 50, 68, 85)),
       passeLongue: g('passeLongue', niveauGeste(car.longueurPasse, 60, 75, 88)),
       // Drop (loi 8.28) : lâcher le ballon, le frapper au rebond, en pleine action. Précision au pied du joueur.
       drop: g('drop', niveauGeste(car.precisionPied, 66, 78, 88)),
@@ -4510,6 +4512,10 @@
           && att.some(j => this._receveurAgentValide(porteur, j, jeu.vers) && distance(j, porteur) <= 7)) return 'CHISTERA_AGENT';
         if (jeu.action === 'PASS' && !(porteur._enchaine > 0) && !contactPlaquage && att.some(j => this._receveurAgentValide(porteur, j, jeu.vers))) return 'PASS_AGENT';
       }
+      // FUNC-RM-032 — GOAP : le porteur décide SEUL (intention `jeu`, demandes de passe ou de pied ci-dessus). Sans décision de
+      // sa part, il garde le ballon et continue sa course ; le moteur ne tire pour lui ni passe, ni coup de pied, ni jeu au large,
+      // ni contact (règle « rien n'est scripté », points 3 et 6). Le plaquage reste résolu par la physique du moteur.
+      if (this.aiMode === 'GOAP') return 'RUN';
 
       // 0. DEMI DE MÊLÉE LIBRE à la sortie (ruck/mêlée/touche où il n'était pas
       // au contact) : en plus du lancement classique 9→10 et du jeu au pied déjà
@@ -9802,7 +9808,7 @@
       const jeu = this.aiMode === 'GOAP' && demande && (
         demande.action === 'RUN'
         || (demande.action === 'PASS' && Number.isInteger(demande.vers) && demande.vers >= 1 && demande.vers <= 15)
-        || (demande.action === 'KICK' && ['TOUCHE', 'DEGAGEMENT'].includes(demande.type))
+        || (demande.action === 'KICK' && ['TOUCHE', 'DEGAGEMENT', 'CHANDELLE'].includes(demande.type))
         || (demande.action === 'KICK' && demande.type === 'DROP' && this._dropInterditCF !== equipe) // loi 8.29
         || (demande.action === 'KICK' && (demande.type === 'PASSE_PIED' || demande.type === 'CHIP') && Number.isFinite(demande.cibleX) && Number.isFinite(demande.cibleY))
       ) ? { action: demande.action, vers: demande.vers, type: demande.type,

@@ -6,7 +6,7 @@ Ce fichier donne une liste opérationnelle à partir du code, de reproductions i
 
 ## Constat d'arbitrage du 5 décembre 2026 — décisions de porteur encore prises par le moteur
 
-### [ ] FUNC-RM-032 — Sans intention `jeu` de l'agent, le porteur GOAP retombe dans l'arbre de décision LEGACY — P1
+### [x] FUNC-RM-032 — Sans intention `jeu` de l'agent, le porteur GOAP retombe dans l'arbre de décision LEGACY — P1
 
 **Constat (arbitre, espion sur `choisirActionPorteur`, GOAP, graines 1 et 2, 40 min).** Le moteur tire au hasard des passes, des coups de pied par zone, du jeu au large et des contacts, et applique `piedOuvreur` au porteur `numero === 10`.
 
@@ -36,6 +36,48 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
 - **Projection.** Elle décide sans seuil et sait tout évaluer, y compris la chandelle ajoutée dans l'essai. Mais elle surévalue les courses : les scores explosent, et ce défaut existe déjà quand le repli est conservé.
 - **Conclusion.** Il faut d'abord calibrer les GESTES projetés : course, contact et plaquage projetés contre la physique du moteur (G84). Ensuite seulement on pourra activer la projection par défaut et couper le repli.
 - **Diff de l'essai conservé** (chandelle comme geste et option projetée évaluée avec l'arbitrage du moteur, repli coupé) : `func-rm-032-essai.patch`, dans le scratchpad de la session.
+
+**Corrigé le 6 décembre 2026** (doc 21 § 10).
+- **Repli coupé.** En GOAP, sans décision du porteur, il garde le ballon et court ; le moteur ne choisit plus pour lui. La projection est active par défaut (`projection: false` pour l'ancienne lecture). Nouveau geste `chandelle`.
+- **Diagnostic.** La course projetée était juste : sur 505 courses choisies, 6,7 m promis contre 5,9 m réels. Les essais venaient de la DÉFENSE : après chaque passe, les défenseurs qui plaquaient le passeur se voyaient interdits de plaquer pendant 1 s. Leur action était abandonnée faute de porteur pendant le vol, et l'abandon était compté comme un échec. Le receveur filait sans opposition, souvent jusqu'à l'en-but, sans un seul plaquage manqué.
+- **Corrections, côté agent défenseur, sans rien imposer :**
+  - ce plaquage abandonné à cause d'une passe n'interdit plus rien ;
+  - un plaquage refusé faute de porteur (ballon en vol) n'interdit plus rien ;
+  - un ballon attrapé ou un nouveau porteur fait réévaluer le but tout de suite.
+- **Consigne par défaut** « notre moitié » : 35 → 30 m (doc 21 § 8, choix du propriétaire), pour revenir dans la fourchette de coups de pied.
+- **Mesure (4 matchs GOAP complets) :**
+
+  | Par match | Valeur | Repère |
+  |---|---|---|
+  | Points | 58 (36 à 86) | 25 à 70 |
+  | Essais | 7,3 (3 à 12) | 2 à 8 |
+  | Coups de pied | 37 | 30 à 80 |
+  | Passes | 218 | — |
+  | Plaquages | 244 | — |
+
+- **Reste.** Les essais sont dans le haut de la fourchette et varient fortement d'une graine à l'autre. Le porteur ne réévalue plus sa course après 0,35 s : voir FUNC-RM-033.
+
+### [ ] FUNC-RM-034 — À la sirène, le moteur force encore le coup de pied en touche d'un porteur n°9 à 15 (GOAP) — P2
+
+**Constat (arbitre, 6 décembre 2026).** Dans `choisirActionPorteur` (bloc « SONNERIE », loi 5.7), le moteur impose `KICK` en touche à un porteur `numero >= 9`, avant de lire l'intention de l'agent. C'est une décision prise à la place du joueur, et elle lit le numéro (points 1 et 3 de la règle permanente).
+
+**Acceptation.**
+- En GOAP, l'agent qui sait que la sirène a sonné, et connaît le score, choisit lui-même de sortir le ballon ou de jouer.
+- LEGACY est inchangé.
+
+**Autres réserves de l'arbitre à suivre.**
+- La course par défaut, sans décision de l'agent, ne doit pas choisir la trajectoire à sa place.
+- `_designerAvantLance` dans les combinaisons de lancement.
+- Pas de recalage sur les totaux : ne toucher qu'aux consignes et aux gestes.
+
+### [ ] FUNC-RM-033 — Le porteur GOAP ne décide que dans les 0,35 s qui suivent la réception — P2
+
+**Constat.** `lirePorteurParProjection` ne répond qu'à `ball.age <= 0.35`. Ensuite, le porteur court tout droit jusqu'au contact : il ne peut plus passer si le trou se referme, ni taper. Un vrai porteur réévalue sa course en permanence.
+
+**Acceptation.**
+- Le porteur réévalue ses options tant qu'il porte le ballon, à sa cadence de décision.
+- Il garde une décision stable : pas de va-et-vient d'un tick à l'autre.
+- Mesurer, sans recalage, les passes après contact, les essais et les rucks.
 
 ## Bilan du 5 décembre 2026 (suite) — sortie de ruck sans numéro
 

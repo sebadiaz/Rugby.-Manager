@@ -27,7 +27,7 @@ function scene({ marque = 'interieur', team = 'A', zone = 48, numero = 4 } = {})
     id: 'lecture locale', seed: 7, phase: 'PORTE',
     setup: { possession: team, ball: { x: x(zone), y: 35, carrier: team + numero }, players },
   // Scénario de LECTURE de la défense : personnalités neutres (le choix d'un porteur à l'altruisme ou au sang-froid aléatoire peut légitimement différer).
-  }, { strict: true, config: configGOAP({ personnalites: 'NEUTRE' }) });
+  }, { strict: true, config: configGOAP({ personnalites: 'NEUTRE' }, { agent: { projection: false } }) }); // ce test vérifie l'ancienne lecture (lirePorteur)
   m.rng = () => 0.5;
   return m;
 }
@@ -163,10 +163,12 @@ console.log('OK : dégagement orienté selon la couverture, ballon relançable e
   m.rng = () => 0;
   m._porteApresPied = true;
   m.timerPhase = 1.2;
-  assert.notEqual(m.choisirActionPorteur(m.porteur, plaqueur, 8, 0.1), 'KICK');
-  assert.equal(m.choisirActionPorteur(m.porteur, plaqueur, 4, 0.1), 'KICK', 'un receveur sous pression peut dégager');
+  // FUNC-RM-032 (6 décembre 2026) : en GOAP, sans intention `jeu`, le moteur ne dégage plus à la place du receveur sous
+  // pression (tirage de l'ancien arbre) : il garde le ballon et court ; dégager est SA décision (projection, doc 21).
+  assert.equal(m.choisirActionPorteur(m.porteur, plaqueur, 8, 0.1), 'RUN');
+  assert.equal(m.choisirActionPorteur(m.porteur, plaqueur, 4, 0.1), 'RUN', 'sous pression, le moteur ne tape pas pour lui');
   m.timerPhase = 3;
-  assert.equal(m.choisirActionPorteur(m.porteur, plaqueur, 8, 0.1), 'KICK', 'la possibilité revient après le départ de la relance');
+  assert.equal(m.choisirActionPorteur(m.porteur, plaqueur, 8, 0.1), 'RUN');
 }
 console.log('OK : fenêtre pour relancer après réception et dégagement encore possible sous pression');
 

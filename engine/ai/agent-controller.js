@@ -85,7 +85,7 @@ class GoalBasedRugbyAgent {
     this.usePlacement = options.placement === true; // opt-in : le placement individuel conduit le joueur hors plan
     this.placement = null;
     this.openPlay = options.openPlay === true;
-    this.projection = options.projection === true; // G84 : le porteur choisit course ou passe par projection (doc 21)
+    this.projection = options.projection !== false; // G84 : le porteur choisit course, passe ou pied par projection (doc 21) ; FUNC-RM-032 : par défaut
     // Placement des défenseurs pendant le ruck décidé par l'agent (G54) ; false rétablit le créneau du moteur.
     this.ruckAgents = options.ruckAgents !== false;
     this.carrierDecision = null;
@@ -170,7 +170,9 @@ class GoalBasedRugbyAgent {
     const reception = this.openPlay && sit.aLeBallon && !this.wasCarrier;
     this.wasCarrier = sit.aLeBallon;
     if (!sit.aLeBallon) this.carrierDecision = null;
-    const cle = beliefs.phase + '|' + beliefs.possession;
+    // Ce que je VOIS du ballon fait partie de l'événement : le ballon en l'air qui est attrapé, ou qui change de porteur,
+    // me fait réévaluer mon but sur-le-champ (comme un changement de phase), au lieu d'attendre ma prochaine décision.
+    const cle = beliefs.phase + '|' + beliefs.possession + '|' + (beliefs.ball ? (beliefs.ball.state || '') + (beliefs.ball.owner || '') : '');
     const urgent = (this.lastKey !== null && cle !== this.lastKey) || reception || appelNouveau || this._forceDecision;
     this.lastKey = cle;
 
@@ -192,7 +194,10 @@ class GoalBasedRugbyAgent {
         if (this.plan.index >= this.plan.steps.length) { this._push('PLAN_COMPLETED', t, { goal: this.goal }); this.plan = null; }
         this._forceDecision = true; // décision fraîche après une action terminée
       } else if (s.status === 'FAILED' || s.status === 'ABORTED') {
-        this.bans.set(s.events[0].action, t + this.banDuration);
+        // Un plaquage abandonné parce que le porteur a donné le ballon (plus de porteur, passe en vol) n'est pas un échec de
+        // MON geste : je glisse sur le receveur dès qu'il l'a, sans m'interdire de plaquer. Un plaquage manqué garde son délai.
+        const passeDonnee = s.status === 'ABORTED' && s.events[0].action === 'TACKLE_CARRIER' && s.events[0].reason === 'NO_CARRIER';
+        if (!passeDonnee) this.bans.set(s.events[0].action, t + this.banDuration);
         this.plan = null;
         this._forceDecision = true;
       }
@@ -274,7 +279,10 @@ class GoalBasedRugbyAgent {
       && state.phase === 'PORTE' && !(this.bans.get('TACKLE_CARRIER') > t)) {
       const r = this.executor.start('TACKLE_CARRIER', state, this.openPlay ? { cible: this.placement.target } : undefined);
       for (const e of r.events) this.events.push(e);
-      if (r.started) this._intent = r.intent; else this.bans.set('TACKLE_CARRIER', t + 1);
+      // Refus parce qu'il n'y a pas (encore) de porteur, ballon en vol : rien n'a été tenté, je ne m'interdis pas de plaquer ;
+      // je plaquerai dès qu'il y aura un porteur. Les autres refus (hors-jeu, indisponible) gardent leur délai.
+      if (r.started) this._intent = r.intent;
+      else if (!r.events.some((e) => e.reason === 'START_GUARD:NO_CARRIER')) this.bans.set('TACKLE_CARRIER', t + 1);
     }
     // Une décision de ballon ne peut être émise que par le porteur actuel.
     const porteur = state.ball && state.ball.carrierTeam === this.agent.team && state.ball.carrierNumber === this.agent.numero;

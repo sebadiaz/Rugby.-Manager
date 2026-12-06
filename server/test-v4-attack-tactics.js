@@ -109,13 +109,15 @@ function matchPilote(graine, duree, demande) {
 test('moteur : une passe au pied demandée vole vers la cible (erreur bornée) et la réception est résolue', () => {
   const { log } = matchPilote(5, 900, (e) => {
     const p = e.porteur;
-    if (e.phase !== 'PORTE' || !p || p.numero !== 10 || e.penaliteRecul || e.penaliteChoix) return;
+    // N'importe quel porteur (aucun numéro lu) : en GOAP, le moteur ne passe plus le ballon au 10 à la place des joueurs (FUNC-RM-032).
+    if (e.phase !== 'PORTE' || !p || e.penaliteRecul || e.penaliteChoix) return;
     const sens = p.sensAttaque, cy = p.y < 35 ? 64 : 6;
-    e.setAgentIntent(p.team, 10, { jeu: { action: 'KICK', type: 'PASSE_PIED', cibleX: p.x + sens * 12, cibleY: cy } });
+    e.setAgentIntent(p.team, p.numero, { jeu: { action: 'KICK', type: 'PASSE_PIED', cibleX: p.x + sens * 12, cibleY: cy } });
   });
   const pp = log.filter((x) => x.t === 'PASSE_AU_PIED');
   assert.ok(pp.length >= 2, 'passes au pied : ' + pp.length);
-  for (const x of pp) assert.ok(x.d.erreur <= 0.14 * Math.hypot(30, 60), 'erreur bornée');
+  // Borne de la formule du moteur : longueur × 0,14 × (1 − skill/14), skill ∈ [−7, 7] → facteur 1,5 au plus (botteur faible).
+  for (const x of pp) assert.ok(x.d.erreur <= 0.14 * 1.5 * Math.hypot(30, 60), 'erreur bornée');
   assert.ok(log.filter((x) => x.t === 'COUP_DE_PIED').length >= pp.length);
 });
 
@@ -142,7 +144,9 @@ test('moteur : une chistera demandée dans le contact donne une passe ou un en-a
   assert.ok(ok > rate, `la plupart réussissent (${ok} réussies, ${rate} ratées)`);
 });
 
-test('receveur choisi par le porteur : quand le moteur fait partir une passe, il sert le receveur préféré s\'il est légal', () => {
+// FUNC-RM-032 (6 décembre 2026) : en GOAP, le moteur ne fait plus partir de passe à la place du porteur. Un receveur préféré
+// publié SANS intention `jeu` ne déclenche donc aucune passe : seule la décision du joueur (intention `jeu`) en fait partir une.
+test('receveur préféré sans décision de passe : le moteur ne fait partir aucune passe à la place du porteur (GOAP)', () => {
   let demandes = 0, servis = 0, autres = 0;
   // Deux graines : un comptage sur une seule (19 contre 20 exigés) bascule au moindre changement du déroulé du match.
   for (const graine of [7, 8]) {
@@ -163,8 +167,8 @@ test('receveur choisi par le porteur : quand le moteur fait partir une passe, il
   };
   for (let i = 0; i < 6000; i++) m.tick(0.1);
   }
-  assert.ok(demandes > 0 && servis >= 20, `${servis} passes au receveur préféré`);
-  assert.ok(servis > 3 * autres, `${servis} servis contre ${autres} autres`);
+  assert.ok(demandes > 0, 'aucune demande');
+  assert.strictEqual(servis + autres, 0, `${servis + autres} passes tirées par le moteur sans décision du porteur`);
 });
 
 test('receveur préféré : refusé en LEGACY ; en GOAP, passes: MOTEUR l\'ignore', () => {

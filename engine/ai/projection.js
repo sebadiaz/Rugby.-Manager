@@ -151,6 +151,29 @@ function evaluerPied(croyances, type, chute, vol, prixPossession) {
   }
   return { action: 'KICK', kick: type, cibleX: chute.x, cibleY: chute.y, valeur: gain - prixPossession - contre, recupere: false };
 }
+// CHANDELLE (geste `chandelle`) : ballon haut, CONTESTABLE. Portée, vol et arbitrage sont ceux du MOTEUR (_tenterCoupDePiedJeu :
+// portée 10 à 20 m + 0,4 × mon jeu au pied, vol 3,2 + d/20 s borné à [3,6 ; 4,6] ; réception disputée : si l'un des miens en jeu
+// et l'un des leurs sont tous deux sous le ballon, le chasseur l'emporte avec clamp(0,4 − (dChasseur − dReceveur)/20 ; 0,15 ;
+// 0,55), et la réception disputée finit en avant avec 12 % × les mains de celui qui capte). Aucune valeur supposée.
+function evaluerChandelle(croyances, sk, prixPossession) {
+  const { moi, sens, partenaires = [] } = croyances;
+  const d = 15 + sk * 0.4;
+  const chute = { x: clamp(moi.x + sens * d, 1, LONGUEUR - 1), y: clamp(moi.y, 3, LARGEUR - 3) };
+  const vol = clamp(3.2 + d / 20, 3.6, 4.6);
+  const base = evaluerPied(croyances, 'CHANDELLE', chute, vol, prixPossession);
+  if (base.recupere) return base;
+  const defenseurs = croyances.adversairesConnus || croyances.defenseurs;
+  const enJeu = [moi].concat(partenaires.filter((p) => (p.x - moi.x) * sens <= 0));
+  const restant = (j) => Math.max(0, Math.hypot(j.x - chute.x, j.y - chute.y) - RAYON_CONTACT - vitesseMs(nombre(j.vitesse) ?? 0) * vol);
+  const chasseur = enJeu.reduce((a, j) => (restant(j) < restant(a) ? j : a));
+  const receveur = defenseurs.length ? defenseurs.reduce((a, j) => (restant(j) < restant(a) ? j : a)) : null;
+  if (!receveur || restant(chasseur) > 0 || restant(receveur) > 0) return base; // pas de duel sous le ballon : le rendu simple
+  const pDuel = clamp(0.4 - (restant(chasseur) - restant(receveur)) / 20, 0.15, 0.55);
+  const passe = nombre(chasseur.car && chasseur.car.passe) ?? nombre(chasseur.passe);
+  const mains = passe === null ? 1 : clamp(1 + (60 - passe) / 90, 0.5, 1.6);
+  const pGagne = pDuel * (1 - 0.12 * mains);
+  return Object.assign({}, base, { valeur: pGagne * (chute.x - moi.x) * sens + (1 - pGagne) * base.valeur, dispute: true, pGagne });
+}
 // Les coups de pied que JE sais faire, depuis là où je suis. Aucun si un défenseur est sur moi (règle du moteur : il faut
 // 2,2 m pour frapper). Petit coup de pied et passe au pied : seulement si je maîtrise le geste.
 function evaluerCoupsDePied(croyances, prixPossession) {
@@ -171,6 +194,7 @@ function evaluerCoupsDePied(croyances, prixPossession) {
     out.push(evaluerPied(croyances, 'TOUCHE', c, dureeVolPied('TOUCHE', d), prixPossession));
   }
   const g = moi.gestes || {};
+  if (g.chandelle >= 1) out.push(evaluerChandelle(croyances, sk, prixPossession));
   if (g.petitPied >= 1) for (const d of [8, 12]) { const c = pointA(d, moi.y); out.push(evaluerPied(croyances, 'CHIP', c, dureeVolPied('CHIP', d), prixPossession)); }
   if (g.passeAuPied >= 1) for (const d of [15, 25, 35]) for (const y of [6, 18, 30, 42, 54, 64]) {
     const c = pointA(d, y), L = Math.hypot(c.x - moi.x, c.y - moi.y);

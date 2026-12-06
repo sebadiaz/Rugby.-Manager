@@ -47,7 +47,8 @@ test('dans le moteur (GOAP, 10 graines) : des passes d\'agents réussissent et c
   // (WRONG_RECEIVER) ; sur 6 graines le nombre de réussites dépendait du seul déroulé (2 à 4 selon les versions).
   let ok = 0, tent = 0, faux = 0;
   for (let seed = 1; seed <= 10; seed++) {
-    const m = new MatchEngine(seed, 4800, configGOAP());
+    // L'actionneur PASS_TO_10 sert le plan symbolique ; avec la projection (défaut), le porteur décide par l'intention `jeu`.
+    const m = new MatchEngine(seed, 4800, configGOAP(null, { agent: { projection: false } }));
     const passes = []; const lg = m.log.bind(m); m.log = (t, team, msg, ...r) => { if (t === 'PASSE') passes.push(String(msg)); return lg(t, team, msg, ...r); };
     for (let i = 0; i < 4800; i++) m.tick(0.05);
     for (const a of m._pilote.agents) for (const ev of a.events) if (ev.action === 'PASS_TO_10') {
