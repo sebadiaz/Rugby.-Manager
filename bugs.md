@@ -55,7 +55,7 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
   | Passes | 218 | — |
   | Plaquages | 244 | — |
 
-- **Reste.** Les essais sont dans le haut de la fourchette et varient fortement d'une graine à l'autre. Le porteur ne réévalue plus sa course après 0,35 s : voir FUNC-RM-033.
+- **Reste.** Les essais sont dans le haut de la fourchette et varient fortement d'une graine à l'autre. Voir aussi FUNC-RM-033 (passes ignorées par le moteur).
 
 ### [ ] FUNC-RM-034 — À la sirène, le moteur force encore le coup de pied en touche d'un porteur n°9 à 15 (GOAP) — P2
 
@@ -70,14 +70,43 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
 - `_designerAvantLance` dans les combinaisons de lancement.
 - Pas de recalage sur les totaux : ne toucher qu'aux consignes et aux gestes.
 
-### [ ] FUNC-RM-033 — Le porteur GOAP ne décide que dans les 0,35 s qui suivent la réception — P2
+### [x] FUNC-RM-033 — Le moteur ignorait les passes décidées par le porteur GOAP pendant 1,8 s après chaque réception — P2
 
-**Constat.** `lirePorteurParProjection` ne répond qu'à `ball.age <= 0.35`. Ensuite, le porteur court tout droit jusqu'au contact : il ne peut plus passer si le trou se referme, ni taper. Un vrai porteur réévalue sa course en permanence.
+**Constat initial (erroné).** On pensait que le porteur ne décidait que dans les 0,35 s suivant la réception. En réalité, `ball.age` est l'âge de la dernière VUE du ballon, et le porteur redécide en continu : 321 décisions après 0,5 s de course sur 20 min.
+
+**Vrai défaut.** Le moteur refusait les passes que le porteur demandait : 429 ticks refusés sur 2 graines × 20 min.
+- **Fenêtre d'enchaînement (295 ticks).** `!(porteur._enchaine > 0)` interdisait toute passe d'agent pendant 1,8 s après une réception, identique pour tous. Ce reste de LEGACY servait au contraire à *favoriser* l'enchaînement. C'était une valeur forfaitaire, contraire au point 6.
+- **Receveur invalide (170 ticks).** La projection envisageait des passes de plus de 25 m, que le moteur refuse.
+
+**Corrigé le 6 décembre 2026.**
+- **Prise de balle.** Le receveur repasse dès qu'il a sécurisé le ballon. Le temps se compte depuis la RÉCEPTION réelle, en fin de vol (réserve de l'arbitre : d'abord compté depuis le lancer, il était mangé par le vol). Il dépend de SES mains : 0,25 + 0,5 × (1 − passe/100) s, soit 0,35 s à 80 et 0,55 s à 40. C'est une hypothèse de geste, à calibrer. Contrôle en match : passes enchaînées à 0,4 s pour une prise de 0,33 s, à 0,7 s pour 0,63 s.
+- **Projection.** Une passe de plus de 25 m n'est plus une option (règle du moteur).
+- **Résultat.** Il reste 116 ticks refusés, pour des causes légitimes : sortie de ruck, sirène, receveur couché.
+- **Mesure (4 matchs GOAP complets) :**
+
+  | Par match | Avant | Après |
+  |---|---|---|
+  | Points | 58 | 64 |
+  | Essais | 7,3 | 9 (8 à 10) |
+  | Coups de pied | 37 | 41 |
+  | Passes | 218 | 270 |
+  | Rucks | — | 204 |
+  | Plaquages | 244 | 239 |
+
+- **Reste.** Les essais passent au-dessus de la fourchette (2 à 8), parce que l'attaque est débloquée face à une défense encore bridée. La cause principale est BUG-RM-023 : rien n'est recalé ici, c'est la défense qu'il faut rendre juste.
+
+### [ ] BUG-RM-023 — Sortie de ruck GOAP : 4 s d'indisponibilité pour TOUS les joueurs à 6 m, et plaquage instantané jusqu'à 2,6 m — P1
+
+**Constat (6 décembre 2026).** Deux valeurs forfaitaires se compensent, contraires au point 6 de la règle permanente.
+- **Indisponibilité forfaitaire.** `_imposerRecuperationRuck` rend indisponibles pendant 4 s TOUS les joueurs à moins de 6 m du ruck, liés ou non. Un garde ou un pilier du ruck, debout et jamais lié, ne peut plus plaquer. Trace (graine 1, 577 s) : le n°12 A, à 0,6 m du porteur, a son plaquage refusé (`NOT_AVAILABLE`) et laisse partir un essai de 45 m.
+  - Mesure (4 graines de 20 min) : 11 essais, dont 7 en solitaire de plus de 35 m, aucun plaquage manqué.
+- **Plaquage instantané.** Côté GOAP, le plaquage est instantané sous 2,6 m et possible jusqu'à 3,7 m (`_contactPlaquageGOAP`, `rayonPlaquage`). La projection du porteur, elle, suppose un contact à 1,5 m.
+- **Essai de correction, non livré.** Limiter l'indisponibilité aux joueurs réellement engagés (liés, gratteur, au sol). Les essais tombent à 1,9 par 20 min (repère 1,6), mais il y a alors 158 rucks et 213 plaquages par 20 min. Le porteur qui sort le ballon est plaqué en moyenne 0,38 s après, à 2,2 m, sans avoir pu passer (38 cas sur 52).
 
 **Acceptation.**
-- Le porteur réévalue ses options tant qu'il porte le ballon, à sa cadence de décision.
-- Il garde une décision stable : pas de va-et-vient d'un tick à l'autre.
-- Mesurer, sans recalage, les passes après contact, les essais et les rucks.
+- Seuls les joueurs engagés se dégagent du ruck, en un temps tiré de LEURS caractéristiques.
+- La portée de plaquage (dernier pas et bras) vient des caractéristiques du plaqueur (taille, vitesse), elle est la même pour la projection et pour le moteur, et il faut le temps de la fermer.
+- Mesurer, sans recalage, les rucks (repère 70 à 180 par match), les plaquages et les essais.
 
 ## Bilan du 5 décembre 2026 (suite) — sortie de ruck sans numéro
 

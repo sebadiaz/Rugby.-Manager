@@ -3571,6 +3571,7 @@ function horizon(porteur) {
 }
 // Règle d'interception du MOTEUR (rugby-engine.js, SEUIL_COULOIR_INTERCEPTION / GAIN_COULOIR_PAR_METRE /
 // LONGUEUR_ININTERCEPTABLE) : un défenseur dans le couloir de la passe peut la prendre ; sous 3 m, aucune passe ne l'est.
+const PORTEE_PASSE = 25;
 const couloirInterception = (longueur) => (longueur <= 3 ? -1 : 1.2 + 0.12 * longueur);
 
 // Projection d'une course dans la direction `angle` : les défenseurs vus me poursuivent à LEUR vitesse. Au contact, j'ai
@@ -3617,6 +3618,7 @@ function evaluerCourses(porteur, sens, defenseurs) {
 function evaluerPasse(porteur, sens, receveur, defenseurs, poursuivants = defenseurs) {
   const vx = receveur.x - porteur.x, vy = receveur.y - porteur.y;
   const dist = Math.hypot(vx, vy);
+  if (dist > PORTEE_PASSE) return null; // règle du moteur (_receveurAgentValide) : au-delà de 25 m, pas de passe à la main
   const vol = dureeVolPasse(dist);
   const d2 = vx * vx + vy * vy || 1;
   const couloir = couloirInterception(dist);

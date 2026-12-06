@@ -4508,9 +4508,15 @@
         if (jeu.action === 'RUN') return 'RUN_AGENT';
         if (jeu.action === 'KICK' && distDef >= 2.2) return 'KICK_AGENT';
         // Chistera : passe demandée DANS le contact (défenseur sur le porteur), vers un soutien très proche.
-        if (jeu.action === 'PASS' && jeu.chistera && distDef <= (this._rayonPlaquage || 2.2) && !(porteur._enchaine > 0)
+        // Prise de balle avant de repasser (FUNC-RM-033) : le receveur doit avoir le ballon EN MAINS. Le ballon a fini son
+        // vol, puis le temps de prise, compté depuis la RÉCEPTION, dépend de SES mains (passe) : 0,25 à 0,75 s (hypothèse de
+        // geste à calibrer), au lieu des 1,8 s forfaitaires de la fenêtre d'enchaînement LEGACY, qui interdisaient à tout
+        // agent de repasser.
+        const priseFaite = !this.passeVisuelle
+          && !(porteur._recuA != null && this.tempsMatch - porteur._recuA < this._tempsPriseDeBalle(porteur));
+        if (jeu.action === 'PASS' && jeu.chistera && distDef <= (this._rayonPlaquage || 2.2) && priseFaite
           && att.some(j => this._receveurAgentValide(porteur, j, jeu.vers) && distance(j, porteur) <= 7)) return 'CHISTERA_AGENT';
-        if (jeu.action === 'PASS' && !(porteur._enchaine > 0) && !contactPlaquage && att.some(j => this._receveurAgentValide(porteur, j, jeu.vers))) return 'PASS_AGENT';
+        if (jeu.action === 'PASS' && priseFaite && !contactPlaquage && att.some(j => this._receveurAgentValide(porteur, j, jeu.vers))) return 'PASS_AGENT';
       }
       // FUNC-RM-032 — GOAP : le porteur décide SEUL (intention `jeu`, demandes de passe ou de pied ci-dessus). Sans décision de
       // sa part, il garde le ballon et continue sa course ; le moteur ne tire pour lui ni passe, ni coup de pied, ni jeu au large,
@@ -4996,6 +5002,12 @@
         ? Math.max(0.4, Math.min(1.8, 1 + (60 - porteur.passe) / 60)) : 1;
       const p = 0.32 * (1 - Math.max(0, recul)) * ((3 - pression) / 3) * facteurPasse;
       return this.rng() < p;
+    }
+
+    // Temps pour sécuriser une passe reçue avant de pouvoir la redonner : selon les mains du joueur (passe).
+    _tempsPriseDeBalle(j) {
+      const passe = typeof j.passe === 'number' ? Math.max(0, Math.min(100, j.passe)) : 0;
+      return 0.25 + 0.5 * (1 - passe / 100);
     }
 
     _receveurAgentValide(porteur, j, numero) {
@@ -9130,6 +9142,8 @@
       if (this.passeVisuelle) {
         this.passeVisuelle.timer += dt;
         if (this.passeVisuelle.timer >= this.passeVisuelle.duree || this.phase !== 'PORTE') {
+          // Instant RÉEL de la réception (fin du vol) : la prise de balle du receveur se compte d'ici (FUNC-RM-033).
+          if (this.phase === 'PORTE' && this.porteur) this.porteur._recuA = this.tempsMatch;
           this.passeVisuelle = null;
         }
       }
