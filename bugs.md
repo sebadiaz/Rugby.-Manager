@@ -102,6 +102,14 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
   - Mesure (4 graines de 20 min) : 11 essais, dont 7 en solitaire de plus de 35 m, aucun plaquage manqué.
 - **Plaquage instantané.** Côté GOAP, le plaquage est instantané sous 2,6 m et possible jusqu'à 3,7 m (`_contactPlaquageGOAP`, `rayonPlaquage`). La projection du porteur, elle, suppose un contact à 1,5 m.
 - **Essai de correction, non livré.** Limiter l'indisponibilité aux joueurs réellement engagés (liés, gratteur, au sol). Les essais tombent à 1,9 par 20 min (repère 1,6), mais il y a alors 158 rucks et 213 plaquages par 20 min. Le porteur qui sort le ballon est plaqué en moyenne 0,38 s après, à 2,2 m, sans avoir pu passer (38 cas sur 52).
+- **Second essai (6 décembre 2026), non livré.** Patch de travail conservé hors dépôt.
+  - **Contenu de l'essai :**
+    - récupération limitée aux joueurs engagés ;
+    - portée de plaquage tirée de la taille du plaqueur (0,5 × taille + 0,6 m), la même dans le moteur, la projection, le placement et l'interception ;
+    - ligne de hors-jeu de la défense au pied le plus en arrière de SES joueurs liés au ruck, dans le moteur comme dans la perception (`enJeu`, `onside`).
+  - **Résultat (20 min, plusieurs graines) :** environ 3,5 essais, 108 rucks et 173 plaquages. C'est trop, pour un repère d'environ 45 rucks par 20 min.
+  - **Cause trouvée.** À chaque sortie de ruck, la défense compte 0 joueur lié (`liésDef=0`, recul 0,00 m). Les défenseurs GOAP ne se lient jamais au ruck, seuls les attaquants le font (réserve connue de l'arbitre). La ligne « pied le plus en arrière » reste donc sur le ballon : des défenseurs attendent à 0,1 à 0,5 m de la ligne, à 0,9 à 2,4 m du relayeur, qui est plaqué avant de pouvoir passer.
+  - **Suite.** D'abord, le défenseur qui le choisit (gratteur, pousseur) doit pouvoir se lier au ruck (`BIND_RUCK` côté défense, selon ses caractéristiques). Ensuite seulement, on reprend la ligne au pied le plus en arrière et la portée tirée de la taille. Ne pas recaler l'indisponibilité pour compenser.
 
 **Acceptation.**
 - Seuls les joueurs engagés se dégagent du ruck, en un temps tiré de LEURS caractéristiques.
