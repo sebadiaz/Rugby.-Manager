@@ -21,6 +21,7 @@
 
 const { faitsAutoritatifs, faitsPersonnels, pointRegroupement } = require('./world-model.js');
 const { PAR_NOM } = require('./actions.js');
+const { ligneHorsJeuRuck } = require('./goals.js');
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const joueur = (state, team, n) => (team === 'A' ? state.equipeA : state.equipeB).find((j) => j.numero === n) || null;
@@ -66,7 +67,8 @@ const ACTEURS = {
     maxSeconds: 4,
     startGuard: (c) => (!c.facts.SELF_AT_RUCK ? 'NOT_AT_RUCK' : c.facts.SELF_BOUND ? 'ALREADY_BOUND' : null),
     // Il DEMANDE à se lier (lier) ; le moteur décide s'il est lié (côté, contact). Cible : au-dessus du ballon, de son côté.
-    intent: (c) => ({ tx: c.pt.x - c.sens * 0.5, ty: c.pt.y, vmaxFactor: 0.6, lier: true }),
+    // En défense, on entre depuis derrière la ligne de son camp (loi 15.5) : derrière son partenaire lié le plus en arrière.
+    intent: (c) => ({ tx: c.pt.x - c.sens * placeDeLiaison(c), ty: c.pt.y, vmaxFactor: 0.6, lier: true }),
     successGuard: (c) => c.facts.SELF_BOUND,
     abortGuard: (c) => (c.state.phase !== 'RUCK' && c.state.phase !== 'MAUL' ? 'PHASE_CHANGED' : null),
   },
@@ -218,6 +220,17 @@ for (const [nom, dy] of [['RUN_SUPPORT_INSIDE', -1], ['RUN_SUPPORT_OUTSIDE', 1]]
     successGuard: (c) => { const t = ACTEURS[nom].intent(c); return dist(c.me, { x: t.tx, y: t.ty }) <= 2 && c.facts.SELF_ONSIDE; },
     abortGuard: (c) => (!c.facts.TEAM_POSSESSION ? 'POSSESSION_LOST' : null),
   };
+}
+
+// Recul (m, derrière le ballon de mon côté) de ma place de liaison : 0,5 m, ou juste derrière la ligne de hors-jeu de mon
+// camp quand je défends et qu'un partenaire est déjà lié plus en arrière (même règle que le moteur, _lierAuRuck).
+function placeDeLiaison(c) {
+  const st = c.state, team = c.me.team;
+  if (!c.pt || st.phase !== 'RUCK' || st.possession === team) return 0.5;
+  const eq = team === 'A' ? st.equipeA : st.equipeB;
+  const lies = (eq || []).filter((j) => j !== c.me && j._lie && Math.hypot(j.x - c.pt.x, j.y - c.pt.y) <= 2.5).map((j) => j.x);
+  const recul = (c.pt.x - ligneHorsJeuRuck(c.pt, c.sens, lies)) * c.sens;
+  return Math.max(0.5, recul + 0.1);
 }
 
 function contexte(state, agent, params) {

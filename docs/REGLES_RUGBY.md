@@ -138,13 +138,22 @@ pénalité.
 
 Implémenté (`Referee.horsJeuRuck`, `_tickRuck`) :
 - ✅ Ligne de hors-jeu calculée à partir du point de ruck (`ruckPoint`) et du
-  sens d'attaque.
+  sens d'attaque. En GOAP, pour la DÉFENSE, elle passe par son joueur lié le
+  plus en arrière (`_ligneHorsJeuRuck`, loi 15.4), par le ballon si aucun n'est
+  lié, bornée à la ligne de but ; la perception des agents applique la même
+  règle (`ligneHorsJeuRuck`). Côté attaque, elle reste au ballon : le moteur
+  laisse le ballon au point de plaquage, devant les attaquants liés (limite de
+  géométrie, bugs.md BUG-RM-023).
+- ✅ GOAP : un défenseur peut gratter (mains, loi 14) tant que le ruck n'est
+  pas formé, ou se lier et pousser en contre-ruck (loi 15.10) ; le moteur refuse
+  la liaison d'un joueur couché ou pas encore relevé, du mauvais côté ou devant
+  la ligne de son camp, et résout la poussée d'après les seuls corps liés.
 - ✅ Joueurs hors-jeu doivent se replier vers la zone onside (au-delà du
   ruck, côté de leur propre en-but) ; délai de grâce avant sanction
   (`delaiGrace`), pour laisser un temps de réaction réaliste avant de
   siffler.
 - ⚠️ Simplifié : pas de notion de « porte d'entrée » au ruck (entrer par les
-  côtés), pas de ruck prolongé/jackal différencié — résolu de façon agrégée
+  côtés), pas de ruck prolongé ; en LEGACY, pas de jackal différencié — résolu de façon agrégée
   après une durée cible tirée par paliers (`ruckDureeCible`) : 55 % de
   rucks rapides (2-4 s), 30 % de rucks moyens (4-7 s), 15 % de rucks lents
   (7-11 s). Comme tous les autres délais d'arrêt de jeu du moteur

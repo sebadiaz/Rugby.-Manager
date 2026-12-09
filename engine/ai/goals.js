@@ -57,7 +57,15 @@ function deriveSituation(b) {
   const maPoss = b.possession === team;
   const advPoss = b.possession === adv;
   const pt = ball && REGROUPEMENTS.has(phase) ? ball.lastSeen : null;
-  const onside = self.kickOffside ? false : (pt ? (self.x - pt.x) * sens <= TOLERANCE_LIGNE : true);
+  // LIGNE DE HORS-JEU AU RUCK (loi 15.4), quand je DÉFENDS : elle passe par le point le plus en arrière de mes partenaires que
+  // je vois LIÉS au ruck, et par le ballon si aucun ne l'est (aucun recul inventé). Un partenaire non lié ne la déplace pas.
+  // Lié moi-même, je participe au ruck : je ne suis pas hors-jeu. Même règle que l'arbitre du moteur (_ligneHorsJeuRuck) ; ma
+  // marge (TOLERANCE_LIGNE, 0,3 m) est plus prudente que la sienne (0,5 m). En ATTAQUE, la ligne reste au ballon, comme dans le
+  // moteur : celui-ci laisse le ballon au point de plaquage, les attaquants liés derrière lui, alors qu'en vrai il est présenté
+  // derrière leurs pieds ; reculer la ligne mettrait hors-jeu le joueur qui vient le jouer à la base (limite connue, BUG-RM-023).
+  const ligneX = pt && phase === 'RUCK' && advPoss ? ligneHorsJeuRuck(pt, sens, Object.values(b.teammates)
+    .filter((m) => m.lie && m.available !== false && !(m.age > 1) && dist(m.lastSeen, pt) <= 2.5).map((m) => m.lastSeen.x)) : (pt ? pt.x : null);
+  const onside = self.kickOffside ? false : (pt ? ((phase === 'RUCK' && advPoss && self.lie) || (self.x - ligneX) * sens <= TOLERANCE_LIGNE) : true);
   const distBalle = ball ? dist(self, ball.lastSeen) : Infinity;
   const moiId = team + b.agent.numero;
   const aLeBallon = !!(ball && ball.owner === moiId);
@@ -167,28 +175,35 @@ function deriveSituation(b) {
   let ruckLu = null;
   if (pt && phase === 'RUCK') {
     const vit = (m) => (m.qualites && typeof m.qualites.vitesse === 'number' ? vitesseDe(m.qualites.vitesse, m.fatigue) : maVitesse);
+    // Gabarit VU de chacun (masse, qualité visible : doc 21) pour peser une poussée ; inconnu : null (rien de supposé).
+    const masseDe = (m) => (m && m.qualites && typeof m.qualites.masse === 'number' ? m.qualites.masse : null);
     const lire = (groupe, sensG, moiDedans) => {
       let engages = 0, arrivent = 0, premierS = Infinity, forme = false;
+      const corpsEng = [], corpsArr = [];
       for (const m of Object.values(groupe)) {
         if (m.available === false || m.recovery) continue;
         const p = m.lastSeen, d = dist(p, pt);
         if ((p.x - pt.x) * sensG > 0.3) continue; // du mauvais côté : il doit d'abord revenir
-        if (m.lie || d <= 1.5) { engages++; if (m.lie) forme = true; continue; }
+        if (m.lie || d <= 1.5) { engages++; corpsEng.push(masseDe(m)); if (m.lie) forme = true; continue; }
         const vers = d > 0 ? ((m.vx || 0) * (pt.x - p.x) + (m.vy || 0) * (pt.y - p.y)) / d : 0;
         if (vers < 1) continue; // il ne vient pas vers le ballon
         const v = vit(m);
         const ts = v ? d / v : d;
-        arrivent++; if (ts < premierS) premierS = ts;
+        arrivent++; corpsArr.push({ ts, masse: masseDe(m) }); if (ts < premierS) premierS = ts;
       }
       if (moiDedans && (self.lie || distBalle <= 1.5)) engages++;
-      return { engages, arrivent, premierS, forme };
+      return { engages, arrivent, premierS, forme, corpsEng, corpsArr };
     };
     const advSens = -sens;
     const miens = lire(b.teammates, sens, true), leurs = lire(b.opponents, advSens, false);
     const monTempsS = (maVitesse ? Math.max(0, distBalle - 0.6) / maVitesse : distBalle) + (self.releve || 0);
     const att = maPoss ? miens : leurs, def = maPoss ? leurs : miens;
+    // Les corps qui seront au ruck quand j'y serai (engagés, ou arrivés avant moi d'après ce que je vois), de chaque côté.
+    const avantMoi = (g) => g.corpsEng.concat(g.corpsArr.filter((c) => c.ts <= monTempsS).map((c) => c.masse));
+    const moiAuRuck = self.lie || distBalle <= 1.5;
     ruckLu = { attEngages: att.engages, attArrivent: att.arrivent, attPremierS: att.premierS, defEngages: def.engages,
-      defArrivent: def.arrivent, forme: att.forme, monTempsS };
+      defArrivent: def.arrivent, forme: att.forme, monTempsS, defLie: def.forme,
+      corpsAtt: avantMoi(att), corpsDef: avantMoi(def), maMasse: self.car && typeof self.car.masse === 'number' ? self.car.masse : null, moiAuRuck };
   }
   const finDeMatch = b.t > 4800 * 0.8;
   return { t: b.t, numero: b.agent.numero, team, sens, phase, ball, maPoss, advPoss, pt, onside, distBalle, aLeBallon, danger,
@@ -212,6 +227,32 @@ function ballonExpose(s) {
   const r = s.ruckLu;
   if (!r || !s.advPoss || r.attEngages > 0 || r.forme) return 0;
   return Number.isFinite(r.attPremierS) ? clamp01(r.attPremierS - r.monTempsS) : 1;
+}
+// LIGNE DE HORS-JEU AU RUCK (loi 15.4), pour un camp de sens d'attaque `sens` : le point le plus en arrière (vers son propre
+// en-but) parmi le ballon et ses joueurs liés au ruck (`liesX`, abscisses). Aucun lié : la ligne du ballon, sans recul.
+function ligneHorsJeuRuck(pt, sens, liesX) {
+  let recul = 0;
+  for (const x of liesX || []) if (Number.isFinite(x)) recul = Math.max(recul, (pt.x - x) * sens);
+  return Math.max(0, Math.min(100, pt.x - sens * recul)); // sur ou derrière la ligne de but : la ligne de but (loi 15.4)
+}
+// INTÉRÊT DE POUSSER EN CONTRE-RUCK (loi 15.10 : on peut gagner le ballon en le rucking, pieds au-dessus, sans les mains),
+// à MES yeux : les corps de mon camp qui seront liés avec moi contre ceux de l'attaque, pesés au gabarit que je leur vois.
+// 0 = je serais repoussé ou à l'équilibre, 1 = personne en face. Un gabarit inconnu : on compte les corps (rien de supposé).
+function avantageContreRuck(s) {
+  const r = s.ruckLu;
+  if (!r || !r.corpsAtt || !r.corpsAtt.length) return 0;
+  const def = r.corpsDef.concat([r.maMasse]); // mes partenaires (je ne me vois pas parmi eux) et moi, engagé ou en route
+  const tous = def.concat(r.corpsAtt);
+  const somme = (l) => (tous.every((m) => m !== null) ? l.reduce((a, m) => a + m, 0) : l.length);
+  const D = somme(def), A = somme(r.corpsAtt);
+  return D + A > 0 ? clamp01((D - A) / (D + A)) : 0;
+}
+// LE GESTE QUE JE VOIS POSSIBLE AU SOL, contre un ballon adverse : GRATTER (mains, loi 14) tant que le ruck n'est pas formé
+// ou si j'ai déjà légalement les mains dessus ; sinon POUSSER (se lier, contre-ruck, loi 15). Le moteur juge la légalité.
+function gesteAuSol(s) {
+  const r = s.ruckLu;
+  if (s.gratte || !r || !r.forme) return 'GRATTER';
+  return 'POUSSER';
 }
 // Ruck déjà tenu À MES YEUX : partenaires engagés (moi exclu si j'y suis) >= défenseurs engagés + 2.
 // Partenaires engagés ou qui arriveront avant moi (moi exclu), contre défenseurs engagés ou en route : tous VUS par moi.
@@ -256,8 +297,14 @@ const GOALS = Object.freeze([
   G('CONTEST_BREAKDOWN', 'OPPORTUNITY', (s) => s.phase === 'RUCK' && s.advPoss && s.available && s.onside && risqueContestation(s) < 3,
     // Ballon EXPOSÉ que je peux atteindre avant le soutien adverse (BUG-RM-022), ou mains déjà dessus : l'occasion se pèse
     // à MON grattage (fGrattage, mes caractéristiques), quel que soit mon poste. Poids 60 : hypothèse d'ingénierie.
-    (s, p) => 62 * p.contest + 60 * (s.gratte ? 1 : ballonExpose(s)) * (s.fGrattage ?? 1)
-      - 18 * Math.min(2, s.partenairesPlusPres) - 14 * risqueContestation(s) - 20 * p.fatigue),
+    // Ruck FORMÉ sans mes mains dessus (BUG-RM-023) : seul reste le contre-ruck. Son intérêt se pèse à mon goût du
+    // regroupement (p.ruck, déformé par mon déblayage) et à l'avantage de poussée que JE vois (gabarits). Sans avantage,
+    // DEFEND (garder le bord, rester dans la ligne) l'emporte ; aucun quota, aucun numéro. Poids 32 et 60 : hypothèses.
+    // (Pour pousser, les partenaires plus près et les attaquants en face sont déjà dans l'avantage : pas comptés deux fois.)
+    (s, p) => (gesteAuSol(s) === 'POUSSER'
+      ? 32 * p.ruck + 60 * avantageContreRuck(s)
+      : 62 * p.contest + 60 * (s.gratte ? 1 : ballonExpose(s)) * (s.fGrattage ?? 1)
+        - 18 * Math.min(2, s.partenairesPlusPres) - 14 * risqueContestation(s)) - 20 * p.fatigue),
   // SÉCURISER LE RUCK : seulement si mon arrivée est utile. Un ruck que JE vois déjà tenu (au moins deux partenaires de plus
   // que de défenseurs engagés) ne m'attire presque plus : je reste disponible pour la phase suivante.
   G('SECURE_RUCK', 'COMMIT', (s) => s.phase === 'RUCK' && s.maPoss && s.available && s.onside,
@@ -285,4 +332,4 @@ const GOALS = Object.freeze([
 ]);
 const GOAL_IDS = Object.freeze(GOALS.map((g) => g.id));
 
-module.exports = { risqueContestation, ballonExpose, ruckDejaTenu, GOALS, GOAL_IDS, PROFILS_PAR_NUMERO, profilePour, deriveSituation, REGROUPEMENTS };
+module.exports = { risqueContestation, ballonExpose, ruckDejaTenu, ligneHorsJeuRuck, avantageContreRuck, gesteAuSol, GOALS, GOAL_IDS, PROFILS_PAR_NUMERO, profilePour, deriveSituation, REGROUPEMENTS };

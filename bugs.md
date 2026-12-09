@@ -110,6 +110,57 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
   - **Résultat (20 min, plusieurs graines) :** environ 3,5 essais, 108 rucks et 173 plaquages. C'est trop, pour un repère d'environ 45 rucks par 20 min.
   - **Cause trouvée.** À chaque sortie de ruck, la défense compte 0 joueur lié (`liésDef=0`, recul 0,00 m). Les défenseurs GOAP ne se lient jamais au ruck, seuls les attaquants le font (réserve connue de l'arbitre). La ligne « pied le plus en arrière » reste donc sur le ballon : des défenseurs attendent à 0,1 à 0,5 m de la ligne, à 0,9 à 2,4 m du relayeur, qui est plaqué avant de pouvoir passer.
   - **Suite.** D'abord, le défenseur qui le choisit (gratteur, pousseur) doit pouvoir se lier au ruck (`BIND_RUCK` côté défense, selon ses caractéristiques). Ensuite seulement, on reprend la ligne au pied le plus en arrière et la portée tirée de la taille. Ne pas recaler l'indisponibilité pour compenser.
+- **Troisième essai (8 décembre 2026) : contre-ruck choisi par le défenseur, branche `claude/sharp-faraday-2c0k9h`, NON fusionné.** Portée de plaquage et temps d'indisponibilité inchangés ; LEGACY inchangé.
+  - **Relecture des deux séquences (graine 9, pas de 0,1 s).** Sur `da56e56` : à 24:23, B13 plaque A15 puis garde (`GUARD_PILLAR_OPEN`, puis `CLOSE_GAP`) et sort à 3,07 m ; à 30:19, B11 part couvrir le fond. Aucun défenseur lié, aucun grattage, sortie par A9. Sur main, ces chronos ne montrent plus les mêmes actions : **les séquences sont déplacées**. Elles ont donc été rejouées en scène contrôlée, à partir de l'état historique juste après le plaquage (positions, vitesses, caractéristiques ; plaquage recréé par `_plaquerSurPlace`) :
+    - **24:23.** B13 (relevé à +0,8 s) perçoit un ballon exposé pendant ~1,9 s, sans risque ; il pèse DEFEND 43 contre CONTEST_BREAKDOWN 41 (profil contest 0,1, grattage 0,63). C'est un choix pondéré serré, pas un blocage. Le seul autre défenseur proche, B8, voit trois attaquants autour du ballon et garde le bord. A7 et A8 se lient à +3,4 s, A9 sort à +3,8 s et passe au 14. Le résultat est **identique avant et après le patch** (même sortie, octet pour octet) : dans cette scène, aucun défenseur n'a d'intérêt à se lier.
+    - **30:19.** B11 choisit COVER_BACKFIELD 47 (contre CONTEST 25). B12, lui, choisit de gratter et pose les mains à +1,9 s, avant le soutien (+3,1 s). Le moteur ne donne pas le turnover, A9 sort à +3,8 s, puis A8 est plaqué à +4,9 s. Identique sur main et avec le patch : sur main, ce cas n'est plus un abandon du ballon exposé.
+  - **Contenu du patch.**
+    - **Agent.** `CONTESTER AU SOL` a deux gestes. Gratter (mains) tant que le ruck n'est pas formé, ou si le joueur a déjà légalement les mains. Sinon, se lier et pousser (`BIND_RUCK`, contre-ruck, loi 15.10). Le geste se choisit sur la lecture du ruck par le joueur.
+      - Priorité du contre-ruck : 32 × préférence de ruck (déformée par le déblayage) + 60 × avantage de poussée **perçu**. L'avantage compare les gabarits vus des corps engagés, ou arrivant avant lui, de chaque côté ; si un gabarit est inconnu, on compte les corps.
+      - DEFEND (garder, rester dans la ligne) reste en concurrence, et le sélecteur garde son engagement et son hystérésis.
+      - Aucun numéro, aucun quota. Les poids sont des hypothèses.
+    - **Moteur.** S'il n'y a pas de grattage et qu'au moins un défenseur est **lié**, un tirage de probabilité max(0, (D−A)/(D+A)) décide si le ballon est poussé de leur côté (D et A : `forceMaul` des seuls liés). Sans défenseur lié, il n'y a aucun tirage de plus. Événement « Contre-ruck ».
+    - **Ligne de hors-jeu (loi 15.4), défense.** Elle passe par le défenseur lié le plus en arrière, ou par le ballon si aucun n'est lié. Elle est la même dans le moteur (`_ligneHorsJeuRuck`, arbitre à 0,5 m) et dans la perception (`ligneHorsJeuRuck`, joueur à 0,3 m).
+  - **Corrections demandées par l'arbitre (validé avec réserves).**
+    - Le moteur refuse la liaison d'un plaqueur pas encore relevé (`solVisuel`, loi 15.5), et celle d'un défenseur placé devant la ligne de son camp (pas de hors-jeu « blanchi » par la liaison).
+    - La ligne de hors-jeu est bornée à la ligne de but.
+    - La documentation est à jour : `docs/REGLES_RUGBY.md` §3.
+    - Entrée latérale toujours acceptée : il n'y a pas de porte d'entrée au ruck, simplification déjà déclarée.
+  - **Ligne côté attaque.** Elle reste au ballon. Le moteur laisse le ballon au point de plaquage, devant les attaquants liés, qui se placent 0,5 à 1,3 m derrière. Appliquer la loi 15.4 à l'attaque mettait hors-jeu, à ses propres yeux, le joueur qui vient jouer le ballon à la base. Mesuré : replis BECOME_ONSIDE de l'attaque ×2,5, passes de 58 à 28 sur 20 min. C'est un **défaut de géométrie du moteur, distinct de la correction** : il faudrait modéliser le ballon présenté derrière les pieds.
+  - **Ruck formé trop tôt.** Ce cas n'est pas observé dans les deux scènes : le ruck n'est formé que par un attaquant réellement lié (+3,1 et +3,4 s). Il reste un défaut distinct : le moteur passe en phase `RUCK` dès le plaquage, et compte donc un « ruck » à chaque plaquage, avant toute liaison.
+  - **Tests.** Fichier `server/test-v4-contre-ruck.js`, 15 sur 15, sur des rucks réels modifiés, en miroir A et B. Il couvre :
+    - le ballon exposé avec soutien tardif (jamais de mains avant d'être relevé) ;
+    - le soutien rapide avec ruck formé (plus de mains) ;
+    - le défenseur qui choisit de se lier et qui pousse (contre-ruck possible, jamais forcé) ;
+    - le défenseur en infériorité, qui garde ;
+    - la mauvaise entrée et le joueur au sol, refusés ;
+    - une ligne identique pour le moteur et la perception, qu'un défenseur non lié ne déplace pas ;
+    - le relayeur qui joue face à des défenseurs hors-jeu ;
+    - la résolution du moteur (domination, équilibre, aucun tirage sans lié).
+
+    `test-v4-grattage` (7 sur 7) et `test-v4-liaison-ruck` (4 sur 4) passent. **`test-v4-ruck-release` échoue** : 68 sorties de ruck sur les 20 premières minutes des graines 1 et 2, pour un seuil de 80 (86 sur main). Le seuil n'est pas baissé.
+  - **Mesures par match** : 80 min, pas de 0,1 s, mêmes graines, avant (main 1136e79) puis après. Graines 1 à 9 ; les graines 1, 2 et 9 étaient demandées.
+
+    | Graine | Rucks avec liaison défensive | Grattages réussis | Contre-rucks gagnés | Ballons injouables | Relayeurs plaqués avant leur 1re action | Essais |
+    |---|---|---|---|---|---|---|
+    | 1 | 0 → 33 | 7 → 4 | 0 → 0 | 3 → 4 | 12 → 15 | 9 → 4 |
+    | 2 | 0 → 44 | 5 → 12 | 0 → 1 | 5 → 5 | 23 → 27 | 10 → 3 |
+    | 9 | 0 → 39 | 3 → 7 | 0 → 1 | 1 → 3 | 6 → 11 | 4 → 8 |
+    | 3 | 0 → 28 | 5 → 2 | 0 → 0 | 2 → 6 | 38 → 29 | 9 → 7 |
+    | 4 | 0 → 40 | 4 → 8 | 0 → 1 | 6 → 8 | 24 → 38 | 8 → 11 |
+    | 5 | 0 → 33 | 6 → 10 | 0 → 0 | 3 → 11 | 27 → 34 | 8 → 7 |
+    | 6 | 0 → 32 | 6 → 8 | 0 → 2 | 5 → 6 | 24 → 24 | 10 → 6 |
+    | 7 | 0 → 28 | 8 → 6 | 0 → 1 | 6 → 10 | 38 → 28 | 11 → 7 |
+    | 8 | 0 → 38 | 7 → 0 | 0 → 0 | 12 → 6 | 22 → 28 | 4 → 3 |
+    | **Moyenne** | **0 → 35,0** | **5,7 → 6,3** | **0 → 0,7** | **4,8 → 6,6** | **23,8 → 26,0** | **8,1 → 6,2** |
+
+    Les autres moyennes bougent aussi : rucks 205 → 195, sorties 189 → 176, plaquages 239 → 229, pénalités de ruck 16,6 → 15,7.
+  - **Verdict : bug toujours ouvert.**
+    - **Ce qui marche.** Les défenseurs choisissent maintenant de se lier, sur environ 18 % des rucks, et le contre-ruck existe sans être forcé.
+    - **Ce qui ne s'améliore pas.** Le problème visé ne recule pas : les relayeurs plaqués avant leur première action passent de 23,8 à 26,0 par match. Les ballons injouables augmentent (4,8 → 6,6) et les sorties de ruck baissent.
+    - **Diagnostic (graine 9, patch final).** Sur les 11 relayeurs plaqués, aucun ne l'est par un défenseur qui était lié au ruck précédent. Dans 9 cas sur 11, aucun défenseur n'était lié à ce ruck : le plaqueur est un défenseur non lié, resté au ras de la ligne du ballon. La ligne ne recule que dans les rucks avec liaison (environ 1 sur 5), donc la liaison seule ne libère pas le relayeur.
+    - **Non élucidé.** Il reste à établir pourquoi les injouables et les relayeurs plaqués augmentent en moyenne. Une version intermédiaire, avec la ligne 15.4 appliquée aussi à l'attaque, faisait ramasser des avants à la place du 9 ; elle a été retirée.
+    - **Écart d'essais.** La baisse des essais (8,1 → 6,2) est un effet mesuré, pas un objectif. Elle n'est pas significative au vu de la dispersion entre graines.
 
 **Acceptation.**
 - Seuls les joueurs engagés se dégagent du ruck, en un temps tiré de LEURS caractéristiques.
@@ -178,7 +229,7 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
   - légalité ;
   - LEGACY.
 - **Mesure (6 matchs GOAP complets).** Turnovers 10,7 → 13,8 par match, dans le repère de 12 à 18. Les autres valeurs sont stables : points 37, essais 4,3, rucks 249, pénalités 22,7, mêlées 17,5.
-- **Reste à traiter :** le contre-ruck en poussant d'un défenseur lié (les défenseurs ne planifient pas encore `BIND_RUCK`), et la relecture image par image des deux séquences des graines 9 (24:23 et 30:19).
+- **Reste à traiter :** le contre-ruck en poussant d'un défenseur lié, et la relecture des deux séquences de la graine 9 (24:23 et 30:19). Les deux sont traités dans le troisième essai de BUG-RM-023, sur une branche non fusionnée.
 
 ### [x] QA-RM-012 — Les compteurs de voisinage sont présentés aux agents comme des joueurs engagés — P2
 

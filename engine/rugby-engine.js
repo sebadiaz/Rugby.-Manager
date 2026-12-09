@@ -6128,7 +6128,10 @@
           continue;
         }
 
-        if (j.team !== this.possession && Referee.horsJeuRuck(j, pt, sensAttaque)) {
+        // GOAP : la ligne de hors-jeu de la défense passe par le point le plus en arrière de ses joueurs LIÉS au ruck (loi
+        // 15.4), par le ballon si aucun ne l'est (cf. _ligneHorsJeuRuck). LEGACY : ligne du ballon, inchangée.
+        const ligneDef = goap ? { x: this._ligneHorsJeuRuck(j.team), y: pt.y } : pt;
+        if (j.team !== this.possession && Referee.horsJeuRuck(j, ligneDef, sensAttaque)) {
           // Se replier vers la zone ONSIDE (au-delà du point de ruck, côté de
           // son propre en-but), vers son CRÉNEAU équiréparti de la ligne (pas
           // son couloir nominal — cf. _slotDefense) : la ligne se reforme sans
@@ -6147,7 +6150,7 @@
           // Un fautif d'une pénalité jouée vite, déjà en train de se replier
           // (hors-jeu des 10 m, P2-123), n'est pas jugé une seconde fois.
           if (this.timerPhase > delaiGrace && this._horsJeuRuckJuge !== pt && j.auSol === 0 && !(j.horsJeuKick > 0)
-            && Math.abs(j.y - pt.y) <= 10 && Referee.horsJeuRuck(j, pt, sensAttaque)) {
+            && Math.abs(j.y - pt.y) <= 10 && Referee.horsJeuRuck(j, ligneDef, sensAttaque)) {
             this._horsJeuRuckJuge = pt;
             const discipline = typeof j.discipline === 'number' ? j.discipline : 55;
             // Base 0,24 (0,30 avant P2-95) : avec ~200 rucks par match depuis
@@ -6445,7 +6448,21 @@
         // bas ; centré sur 60, le geste faisait baisser les turnovers de tout le monde (16 -> 11 par match, mesure de l'arbitre).
         const meilleurGrattage = contestReel ? Math.max(...defenseAuBallon.map((j) => (j.car && typeof j.car.grattage === 'number' ? j.car.grattage : 50))) : 50;
         const facteurGrattage = Math.max(0.6, Math.min(1.4, 1 + (meilleurGrattage - 50) / 50));
-        const turnover = this.rng() < probaTurnover * facteurGrattage && (!goap || contestReel);
+        let turnover = this.rng() < probaTurnover * facteurGrattage && (!goap || contestReel);
+        // CONTRE-RUCK (GOAP, loi 15.10 : on gagne le ballon en le rucking, pieds au-dessus, sans les mains) : des défenseurs
+        // ont CHOISI de se lier et poussent. Seuls les corps réellement LIÉS de chaque camp pèsent (forceMaul : gabarit,
+        // puissance, plaquage, déblayage) ; le ballon passe de leur côté avec une chance égale à la domination de leur
+        // poussée, (D - A) / (D + A) : nulle à l'équilibre ou repoussés, certaine si personne ne se lie en face. Le moteur
+        // tranche ; l'agent n'a fait que choisir de se lier. Sans défenseur lié, rien ne change (aucun tirage de plus).
+        let contreRuck = null;
+        if (goap && !turnover) {
+          const liesDef = equipeDef.filter((j) => this._estLieAuRuck(j));
+          if (liesDef.length) {
+            const fD = liesDef.reduce((a, j) => a + Math.max(1, forceMaul(j)), 0);
+            const fA = equipeAtt.filter((j) => this._estLieAuRuck(j)).reduce((a, j) => a + Math.max(1, forceMaul(j)), 0);
+            if (this.rng() < Math.max(0, (fD - fA) / (fD + fA))) { turnover = true; contreRuck = liesDef; }
+          }
+        }
         this.ruckDominant = false;
         if (turnover) {
           this.stats[this.possession].turnoversConcedes++; // équipe qui PERD le ballon
@@ -6454,11 +6471,12 @@
           {
             // Le grattage revient au défenseur qui contestait le ballon.
             const eqG = this.possession === 'A' ? this.equipeA : this.equipeB;
-            const gratteur = goap ? joueurLePlusProche(defenseAuBallon, pt.x, pt.y).joueur
+            const gratteur = goap ? joueurLePlusProche(contreRuck || defenseAuBallon, pt.x, pt.y).joueur
               : eqG.find(j => this.contestants && j.numero === this.contestants[0]);
             if (gratteur) this._statJoueur(gratteur).turnoversGagnes++;
           }
-          this.log('TURNOVER', this.possession, `Ballon gratte au ruck, equipe ${this.possession} recupere`);
+          if (contreRuck) this.log('TURNOVER', this.possession, `Contre-ruck : ballon pousse au ruck, equipe ${this.possession} recupere`);
+          else this.log('TURNOVER', this.possession, `Ballon gratte au ruck, equipe ${this.possession} recupere`);
         } else if ((!goap || (!soutienArrive && contestReel))
           // Le gratteur fait siffler le ballon non rendu d'autant plus souvent qu'il gratte bien (facteurGrattage, 1 sans gratteur
           // et en LEGACY : inchangé). Le moteur tranche ; l'agent n'a fait que choisir de contester.
@@ -6481,7 +6499,9 @@
         const att = this.attaquants();
         let relayeur;
         if (goap) {
-          const aPortee = turnover ? defenseAuBallon : att.filter(j => peutJouerAuRuck(j) && distance(j, pt) < 4);
+          // Contre-ruck gagné : le ballon est passé derrière les pieds des défenseurs liés ; le ruck fini, le plus proche de
+          // ceux qui l'ont poussé le joue (il n'avait pas les mains dans le ruck : il le ramasse une fois sorti, loi 15.16).
+          const aPortee = turnover ? (contreRuck || defenseAuBallon) : att.filter(j => peutJouerAuRuck(j) && distance(j, pt) < 4);
           // Le ballon revient au joueur libre qui a choisi de le jouer (le plus proche s'ils sont plusieurs), sinon au plus
           // proche à portée : jamais à un numéro (BUG du n°9 désigné, réserve d'arbitrage du 5 décembre 2026).
           const volontaires = turnover ? [] : aPortee.filter(veutJouer);
@@ -9859,12 +9879,34 @@
     _lierAuRuck(j) {
       const pt = this.ruckPoint;
       if (this.phase !== 'RUCK' || !pt || j.auSol > 0 || j.sinBin > 0 || j === this.porteur || j.horsJeuKick > 0) return false;
+      // Loi 15.5 : on arrive DEBOUT. Le plaqueur encore couché après son plaquage (solVisuel) ne se lie pas plus qu'il ne gratte.
+      if (j.solVisuel > 0) return false;
       if ((j.x - pt.x) * j.sensAttaque > 0.3 || Math.hypot(j.x - pt.x, j.y - pt.y) > 1.5) return false;
+      // Loi 15.5 : en défense, on entre depuis derrière la ligne de hors-jeu de son camp (son lié le plus en arrière) ; un
+      // défenseur hors-jeu ne se « blanchit » pas en se liant. (Pas de porte latérale : simplification, REGLES_RUGBY.md §3.)
+      if (j.team !== this.possession && (j.x - this._ligneHorsJeuRuck(j.team)) * j.sensAttaque > 0.3) return false;
       j._lieRuck = pt;
       return true;
     }
     _estLieAuRuck(j) {
       return this.phase === 'RUCK' && !!this.ruckPoint && j._lieRuck === this.ruckPoint && !(j.auSol > 0);
+    }
+    // LIGNE DE HORS-JEU AU RUCK d'un camp (loi 15.4) : une ligne parallèle aux lignes de but par le point le plus en arrière
+    // de ses joueurs LIÉS au ruck ; par le ballon si aucun ne l'est (aucun recul inventé ; un joueur non lié, debout près du
+    // ballon, ne la déplace pas). Le « point » d'un joueur est sa position (le moteur ne modélise pas ses pieds). Même règle
+    // que la perception des agents (engine/ai/goals.js, ligneHorsJeuRuck). Jugée pour la DÉFENSE seulement : le ballon reste au
+    // point de plaquage, devant les attaquants liés, et l'attaque le joue à la base (limite de géométrie, BUG-RM-023).
+    _ligneHorsJeuRuck(equipe) {
+      const pt = this.ruckPoint;
+      if (!pt) return null;
+      const eq = equipe === 'A' ? this.equipeA : this.equipeB;
+      let recul = 0, sens = 0;
+      for (const j of eq) {
+        if (!sens && j.sensAttaque) sens = j.sensAttaque;
+        if (this._estLieAuRuck(j)) recul = Math.max(recul, (pt.x - j.x) * j.sensAttaque);
+      }
+      // Point sur ou derrière la ligne de but : la ligne de hors-jeu est la ligne de but (loi 15.4).
+      return Math.max(0, Math.min(LONGUEUR, pt.x - (sens || 1) * recul));
     }
     // GRATTAGE (loi 14 : après un plaquage, un joueur DEBOUT venu de son côté peut jouer le ballon ; loi 15 : une fois le ruck
     // FORMÉ, plus de mains). Un défenseur qui veut gratter met les mains sur le ballon s'il est debout, de son côté, au-dessus du
