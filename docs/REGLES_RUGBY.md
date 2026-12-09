@@ -148,6 +148,22 @@ Implémenté (`Referee.horsJeuRuck`, `_tickRuck`) :
   pas formé, ou se lier et pousser en contre-ruck (loi 15.10) ; le moteur refuse
   la liaison d'un joueur couché ou pas encore relevé, du mauvais côté ou devant
   la ligne de son camp, et résout la poussée d'après les seuls corps liés.
+  Le contre-ruck est un but distinct (COUNTER_RUCK, action BIND_RUCK) : un
+  défenseur le choisit quand, à ses yeux, un attaquant est lié au-dessus du
+  ballon et que les corps de son camp qu'il voit liés ou arrivant avant que sa
+  liaison soit faite, lui compris, pèsent plus que ceux de l'attaque.
+- ✅ GOAP : forces du ruck. Seuls pèsent les joueurs réellement engagés
+  au-dessus du ballon, quel que soit leur numéro : liés, ou gratteur debout les
+  mains sur le ballon. Un avant proche mais non engagé ne pèse plus (LEGACY :
+  inchangé, avants à moins de 8 m). Le moteur garde le bilan de chaque
+  résolution (`_bilanRuck` : liés de chaque camp, contribution de chacun,
+  probabilité et tirage du contre-ruck, issue).
+- ✅ GOAP : ruck formé au sens de la loi 15.2 (`_ruckFormeLoi`) : un attaquant
+  lié au-dessus du ballon ET un défenseur debout au contact (lié, ou mains sur
+  le ballon). La phase interne `RUCK`, ouverte dès le plaquage, ne vaut pas
+  formation. Les mains restent interdites à un défenseur qui arrive sur un
+  attaquant déjà lié : son propre contact forme le ruck (15.11). Le gratteur
+  arrivé avant la formation peut continuer.
 - ✅ Joueurs hors-jeu doivent se replier vers la zone onside (au-delà du
   ruck, côté de leur propre en-but) ; délai de grâce avant sanction
   (`delaiGrace`), pour laisser un temps de réaction réaliste avant de

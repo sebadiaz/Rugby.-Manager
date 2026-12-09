@@ -100,6 +100,7 @@ Un but est une condition du monde. Les poids ci-dessous sont **des exemples de p
 | G49 | `ABORT_CONFLICTING_SCRUM_PICK` | 9 évite de ramasser après avoir entendu le départ réel du 8, puis choisit un autre but | 9 proche de la mêlée |
 | G50 | `RETURN_HOOKER_AS_RECEIVER` | talonneur après sa touche redevient receveur ou soutien dans la phase suivante | 2, 9 ou partenaires |
 | G51 | `EXPLOIT_BLIND_SIDE_IF_AVAILABLE` | joueur trouve et exploite le petit côté sans obligation liée à la largeur nominale | 9/10/8/ailier selon phase |
+| G52 | `COUNTER_RUCK` | défenseur debout, venu de son côté, qui se lie au ruck FORMÉ (`SELF_BOUND`, A05 `BIND_RUCK`) quand les corps qu'il voit engagés de son camp, lui compris, pèsent plus que ceux de l'attaque ; le moteur résout la poussée avec les seuls joueurs liés (loi 15.10, BUG-RM-023) | tout défenseur selon gabarit et lecture |
 
 **Ajout issu des matchs étudiés le 8/11/2026 :** G36–G43 et A37–A50 proviennent des situations observées dans `11_MATCHS_REELS_ET_PRISES_DE_DECISION.md`. Ils sont **spécifiés, non implémentés** ; chaque agent calcule lui-même ses intentions. Le catalogue possède désormais **51 buts distincts et 66 actions candidates**. Les observations ne révèlent pas les conversations réelles des joueurs.
 

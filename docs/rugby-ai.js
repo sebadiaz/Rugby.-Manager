@@ -745,7 +745,7 @@ const { GoalSelector } = require('./goal-selector.js');
 const { ActionExecutor } = require('./action-executor.js');
 const { planGoal, satisfies } = require('./goal-planner.js');
 const { factsFromBeliefs, buildPlannerActions, feasibleActions } = require('./action-cost.js');
-const { deriveSituation, profilePour, gesteAuSol } = require('./goals.js');
+const { deriveSituation, profilePour } = require('./goals.js');
 const { PAR_NOM } = require('./actions.js');
 const { individualPlacement } = require('./individual-placement.js');
 const { lirePorteur, lirePorteurParProjection, receveurPrefere } = require('./open-play.js');
@@ -761,14 +761,13 @@ const BUTS_PLANIFIABLES = Object.freeze({
   BECOME_ONSIDE: { SELF_ONSIDE: true },
   CONTEST_BREAKDOWN: { SELF_CONTESTING: true }, // gratter : avoir les mains sur le ballon (constat moteur)
   SECURE_RUCK: { SELF_BOUND: true }, // sécuriser = se lier au-dessus du ballon ; le sortir est le but DISTRIBUTE_BALL
+  COUNTER_RUCK: { SELF_BOUND: true }, // contre-ruck : se lier (BIND_RUCK) et pousser ; le moteur résout la poussée (loi 15.10)
   DISTRIBUTE_BALL: { DISTRIBUTED: true },
   SUPPORT_CARRIER: { SAFE_SUPPORT_LANE: true },
   BE_PASS_OPTION: { RECEIVER_OPEN: true },
   PREVENT_TRY: { TRY_PREVENTED: true },
   GAIN_TERRITORY: { BALL_IN_FLIGHT: true },
 });
-
-const CIBLE_CONTRE_RUCK = Object.freeze({ SELF_BOUND: true }); // contre-ruck : lié, il pousse (loi 15.10)
 
 // Appels que le joueur lance de lui-même selon son but (jamais un ordre).
 const PAROLES_PAR_BUT = Object.freeze({ SUPPORT_CARRIER: 'SUPPORT', CONTEST_AERIAL_BALL: 'MINE', PREVENT_TRY: 'COVER' });
@@ -829,17 +828,9 @@ class GoalBasedRugbyAgent {
     return this.extraFacts ? Object.assign({}, f, this.extraFacts(beliefs, f)) : f;
   }
 
-  // Condition de succès du but courant. CONTESTER AU SOL a deux gestes légaux (loi 15) : gratter (mains sur le ballon) tant
-  // que le ruck n'est pas formé, ou se lier et pousser (contre-ruck) ensuite ; c'est MA lecture du ruck qui dit lequel.
-  _cible(sit) {
-    if (this.goal === 'CONTEST_BREAKDOWN' && sit && gesteAuSol(sit) === 'POUSSER') return CIBLE_CONTRE_RUCK;
-    return BUTS_PLANIFIABLES[this.goal];
-  }
-
   _planifier(beliefs, sit, raison) {
     const t = beliefs.t;
-    const cible = this._cible(sit);
-    this.cibleCourante = cible || null;
+    const cible = BUTS_PLANIFIABLES[this.goal];
     if (!cible) { this.plan = null; return false; }
     const faits = this._faits(beliefs, sit);
     const base = Object.assign({}, faits);
@@ -964,11 +955,6 @@ class GoalBasedRugbyAgent {
     const but = choix.goal;
     const butChange = but !== this.goal;
     this.goal = but;
-    // Même but, autre geste (le ruck s'est formé pendant que je venais gratter) : l'ancien plan ne mène plus au but.
-    if (!butChange && this.plan && this.cibleCourante && this._cible(sit) !== this.cibleCourante) {
-      if (this.executor.busy) { for (const e of this.executor.cancel(state, 'GOAL_CHANGED').events) this.events.push(e); this._intent = null; }
-      this.plan = null;
-    }
     if (butChange) {
       // Un plaquage engagé n'est pas lâché parce que le but défensif change de nom (DEFEND <-> PREVENT_TRY...) :
       // seuls un but de sécurité personnelle ou la fin de la possession adverse l'interrompent.
@@ -1605,6 +1591,7 @@ module.exports = { GoalSelector };
 const { CALLS } = require('./local-communication.js');
 const { vitesseMs } = require('./projection.js');
 const { facteur, C_GRATTAGE } = require('./aptitudes.js');
+const { PAR_NOM: ACTIONS_PAR_NOM } = require('./actions.js');
 
 const REGROUPEMENTS = new Set(['RUCK', 'MAUL', 'MELEE']);
 const TOLERANCE_LIGNE = 0.3;
@@ -1774,7 +1761,8 @@ function deriveSituation(b) {
         if (m.available === false || m.recovery) continue;
         const p = m.lastSeen, d = dist(p, pt);
         if ((p.x - pt.x) * sensG > 0.3) continue; // du mauvais côté : il doit d'abord revenir
-        if (m.lie || d <= 1.5) { engages++; corpsEng.push(masseDe(m)); if (m.lie) forme = true; continue; }
+        // Engagé = lié ou au-dessus du ballon ; mais seul un corps LIÉ pousse (le 9 debout à la base ne pousse pas).
+        if (m.lie || d <= 1.5) { engages++; if (m.lie) { corpsEng.push(masseDe(m)); forme = true; } continue; }
         const vers = d > 0 ? ((m.vx || 0) * (pt.x - p.x) + (m.vy || 0) * (pt.y - p.y)) / d : 0;
         if (vers < 1) continue; // il ne vient pas vers le ballon
         const v = vit(m);
@@ -1788,12 +1776,15 @@ function deriveSituation(b) {
     const miens = lire(b.teammates, sens, true), leurs = lire(b.opponents, advSens, false);
     const monTempsS = (maVitesse ? Math.max(0, distBalle - 0.6) / maVitesse : distBalle) + (self.releve || 0);
     const att = maPoss ? miens : leurs, def = maPoss ? leurs : miens;
-    // Les corps qui seront au ruck quand j'y serai (engagés, ou arrivés avant moi d'après ce que je vois), de chaque côté.
-    const avantMoi = (g) => g.corpsEng.concat(g.corpsArr.filter((c) => c.ts <= monTempsS).map((c) => c.masse));
+    // Les corps qui pousseront avec ou contre moi d'après ce que je vois, de chaque côté : liés, ou en route vers le ballon et
+    // arrivés avant que MA liaison soit faite (mon temps d'arrivée + la durée du geste BIND_RUCK du catalogue d'actions) :
+    // un soutien qui me suit de peu pousse aussi ; un partenaire qui revient de 25 m, non.
+    const horizonS = monTempsS + ((ACTIONS_PAR_NOM.BIND_RUCK && ACTIONS_PAR_NOM.BIND_RUCK.base.fixed) || 0);
+    const enPoussee = (g) => g.corpsEng.concat(g.corpsArr.filter((c) => c.ts <= horizonS).map((c) => c.masse));
     const moiAuRuck = self.lie || distBalle <= 1.5;
     ruckLu = { attEngages: att.engages, attArrivent: att.arrivent, attPremierS: att.premierS, defEngages: def.engages,
       defArrivent: def.arrivent, forme: att.forme, monTempsS, defLie: def.forme,
-      corpsAtt: avantMoi(att), corpsDef: avantMoi(def), maMasse: self.car && typeof self.car.masse === 'number' ? self.car.masse : null, moiAuRuck };
+      corpsAtt: enPoussee(att), corpsDef: enPoussee(def), maMasse: self.car && typeof self.car.masse === 'number' ? self.car.masse : null, moiAuRuck };
   }
   const finDeMatch = b.t > 4800 * 0.8;
   return { t: b.t, numero: b.agent.numero, team, sens, phase, ball, maPoss, advPoss, pt, onside, distBalle, aLeBallon, danger,
@@ -1884,17 +1875,20 @@ const GOALS = Object.freeze([
   // CONTESTER AU SOL (jackal avant la formation, contre-ruck en poussant ensuite : tous deux légaux, loi 15 ; c'est le moteur
   // qui tranche) : le risque grandit avec le nombre d'attaquants que JE vois autour du ballon sans partenaire pour les
   // contrebalancer, et je renonce quand il devient trop grand (pénalité ou déblayage presque sûrs). `p.contest` porte mon grattage.
-  G('CONTEST_BREAKDOWN', 'OPPORTUNITY', (s) => s.phase === 'RUCK' && s.advPoss && s.available && s.onside && risqueContestation(s) < 3,
+  G('CONTEST_BREAKDOWN', 'OPPORTUNITY', (s) => s.phase === 'RUCK' && s.advPoss && s.available && s.onside && risqueContestation(s) < 3
+      && gesteAuSol(s) === 'GRATTER', // ruck formé à mes yeux sans mes mains dessus : plus de grattage (loi 15), cf. COUNTER_RUCK
     // Ballon EXPOSÉ que je peux atteindre avant le soutien adverse (BUG-RM-022), ou mains déjà dessus : l'occasion se pèse
     // à MON grattage (fGrattage, mes caractéristiques), quel que soit mon poste. Poids 60 : hypothèse d'ingénierie.
-    // Ruck FORMÉ sans mes mains dessus (BUG-RM-023) : seul reste le contre-ruck. Son intérêt se pèse à mon goût du
-    // regroupement (p.ruck, déformé par mon déblayage) et à l'avantage de poussée que JE vois (gabarits). Sans avantage,
-    // DEFEND (garder le bord, rester dans la ligne) l'emporte ; aucun quota, aucun numéro. Poids 32 et 60 : hypothèses.
-    // (Pour pousser, les partenaires plus près et les attaquants en face sont déjà dans l'avantage : pas comptés deux fois.)
-    (s, p) => (gesteAuSol(s) === 'POUSSER'
-      ? 32 * p.ruck + 60 * avantageContreRuck(s)
-      : 62 * p.contest + 60 * (s.gratte ? 1 : ballonExpose(s)) * (s.fGrattage ?? 1)
-        - 18 * Math.min(2, s.partenairesPlusPres) - 14 * risqueContestation(s)) - 20 * p.fatigue),
+    (s, p) => 62 * p.contest + 60 * (s.gratte ? 1 : ballonExpose(s)) * (s.fGrattage ?? 1)
+      - 18 * Math.min(2, s.partenairesPlusPres) - 14 * risqueContestation(s) - 20 * p.fatigue),
+  // CONTRE-RUCK (loi 15.10, BUG-RM-023) : un attaquant est au-dessus du ballon (à mes yeux) et je n'ai pas les mains dessus ;
+  // je peux me lier et pousser pour faire passer le ballon de notre côté. L'intérêt se pèse à mon goût du regroupement
+  // (p.ruck, déformé par mon déblayage) et à l'avantage de poussée que JE vois (gabarits des corps liés, ou qui arrivent
+  // avant que ma liaison soit faite, de chaque côté). Sans avantage, DEFEND (garder le bord, rester dans la ligne) l'emporte. Aucun numéro, aucun
+  // quota : chacun pèse seul. Poids 32 et 60 : hypothèses d'ingénierie. Le moteur juge la liaison et résout la poussée.
+  G('COUNTER_RUCK', 'OPPORTUNITY', (s) => s.phase === 'RUCK' && s.advPoss && s.available && s.onside && !s.gratte
+      && !!s.ruckLu && gesteAuSol(s) === 'POUSSER', // un attaquant lié au-dessus du ballon à mes yeux ; sinon, c'est le grattage
+    (s, p) => 32 * p.ruck + 60 * avantageContreRuck(s) - 20 * p.fatigue),
   // SÉCURISER LE RUCK : seulement si mon arrivée est utile. Un ruck que JE vois déjà tenu (au moins deux partenaires de plus
   // que de défenseurs engagés) ne m'attire presque plus : je reste disponible pour la phase suivante.
   G('SECURE_RUCK', 'COMMIT', (s) => s.phase === 'RUCK' && s.maPoss && s.available && s.onside,

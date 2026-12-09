@@ -25,7 +25,7 @@ const { GoalSelector } = require('./goal-selector.js');
 const { ActionExecutor } = require('./action-executor.js');
 const { planGoal, satisfies } = require('./goal-planner.js');
 const { factsFromBeliefs, buildPlannerActions, feasibleActions } = require('./action-cost.js');
-const { deriveSituation, profilePour, gesteAuSol } = require('./goals.js');
+const { deriveSituation, profilePour } = require('./goals.js');
 const { PAR_NOM } = require('./actions.js');
 const { individualPlacement } = require('./individual-placement.js');
 const { lirePorteur, lirePorteurParProjection, receveurPrefere } = require('./open-play.js');
@@ -41,14 +41,13 @@ const BUTS_PLANIFIABLES = Object.freeze({
   BECOME_ONSIDE: { SELF_ONSIDE: true },
   CONTEST_BREAKDOWN: { SELF_CONTESTING: true }, // gratter : avoir les mains sur le ballon (constat moteur)
   SECURE_RUCK: { SELF_BOUND: true }, // sécuriser = se lier au-dessus du ballon ; le sortir est le but DISTRIBUTE_BALL
+  COUNTER_RUCK: { SELF_BOUND: true }, // contre-ruck : se lier (BIND_RUCK) et pousser ; le moteur résout la poussée (loi 15.10)
   DISTRIBUTE_BALL: { DISTRIBUTED: true },
   SUPPORT_CARRIER: { SAFE_SUPPORT_LANE: true },
   BE_PASS_OPTION: { RECEIVER_OPEN: true },
   PREVENT_TRY: { TRY_PREVENTED: true },
   GAIN_TERRITORY: { BALL_IN_FLIGHT: true },
 });
-
-const CIBLE_CONTRE_RUCK = Object.freeze({ SELF_BOUND: true }); // contre-ruck : lié, il pousse (loi 15.10)
 
 // Appels que le joueur lance de lui-même selon son but (jamais un ordre).
 const PAROLES_PAR_BUT = Object.freeze({ SUPPORT_CARRIER: 'SUPPORT', CONTEST_AERIAL_BALL: 'MINE', PREVENT_TRY: 'COVER' });
@@ -109,17 +108,9 @@ class GoalBasedRugbyAgent {
     return this.extraFacts ? Object.assign({}, f, this.extraFacts(beliefs, f)) : f;
   }
 
-  // Condition de succès du but courant. CONTESTER AU SOL a deux gestes légaux (loi 15) : gratter (mains sur le ballon) tant
-  // que le ruck n'est pas formé, ou se lier et pousser (contre-ruck) ensuite ; c'est MA lecture du ruck qui dit lequel.
-  _cible(sit) {
-    if (this.goal === 'CONTEST_BREAKDOWN' && sit && gesteAuSol(sit) === 'POUSSER') return CIBLE_CONTRE_RUCK;
-    return BUTS_PLANIFIABLES[this.goal];
-  }
-
   _planifier(beliefs, sit, raison) {
     const t = beliefs.t;
-    const cible = this._cible(sit);
-    this.cibleCourante = cible || null;
+    const cible = BUTS_PLANIFIABLES[this.goal];
     if (!cible) { this.plan = null; return false; }
     const faits = this._faits(beliefs, sit);
     const base = Object.assign({}, faits);
@@ -244,11 +235,6 @@ class GoalBasedRugbyAgent {
     const but = choix.goal;
     const butChange = but !== this.goal;
     this.goal = but;
-    // Même but, autre geste (le ruck s'est formé pendant que je venais gratter) : l'ancien plan ne mène plus au but.
-    if (!butChange && this.plan && this.cibleCourante && this._cible(sit) !== this.cibleCourante) {
-      if (this.executor.busy) { for (const e of this.executor.cancel(state, 'GOAL_CHANGED').events) this.events.push(e); this._intent = null; }
-      this.plan = null;
-    }
     if (butChange) {
       // Un plaquage engagé n'est pas lâché parce que le but défensif change de nom (DEFEND <-> PREVENT_TRY...) :
       // seuls un but de sécurité personnelle ou la fin de la possession adverse l'interrompent.

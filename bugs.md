@@ -161,6 +161,107 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
     - **Diagnostic (graine 9, patch final).** Sur les 11 relayeurs plaqués, aucun ne l'est par un défenseur qui était lié au ruck précédent. Dans 9 cas sur 11, aucun défenseur n'était lié à ce ruck : le plaqueur est un défenseur non lié, resté au ras de la ligne du ballon. La ligne ne recule que dans les rucks avec liaison (environ 1 sur 5), donc la liaison seule ne libère pas le relayeur.
     - **Non élucidé.** Il reste à établir pourquoi les injouables et les relayeurs plaqués augmentent en moyenne. Une version intermédiaire, avec la ligne 15.4 appliquée aussi à l'attaque, faisait ramasser des avants à la place du 9 ; elle a été retirée.
     - **Écart d'essais.** La baisse des essais (8,1 → 6,2) est un effet mesuré, pas un objectif. Elle n'est pas significative au vu de la dispersion entre graines.
+- **Quatrième essai (9 décembre 2026) : pousser quand c'est utile, poussée réelle prouvée. Branche `claude/sharp-faraday-2c0k9h`, NON fusionné.** Objectif : non pas plus de joueurs « liés », mais un défenseur qui choisit de pousser quand c'est utile, et une poussée qui a un effet réel. Portée de plaquage, temps d'indisponibilité et LEGACY inchangés.
+  - **Point de départ vérifié (main `1136e79`, graine 9, pas de 0,1 s).** Aucun défenseur lié sur les 17 premières sorties de ruck, aucune demande de liaison défensive. Deux défauts du troisième essai sont corrigés :
+    - la liaison défensive passait par CONTEST_BREAKDOWN, un but de grattage ;
+    - le moteur comptait dans la force du ruck tout avant numéroté de 1 à 8 à moins de 8 m, lié ou non. Un turnover ne prouvait donc pas qu'une poussée avait pesé.
+  - **Agent.**
+    - **Nouveau but `COUNTER_RUCK` (G52), réalisé par `BIND_RUCK`.** `SECURE_RUCK` reste réservé à l'équipe en possession. Le but est applicable quand, à ses yeux, un attaquant est lié au-dessus du ballon et que le défenseur n'a pas les mains dessus. Sa priorité vaut 32 × goût du regroupement + 60 × avantage de poussée **perçu** (poids : hypothèses). DEFEND reste en concurrence.
+    - **Avantage perçu.** Il compare les masses vues des corps liés, ou arrivant avant que sa propre liaison soit faite. L'horizon vaut son temps d'arrivée plus la durée du geste `BIND_RUCK` du catalogue d'actions (0,8 s, la même pour tous : hypothèse d'ingénierie, le moteur lie le joueur dès son arrivée). Un joueur debout près du ballon mais non lié (le 9 à la base) ne pousse pas.
+    - **Grattage.** `CONTEST_BREAKDOWN` ne vise plus que le grattage : ballon exposé, ruck non formé à ses yeux, ou mains déjà posées. Sa formule d'origine est rétablie.
+  - **Moteur (GOAP seulement).**
+    - **Force du ruck.** Seuls pèsent les joueurs réellement engagés au-dessus du ballon, quel que soit leur numéro : liés, ou gratteur debout les mains sur le ballon.
+    - **Bilan de résolution (`_bilanRuck`).** Le moteur garde, pour chaque ruck résolu :
+      - les liés de chaque camp ;
+      - la contribution de chacun ;
+      - la probabilité et le tirage du contre-ruck ;
+      - l'issue : conservé, grattage, contre-ruck ou injouable.
+    - **Tirage isolé (`_tirageContreRuck`).** Le tirage du contre-ruck est séparé des autres tirages, ce qui permet aux tests de le fixer.
+    - **Formation au sens de la loi 15.2 (`_ruckFormeLoi`).** Le ruck est formé quand un attaquant est lié ET un défenseur debout au contact ; la phase interne `RUCK` ne suffit pas.
+  - **Lois 14 et 15.** Ruck formé (15.2) : il faut un joueur de chaque camp ; la phase interne et la seule liaison d'un attaquant ne suffisent pas. Le défenseur qui arrive sur un attaquant déjà lié forme le ruck par son propre contact, donc pas de mains (15.11). Le gratteur arrivé avant la formation peut continuer. Contre-ruck par la poussée : loi 15.10. Entrée debout : 15.5. Ligne : 15.4, côté défense seulement (limite de géométrie déjà documentée).
+  - **Preuve contrôlée (`server/test-v4-contre-ruck.js`, 21 sur 21 ; miroir A/B, 6 graines chacune).** Deux scènes de même géométrie au point de contact :
+    - l'attaquant X (90 kg) lié au-dessus du ballon, avec le 9 à la base ;
+    - le défenseur P (110 kg) déjà lié ;
+    - le sujet S (112 kg) debout, de son côté, à 1,6 m.
+
+    Seul change le soutien attaquant Y (118 kg, à 4 m). Toute la chaîne est tracée.
+    - **Scène POUSSE, Y au sol.** S lit un avantage de 0,42 à 0,64 et choisit COUNTER_RUCK. Il exécute BIND_RUCK, transmet l'intention `lier`, et le moteur accepte la liaison. Sa force entre dans le bilan.
+      - **Effet contrefactuel :** au même tirage, fixé entre la probabilité sans lui et la probabilité avec lui, le ballon change de camp seulement parce qu'il a poussé. Par exemple, P seul donne 0,50 et P + S donnent 0,72. Résultat : 6 sur 6 dans chaque miroir.
+    - **Scène GARDE, Y court vers le ballon.** S voit l'avantage baisser (même graine) et choisit DEFEND : aucune intention de liaison, aucune contribution à la poussée, pas de contre-ruck. Résultat : 6 sur 6 dans chaque miroir.
+    - **Tests séparés pour la formation du ruck :**
+      - ballon exposé : mains légales ;
+      - le gratteur seul ne forme pas le ruck ;
+      - attaquant seul lié : pas de ruck ;
+      - ruck formé : un joueur de chaque camp.
+    - **Sur main `1136e79`, le test échoue (6 sur 21) pour la raison attendue.** Scène POUSSE : « but choisi : COUNTER_RUCK ; obtenu DEFEND ». Scène GARDE : le moteur ne rend aucun compte des poussées, et un avant non lié y pèse.
+  - **Cas historiques de la graine 9.** Rejoués depuis la photo prise sur `da56e56` : le déroulé est identique sur main et avec le patch.
+    - **24:23.** Ballon exposé environ 3 s. B13 choisit DEFEND (choix de grattage pondéré, inchangé). Quand A7 se lie, B8 voit trois attaquants : avantage nul, il garde. A9 sort à +3,8 s.
+    - **30:19.** B12 gratte sans turnover. Au ruck suivant (+5,4 s), B4 (0,68 m) et B12 voient A6 lié et A7 arriver : avantage nul, ils défendent.
+
+    Dans le match complet, les deux chronos ne montrent plus ces phases, sur main comme sur le patch. Les 17 premières sorties de la graine 9 restent sans liaison défensive : aucune n'offrait d'avantage de poussée.
+  - **Dix matchs complets** : avant = main `1136e79`, après = patch. 80 min, pas de 0,1 s, GOAP, graines 1 à 10, réglages identiques. « Poussée effective » = ruck où un défenseur lié figure dans les contributions de force du bilan moteur.
+
+    | Graine | Rucks avec liaison défensive | dont poussée effective | Grattages réussis | Contre-rucks gagnés | Ballons injouables | Relayeurs plaqués avant leur 1re action | Essais |
+    |---|---|---|---|---|---|---|---|
+    | 1 | 0 → 4 | 0 → 4 | 7 → 5 | 0 → 1 | 3 → 4 | 12 → 14 | 9 → 3 |
+    | 2 | 0 → 5 | 0 → 5 | 5 → 11 | 0 → 2 | 5 → 5 | 23 → 23 | 10 → 5 |
+    | 3 | 0 → 3 | 0 → 3 | 5 → 3 | 0 → 0 | 2 → 4 | 38 → 24 | 9 → 11 |
+    | 4 | 0 → 7 | 0 → 7 | 4 → 8 | 0 → 1 | 6 → 6 | 24 → 25 | 8 → 6 |
+    | 5 | 0 → 4 | 0 → 4 | 6 → 6 | 0 → 1 | 3 → 2 | 27 → 25 | 8 → 7 |
+    | 6 | 0 → 8 | 0 → 6 | 6 → 8 | 0 → 2 | 5 → 3 | 24 → 21 | 10 → 6 |
+    | 7 | 0 → 7 | 0 → 7 | 8 → 8 | 0 → 2 | 6 → 6 | 38 → 36 | 11 → 6 |
+    | 8 | 0 → 7 | 0 → 7 | 7 → 4 | 0 → 1 | 12 → 3 | 22 → 15 | 4 → 3 |
+    | 9 | 0 → 7 | 0 → 6 | 3 → 3 | 0 → 1 | 1 → 3 | 6 → 7 | 4 → 9 |
+    | 10 | 0 → 6 | 0 → 4 | 6 → 3 | 0 → 0 | 5 → 3 | 24 → 32 | 4 → 5 |
+    | **Moyenne** | **0 → 5,8** | **0 → 5,3** | **5,7 → 5,9** | **0 → 1,1** | **4,8 → 3,9** | **23,8 → 22,2** | **7,7 → 6,1** |
+
+    - **Autres moyennes :** rucks 205,5 → 186,8 ; sorties 189,2 → 170,6 ; plaquages 240,3 → 222,5 ; pénalités de ruck 16,6 → 18,4.
+    - **Écarts appariés (± 2 erreurs types) :** essais −1,6 ± 2,2 ; relayeurs plaqués −1,6 ± 3,7 ; injouables −0,9 ± 2,0 ; grattages +0,2 ± 1,9. Aucun n'est établi sur 10 matchs.
+    - Le troisième essai liait 35 défenseurs par match, en majorité sans effet. Celui-ci en lie 5,8, presque toujours (5,3) avec une contribution réelle. Les 11 contre-rucks gagnés n'existent que par des défenseurs liés : sans liaison défensive, le moteur ne fait aucun tirage.
+  - **Tests de non-régression.** Tous passent :
+
+    | Test | Résultat |
+    |---|---|
+    | `test-v4-contre-ruck` | 21/21 |
+    | `test-v4-grattage` | 7/7 |
+    | `test-v4-liaison-ruck` | 4/4 |
+    | `test-v4-ruck-release` | 90 sorties, seuil 80 (main 86) ; il échouait au troisième essai |
+    | `test-v4-goals` | OK |
+    | `test-v4-troisiemes-lignes` | OK |
+    | `test-v4-personnalite` | OK |
+    | `test-v4-agent-controller` | OK |
+    | `test-v4-goals-actions-doc` | 52 buts |
+    | `test-v4-browser-bundle` | OK |
+    | `test-v4-top14-micro-actions` | OK |
+
+    - **Mesure de `test-v4-troisiemes-lignes` corrigée.** La tendance « bons gratteurs » compte désormais les ballons gagnés **au ruck**, comme le dit son intitulé ; le seuil n'est pas touché. Elle comptait tous les turnovers, dont les touches volées, qui dépendent du seul déroulé : 10 contre 2 sur ce banc. Mesure au ruck : 9 contre 1 grattages.
+  - **Commandes reproductibles.**
+    - Tests : `node server/test-v4-contre-ruck.js`.
+    - Mesure d'un match : `node server/mesure-bug-rm-023.js match <graine> 4800`.
+    - Version avant : `git worktree add /tmp/avant 1136e79`, puis la même commande avec `R=/tmp/avant/engine/`.
+    - Rejeux historiques :
+      1. Photo sur `da56e56` : `R=<da56e56>/engine/ node server/mesure-bug-rm-023.js photo /tmp/photo9.json`.
+      2. Rejeu de 24:23 : `node server/mesure-bug-rm-023.js rejeu /tmp/photo9.json 1463.4 B13`.
+      3. Rejeu de 30:19 : `node server/mesure-bug-rm-023.js rejeu /tmp/photo9.json 1819 B11`.
+  - **Limites.**
+    - L'horizon d'arrivée et les poids (32, 60) sont des hypothèses d'ingénierie.
+    - La vitesse perçue d'un joueur vient de son orientation, avec le délai de perception : un soutien qui vient de changer de direction peut être mal lu.
+    - Le contre-ruck se tranche en une fois à la sortie du ruck : il n'y a pas de poussée progressive du ballon.
+    - La ligne 15.4 n'est toujours pas appliquée à l'attaque (géométrie du ballon).
+    - Le moteur entre en phase `RUCK` dès le plaquage ; seul `_ruckFormeLoi` dit la formation au sens de la loi.
+    - Rucks et sorties baissent d'environ 9 %, et les pénalités de ruck montent un peu ; l'effet n'est pas établi sur 10 matchs.
+    - **Après l'arbitrage (validé avec réserves).** Deux écarts ont été corrigés :
+      - `_ruckFormeLoi` suit désormais 15.2 : un défenseur debout au contact suffit, lié ou non (E1) ;
+      - il n'y a plus de tirage de contre-ruck sans attaquant lié, un cas jamais observé (E2).
+
+      Deux écarts restent dans l'ancien code et ne sont pas traités ici :
+      - `forceMaul` lit encore le numéro quand la masse manque (E3) ;
+      - les commentaires de `_tickRuck` citent d'anciens numéros de loi : 15.12, 15.9 et 15.16, au lieu de 15.11, 15.6 et 15.19 (E5).
+
+      `test-invariants` est à relancer en entier avant toute fusion.
+  - **Verdict.**
+    - **Le contre-ruck est démontré.** Le défenseur choisit de pousser quand c'est utile, la liaison est légale, et la poussée a un effet réel prouvé par le contrefactuel.
+    - **BUG-RM-023 reste ouvert.** Ses critères d'acceptation, indisponibilité de 4 s pour tous à 6 m et portée de plaquage, ne sont pas traités : la demande l'interdisait ici. Les relayeurs plaqués avant leur première action (22,2 par match) ne reculent pas de façon établie.
 
 **Acceptation.**
 - Seuls les joueurs engagés se dégagent du ruck, en un temps tiré de LEURS caractéristiques.
@@ -229,7 +330,7 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
   - légalité ;
   - LEGACY.
 - **Mesure (6 matchs GOAP complets).** Turnovers 10,7 → 13,8 par match, dans le repère de 12 à 18. Les autres valeurs sont stables : points 37, essais 4,3, rucks 249, pénalités 22,7, mêlées 17,5.
-- **Reste à traiter :** le contre-ruck en poussant d'un défenseur lié, et la relecture des deux séquences de la graine 9 (24:23 et 30:19). Les deux sont traités dans le troisième essai de BUG-RM-023, sur une branche non fusionnée.
+- **Reste à traiter :** le contre-ruck en poussant d'un défenseur lié, et la relecture des deux séquences de la graine 9 (24:23 et 30:19). Les deux sont traités dans les troisième et quatrième essais de BUG-RM-023 (contre-ruck démontré au quatrième), sur une branche non fusionnée.
 
 ### [x] QA-RM-012 — Les compteurs de voisinage sont présentés aux agents comme des joueurs engagés — P2
 

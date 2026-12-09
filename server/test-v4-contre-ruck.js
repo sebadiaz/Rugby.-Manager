@@ -1,14 +1,20 @@
-// BUG-RM-023 — Contre-ruck CHOISI par le défenseur (loi 15) et ligne de hors-jeu du ruck (loi 15.4), en vrai moteur GOAP.
+// BUG-RM-023 — Contre-ruck CHOISI par le défenseur (loi 15.10) et ligne de hors-jeu du ruck (loi 15.4), en vrai moteur GOAP.
 // Le défenseur perçoit le ruck (qui est lié, qui arrive, leurs gabarits) et choisit seul : gratter un ballon exposé (mains,
-// avant la formation, une fois relevé), se lier et pousser quand il voit l'avantage, ou garder le bord / rester dans la
-// ligne. Le moteur vérifie la légalité (côté, debout, distance, ruck formé) et résout le geste ; aucun numéro, aucun quota.
+// avant la formation, une fois relevé), se lier et pousser (but COUNTER_RUCK, action BIND_RUCK) quand il voit que sa poussée
+// peut l'emporter, ou garder le bord. Le moteur vérifie la légalité (côté, debout, distance, ruck formé) et résout la poussée
+// avec les seuls joueurs LIÉS ; aucun numéro, aucun quota, aucun turnover écrit par l'agent.
+// Preuve principale : deux scènes de même géométrie au point de contact, un seul élément perceptible change (le soutien
+// attaquant se relève, ou court vers le ballon) ; chaîne tracée perception → but → action → intention « lier » → acceptation
+// moteur → contribution à la poussée (bilan moteur) → effet sur le ballon (contrefactuel : même tirage, sans sa poussée).
 // Chaque scène part d'un ruck réel (match GOAP), dont on modifie positions et états ; miroir A/B systématique.
 // Usage : node server/test-v4-contre-ruck.js
 'use strict';
 const assert = require('assert');
 const { MatchEngine, Referee } = require('../engine/rugby-engine.js');
 const { configGOAP } = require('../engine/ai/goap-mode.js');
-const { ligneHorsJeuRuck, deriveSituation } = require('../engine/ai/goals.js');
+const { ligneHorsJeuRuck, deriveSituation, avantageContreRuck } = require('../engine/ai/goals.js');
+// Lecture de l'avantage de poussée par le joueur (absente sur main : NaN, pour que le test échoue sur le COMPORTEMENT).
+const lireAvantage = (sit) => (typeof avantageContreRuck === 'function' ? avantageContreRuck(sit) : NaN);
 
 let nb = 0, echecs = 0;
 function test(nom, fn) {
@@ -38,8 +44,11 @@ function scene(m, att, def) {
     if (j === m.porteur) continue;
     Object.assign(j, { vitesseCourante: 0, _lieRuck: null, _lie: false, _conteste: null, _gratte: false, _plongeon: null, auSol: 0,
       solVisuel: 0, sinBin: 0, horsJeuKick: 0, ruckRecovery: 0, missCooldown: 0, fixeCooldown: 0 });
-    j.x = Math.max(1, Math.min(99, pt.x - sensDe(j.team) * 25)); j.y = 5 + (j.numero * 4) % 60;
+    // Loin du point de contact (près de la ligne de but, le recul de 25 m est borné : on les écarte alors sur l'autre touche).
+    j.x = Math.max(1, Math.min(99, pt.x - sensDe(j.team) * 25)); j.y = (pt.y > 35 ? 2 : 52) + (j.numero * 3) % 16;
   }
+  // Tout le monde a été déplacé : les souvenirs d'avant la scène (positions vues) n'ont plus cours.
+  for (const ag of m._pilote.agents) { ag.context.mem = { ball: null, teammates: {}, opponents: {}, phase: null, possession: null, score: null, ruck: null }; ag.context.lastObsT = null; }
   const pris = new Set();
   const poser = (team, spec) => {
     // Le plaqué (au sol, porteur) reste où il est : s'il porte le numéro demandé, un coéquipier libre prend sa place dans la
@@ -55,6 +64,8 @@ function scene(m, att, def) {
     if (spec.grattage !== undefined) j.car.grattage = spec.grattage;
     if (spec.solVisuel) j.solVisuel = spec.solVisuel;
     if (spec.auSol) j.auSol = spec.auSol;
+    if (spec.recuperation) j.ruckRecovery = spec.recuperation; // il se relève : indisponible, il ne vient pas encore
+    if (spec.sprint) { j.vitesseCourante = spec.sprint; j.orientation = Math.atan2(pt.y - j.y, pt.x - j.x); } // court vers le ballon
     if (spec.lie) { assert.ok(m._lierAuRuck(j), 'liaison de mise en place acceptée'); j._lie = true; }
     return j;
   };
@@ -114,22 +125,122 @@ for (const def of ['A', 'B']) {
     }
   });
 
-  test(`[${def} défend] avantage de poussée vu : un défenseur choisit de se lier et pousse ; le moteur résout le contre-ruck`, () => {
-    let lies = 0, contres = 0, mains = 0;
-    for (const seed of [3, 5, 7, 11, 13, 17]) {
-      const m = debutRuck(seed, def);
-      // Un attaquant léger lié seul, son soutien loin ; deux défenseurs lourds debout, de leur côté, à 1,2 et 1,8 m.
-      const s = scene(m, [{ numero: 13, dx: 0.5, masse: 84, lie: true }, { numero: 4, dx: 15 }],
-        [{ numero: 4, dx: 1.2, dy: 0.4, masse: 118 }, { numero: 5, dx: 1.8, dy: -0.5, masse: 120 }]);
-      const r = jouer(m, s.def);
-      if (r.obs.some((o) => o.lie)) lies++;
-      if (r.obs.some((o) => o.gratte)) mains++;
-      if (r.contre) { contres++; assert.notStrictEqual(r.possApres, r.possAvant, 'contre-ruck gagné : changement de possession'); }
-      assert.ok(r.obs.every((o) => !o.lie || o.butALaLiaison === 'CONTEST_BREAKDOWN'), 'au moment de se lier, son but est CONTESTER (son choix)');
+  // SCÈNES EN MIROIR. Même géométrie au point de contact : l'attaquant X (90 kg) lié au-dessus du ballon, le 9 à la base,
+  // le défenseur P (110 kg) déjà lié, le sujet S (112 kg) debout de son côté à 1,6 m. Seul change le soutien attaquant Y
+  // (118 kg, à 4 m derrière le ballon) : il est AU SOL (déblayé, il ne viendra pas à temps) ou il COURT vers le ballon.
+  // Tirage de la poussée fixé à mi-chemin entre la probabilité SANS et AVEC la poussée de S : le ballon ne change de camp
+  // que si la poussée de S compte réellement (contrefactuel calculé sur les forces du moteur, pas sur une valeur supposée).
+  function sceneMiroir(seed, yCourt) {
+    const m = debutRuck(seed, def);
+    const s = scene(m,
+      [{ numero: 6, dx: 0.5, masse: 90, lie: true }, { numero: 9, dx: 1.6, dy: 1.5 },
+        yCourt ? { numero: 4, dx: 4.0, dy: 0.3, masse: 118, sprint: 7 } : { numero: 4, dx: 4.0, dy: 0.3, masse: 118, auSol: 8 }],
+      [{ numero: 4, dx: 0.5, dy: -0.5, masse: 110, lie: true }, { numero: 5, dx: 1.6, dy: 0.6, masse: 112 }]);
+    const S = s.def[1], ag = agentDe(m, S), idS = S.team + S.numero;
+    m.ruckDureeCible = 3; m._tirerFauteRuck = () => null;
+    let tirageFixe = null, pSans = null;
+    m._tirageContreRuck = () => {
+      const b = m._bilanRuck, fS = (b.forcesContre.find((c) => c.id === idS) || { f: 0 }).f;
+      pSans = Math.max(0, (b.fD - fS - b.fA) / (b.fD - fS + b.fA));
+      tirageFixe = fS ? (pSans + b.pContre) / 2 : 0.5;
+      return tirageFixe;
+    };
+    const tr = { avantage: null, but: null, actions: new Set(), intentionLier: false, accepte: false };
+    const pt = m.ruckPoint, possAvant = m.possession;
+    let n = 0;
+    while (m.phase === 'RUCK' && m.ruckPoint === pt && n++ < 80) {
+      m.tick(0.1);
+      // Joueur placé dans la scène : tant qu'il n'a pas encore lu ce ruck, il découvre la situation (pas d'engagement hérité).
+      if (!(ag._sit && ag._sit.ruckLu)) { ag.selector.current = null; ag.goal = null; continue; }
+      // Perception AU MOMENT de son premier choix sur ce ruck (ce qu'il voyait quand il a décidé).
+      if (!tr.but && ag.goal) { tr.but = ag.goal; tr.avantage = lireAvantage(ag._sit); }
+      if (ag.executor.current) tr.actions.add(ag.executor.current.name);
+      const it = m._intentionsAgents && m._intentionsAgents.get(idS);
+      if (it && it.lier) tr.intentionLier = true;
+      if (m._estLieAuRuck(S) && !tr.accepte) { tr.accepte = true; tr.butALaLiaison = ag.goal; }
     }
-    assert.ok(lies >= 4, `les défenseurs choisissent la liaison quand ils voient l'avantage (${lies}/6)`);
-    assert.strictEqual(mains, 0, 'aucune main sur le ballon une fois le ruck formé');
-    assert.ok(contres >= 1, `la poussée peut gagner le ballon (${contres}/6) : le moteur tranche, rien n'est forcé`);
+    const b = m._bilanRuck;
+    tr.butFinal = ag.goal; Object.assign(tr, { possAvant, possApres: m.possession });
+    tr.bilanDeCeRuck = !!(b && b.pt.x === pt.x && b.pt.y === pt.y);
+    tr.contribution = tr.bilanDeCeRuck ? (b.contributions.find((c) => c.id === idS) || null) : null;
+    Object.assign(tr, { bilan: b, pSans, tirageFixe, possAvant, possApres: m.possession, idS });
+    return tr;
+  }
+
+  const avantagePousse = new Map(); // graine -> avantage perçu dans la scène POUSSE (comparaison appariée)
+  test(`[${def} défend] scène POUSSE : le soutien adverse est au sol, S choisit de se lier et sa poussée fait tourner le ballon`, () => {
+    let ok = 0;
+    const seeds = [3, 5, 7, 11, 13, 17];
+    for (const seed of seeds) {
+      const tr = sceneMiroir(seed, false);
+      avantagePousse.set(seed, tr.avantage);
+      assert.strictEqual(tr.but, 'COUNTER_RUCK', `but choisi : COUNTER_RUCK (son choix, rien ne le lui impose) ; obtenu ${tr.but}`);
+      assert.ok(tr.actions.has('BIND_RUCK'), 'action BIND_RUCK');
+      assert.ok(tr.intentionLier, 'intention « lier » transmise au moteur');
+      assert.ok(tr.accepte && tr.butALaLiaison === 'COUNTER_RUCK', 'liaison acceptée par le moteur (debout, de son côté, derrière sa ligne)');
+      assert.ok(tr.avantage > 0.25, `perception : avantage de poussée vu ${tr.avantage}`);
+      assert.ok(tr.bilanDeCeRuck, 'le moteur rend le bilan de CE ruck (qui est lié, quelle force) : sans lui, un turnover ne prouve rien');
+      assert.ok(tr.bilan.liesDef.includes(tr.idS), 'il est lié au moment de la résolution');
+      assert.ok(tr.contribution && tr.contribution.f > 0, 'sa force entre dans la poussée du moteur');
+      assert.ok(tr.pSans < tr.bilan.pContre, `sa poussée augmente la probabilité de contre-ruck (${tr.pSans.toFixed(2)} -> ${tr.bilan.pContre.toFixed(2)})`);
+      assert.ok(tr.pSans <= tr.tirageFixe, 'au même tirage, sans sa poussée, le ballon restait à l\'attaque');
+      assert.strictEqual(tr.bilan.issue, 'CONTRE_RUCK', 'effet : le ballon est gagné en poussant (loi 15.10)');
+      assert.notStrictEqual(tr.possApres, tr.possAvant, 'changement de possession');
+      ok++;
+    }
+    assert.strictEqual(ok, seeds.length, `S choisit la poussée quand elle peut l'emporter (${ok}/${seeds.length})`);
+  });
+
+  test(`[${def} défend] scène GARDE : le soutien adverse arrive, S ne se lie pas et ne pèse pas dans la poussée`, () => {
+    const seeds = [3, 5, 7, 11, 13, 17];
+    let vu = 0;
+    for (const seed of seeds) {
+      const tr = sceneMiroir(seed, true);
+      // Seul élément changé : le soutien qui court. Quand il le voit venir (perception avec son délai et son champ de vision),
+      // l'avantage qu'il lit baisse (même graine) et il ne se lie pas.
+      const avP = avantagePousse.get(seed);
+      // Debout à 1,6 m, avant non lié : il ne doit pas compter dans la poussée (sur main, le moteur comptait tout avant
+      // numéroté <= 8 à moins de 8 m ; le bilan rend ce compte vérifiable).
+      assert.ok(tr.bilanDeCeRuck, 'le moteur rend le bilan de CE ruck : sans lui, impossible de vérifier qui a poussé');
+      if (!tr.accepte) assert.ok(!tr.contribution, 'non lié : aucune contribution à la poussée');
+      assert.ok(tr.avantage !== null && avP !== undefined, 'il a lu le ruck dans les deux scènes');
+      if (tr.avantage >= avP - 0.15) continue; // il ne l'a pas encore vu courir au moment de choisir : choix honnête, non compté
+      vu++;
+      assert.notStrictEqual(tr.but, 'COUNTER_RUCK', `il ne choisit pas le contre-ruck (avantage vu ${avP.toFixed(2)} -> ${tr.avantage.toFixed(2)})`);
+      assert.ok(!tr.intentionLier && !tr.accepte, 'aucune intention de liaison, aucune liaison');
+      assert.ok(!tr.contribution, 'aucune contribution à la poussée');
+      assert.notStrictEqual(tr.bilan.issue, 'CONTRE_RUCK', 'pas de contre-ruck');
+    }
+    assert.strictEqual(vu, seeds.length, `le soutien en course est vu au moment du choix (${vu}/${seeds.length})`);
+  });
+
+  test(`[${def} défend] ruck formé au sens de la loi 15.2 : ni la phase interne RUCK, ni la seule liaison d'un attaquant`, () => {
+    const m = debutRuck(5, def);
+    assert.strictEqual(m.phase, 'RUCK');
+    assert.strictEqual(m._ruckFormeLoi(), false, 'juste après le plaquage : ballon au sol, pas de ruck (phase interne seulement)');
+    const s = scene(m, [{ numero: 6, dx: 0.5, lie: true }], [{ numero: 7, dx: 2.5, grattage: 85 }, { numero: 4, dx: 2.5, dy: 0.5 }]);
+    assert.strictEqual(m._ruckFormeLoi(), false, 'un attaquant seul au-dessus du ballon : toujours pas de ruck');
+    // Un défenseur qui arrive debout au contact forme le ruck, même sans se lier ; c'est pourquoi il ne peut plus y mettre
+    // les mains (15.11).
+    const pt = m.ruckPoint;
+    Object.assign(s.def[0], { x: pt.x - sensDe(s.d) * 0.7, y: pt.y });
+    assert.strictEqual(m._ruckFormeLoi(), true, 'défenseur debout au contact : ruck formé (15.2), lié ou non');
+    assert.strictEqual(m._contesterAuRuck(s.def[0]), false, 'arrivant sur un attaquant déjà lié : pas de mains');
+    Object.assign(s.def[1], { x: pt.x - sensDe(s.d) * 0.6, y: pt.y + 0.5 });
+    assert.ok(m._lierAuRuck(s.def[1]), 'il peut se lier');
+    assert.strictEqual(m._ruckFormeLoi(), true, 'un joueur de chaque camp debout, en contact au-dessus du ballon : ruck formé');
+  });
+
+  test(`[${def} défend] ballon exposé : le gratteur arrivé AVANT le soutien garde les mains ; son arrivée et celle du soutien forment le ruck`, () => {
+    const m = debutRuck(5, def);
+    const s = scene(m, [{ numero: 6, dx: 3.0 }], [{ numero: 7, dx: 0.7, grattage: 85 }]);
+    assert.strictEqual(m._ruckFormeLoi(), false, 'personne au-dessus du ballon : pas de ruck');
+    assert.ok(m._contesterAuRuck(s.def[0]), 'ballon exposé : mains légales (loi 14)');
+    assert.strictEqual(m._ruckFormeLoi(), false, 'un gratteur seul ne forme pas un ruck');
+    s.att[0].x = m.ruckPoint.x - sensDe(s.a) * 0.5; s.att[0].y = m.ruckPoint.y;
+    assert.ok(m._lierAuRuck(s.att[0]), 'le soutien se lie sur lui');
+    assert.ok(m._contesterAuRuck(s.def[0]) && m._estContestataire(s.def[0]), 'arrivé avant la formation, il peut continuer (loi 15)');
+    assert.strictEqual(m._ruckFormeLoi(), true, 'ruck formé : un de chaque camp au contact');
   });
 
   test(`[${def} défend] en infériorité : le défenseur garde le bord ou reste dans la ligne, sans se lier`, () => {

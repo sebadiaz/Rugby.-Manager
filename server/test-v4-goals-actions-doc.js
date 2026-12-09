@@ -1,4 +1,4 @@
-// Contrat documentaire GOAP : catalogue des 51 buts et 67 actions.
+// Contrat documentaire GOAP : catalogue des 52 buts et 67 actions.
 // Le passage ne prouve PAS leur intégration au moteur de rugby.
 'use strict';
 const assert=require('assert');
@@ -24,7 +24,7 @@ function rows(prefix) {
   return items;
 }
 const goals=rows('G'),actions=rows('A');
-assert.strictEqual(goals.length,51,'51 buts documentés attendus');
+assert.strictEqual(goals.length,52,'52 buts documentés attendus');
 assert.strictEqual(actions.length,67,'67 actions documentées attendues');
 for(const [arr,prefix] of [[goals,'G'],[actions,'A']]){
   const ids=new Set(), names=new Set();
@@ -68,4 +68,4 @@ for(const name of ['SCRUM_8_PICK_FROM_BACK','MAUL_RELEASE_TO_9',
   assert.ok(claude.includes("RIEN N'EST SCRIPTÉ DANS LES AGENTS"),'CLAUDE.md : règle « rien n\'est scripté » absente');
   assert.ok(fs2.existsSync(path2.join(racine,'docs/SIMULATION_V4/16_PERSONNALITE_DES_AGENTS.md')),'spécification des personnalités absente');
 }
-console.log('Catalogue GOAP valide : 51 buts uniques et 67 actions uniques ; moteur non raccordé.');
+console.log('Catalogue GOAP valide : 52 buts uniques et 67 actions uniques ; moteur non raccordé.');

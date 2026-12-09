@@ -6377,17 +6377,19 @@
         // soutiens au ruck (réalisme, cf. soutiensRuck) sans perdre le ballon
         // plus qu'avant — un ruck bien nettoyé à 2 se gagne, comme en vrai.
         let forceAtt = 0, forceDef = 0;
-        // Un joueur RÉELLEMENT lié au ruck pousse, quel que soit son numéro (son gabarit fait sa force, cf. forceMaul).
-        for (const j of equipeAtt) if ((j.numero <= 8 || this._estLieAuRuck(j)) && j.auSol === 0) {
-          const dj = distance(j, pt);
-          if (dj < 3) forceAtt += forceMaul(j) * 1.6;
-          else if (dj < 8) forceAtt += forceMaul(j);
-        }
-        for (const j of equipeDef) if ((j.numero <= 8 || this._estLieAuRuck(j)) && j.auSol === 0) {
-          const dj = distance(j, pt);
-          if (dj < 3) forceDef += forceMaul(j) * 1.6;
-          else if (dj < 8) forceDef += forceMaul(j);
-        }
+        // GOAP (BUG-RM-023) : ne pèsent que les joueurs RÉELLEMENT engagés au-dessus du ballon, quel que soit leur numéro (leur
+        // gabarit fait leur force, cf. forceMaul) : liés au ruck, ou gratteur debout les mains sur le ballon (il résiste au
+        // déblayage) ; un avant proche mais non engagé ne pèse plus. LEGACY : avants à moins de 8 m, inchangé.
+        const pousse = (j) => (goap ? (this._estLieAuRuck(j) || this._estContestataire(j)) : (j.numero <= 8 || this._estLieAuRuck(j))) && j.auSol === 0;
+        const poids = (j) => { const dj = distance(j, pt); return dj < 3 ? forceMaul(j) * 1.6 : dj < 8 ? forceMaul(j) : 0; };
+        const contributions = [];
+        for (const j of equipeAtt) if (pousse(j)) { const f = poids(j); forceAtt += f; if (f) contributions.push({ id: j.team + j.numero, f }); }
+        for (const j of equipeDef) if (pousse(j)) { const f = poids(j); forceDef += f; if (f) contributions.push({ id: j.team + j.numero, f }); }
+        // Bilan du ruck (lecture seule : traces, tests, mesures). Complété plus bas par l'issue.
+        this._bilanRuck = { t: this.tempsMatch, pt: { x: pt.x, y: pt.y }, attaque: equipeOriginale, forceAtt, forceDef, contributions,
+          liesDef: equipeDef.filter((j) => this._estLieAuRuck(j)).map((j) => j.team + j.numero),
+          liesAtt: equipeAtt.filter((j) => this._estLieAuRuck(j)).map((j) => j.team + j.numero),
+          formeLoi: this._ruckFormeLoi(), pContre: 0, tirageContre: null, issue: null };
 
         // Ruck très disputé des deux côtés et quasiment à l'équilibre : le
         // ballon ne sort franchement pour personne, l'arbitre rend une mêlée
@@ -6399,6 +6401,7 @@
         // global de 8-25 mêlées TOTALES (cf. CLAUDE.md Rôle 6).
         if (engagementTotal > 80 && ecartForces < 35 && this.rng() < 0.04) {
           this.log('MELEE_RUCK_INJOUABLE', equipeOriginale, `Ballon injouable au ruck, melee pour l'equipe ${equipeOriginale}`);
+          this._bilanRuck.issue = 'INJOUABLE_EQUILIBRE';
           this._accorderMeleeA(equipeOriginale, pt);
           return;
         }
@@ -6457,12 +6460,20 @@
         let contreRuck = null;
         if (goap && !turnover) {
           const liesDef = equipeDef.filter((j) => this._estLieAuRuck(j));
-          if (liesDef.length) {
-            const fD = liesDef.reduce((a, j) => a + Math.max(1, forceMaul(j)), 0);
-            const fA = equipeAtt.filter((j) => this._estLieAuRuck(j)).reduce((a, j) => a + Math.max(1, forceMaul(j)), 0);
-            if (this.rng() < Math.max(0, (fD - fA) / (fD + fA))) { turnover = true; contreRuck = liesDef; }
+          // Un ruck suppose un attaquant lié en face (loi 15.2) : sans lui, pas de poussée à trancher.
+          if (liesDef.length && equipeAtt.some((j) => this._estLieAuRuck(j))) {
+            const forcesContre = [...liesDef, ...equipeAtt.filter((j) => this._estLieAuRuck(j))]
+              .map((j) => ({ id: j.team + j.numero, camp: j.team === equipeOriginale ? 'ATT' : 'DEF', f: Math.max(1, forceMaul(j)) }));
+            const fD = forcesContre.filter((c) => c.camp === 'DEF').reduce((a, c) => a + c.f, 0);
+            const fA = forcesContre.filter((c) => c.camp === 'ATT').reduce((a, c) => a + c.f, 0);
+            const pContre = Math.max(0, (fD - fA) / (fD + fA));
+            Object.assign(this._bilanRuck, { pContre, forcesContre, fD, fA });
+            const tirage = this._tirageContreRuck();
+            this._bilanRuck.tirageContre = tirage;
+            if (tirage < pContre) { turnover = true; contreRuck = liesDef; }
           }
         }
+        this._bilanRuck.issue = turnover ? (contreRuck ? 'CONTRE_RUCK' : 'GRATTAGE') : 'CONSERVE';
         this.ruckDominant = false;
         if (turnover) {
           this.stats[this.possession].turnoversConcedes++; // équipe qui PERD le ballon
@@ -6507,6 +6518,7 @@
           const volontaires = turnover ? [] : aPortee.filter(veutJouer);
           relayeur = joueurLePlusProche(volontaires.length ? volontaires : aPortee, pt.x, pt.y).joueur;
           if (!relayeur) {
+            this._bilanRuck.issue = 'INJOUABLE_SANS_RELAIS';
             this.log('MELEE_RUCK_INJOUABLE', equipeOriginale, 'Ballon injouable : aucun joueur en position pour le sortir');
             this._accorderMeleeA(equipeOriginale, pt);
             return;
@@ -9890,6 +9902,20 @@
     }
     _estLieAuRuck(j) {
       return this.phase === 'RUCK' && !!this.ruckPoint && j._lieRuck === this.ruckPoint && !(j.auSol > 0);
+    }
+    // Tirage de la poussée en contre-ruck (isolé pour que les tests puissent le fixer sans toucher aux autres tirages).
+    _tirageContreRuck() { return this.rng(); }
+    // RUCK FORMÉ AU SENS DE LA LOI 15.2 : au moins un joueur de CHAQUE équipe, debout, en contact au-dessus du ballon au sol.
+    // Ici : un attaquant lié au-dessus du ballon et un défenseur DEBOUT au contact au-dessus du ballon (de son côté, à 1,5 m au
+    // plus, relevé ; lié ou non, mains ou non). La phase interne RUCK (ouverte dès le plaquage) et la seule liaison d'un
+    // attaquant ne suffisent pas.
+    _ruckFormeLoi() {
+      const pt = this.ruckPoint;
+      if (this.phase !== 'RUCK' || !pt) return false;
+      const att = this.possession === 'A' ? this.equipeA : this.equipeB, def = this.possession === 'A' ? this.equipeB : this.equipeA;
+      const auContact = (j) => !(j.auSol > 0) && !(j.solVisuel > 0) && !(j.sinBin > 0)
+        && (j.x - pt.x) * j.sensAttaque <= 0.3 && Math.hypot(j.x - pt.x, j.y - pt.y) <= 1.5;
+      return att.some((j) => this._estLieAuRuck(j)) && def.some((j) => this._estLieAuRuck(j) || this._estContestataire(j) || auContact(j));
     }
     // LIGNE DE HORS-JEU AU RUCK d'un camp (loi 15.4) : une ligne parallèle aux lignes de but par le point le plus en arrière
     // de ses joueurs LIÉS au ruck ; par le ballon si aucun ne l'est (aucun recul inventé ; un joueur non lié, debout près du
