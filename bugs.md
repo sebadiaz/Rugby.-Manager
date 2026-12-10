@@ -274,6 +274,31 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
   - **Cause mesurée (graine 2, dégagement des seuls engagés).** Le relayeur est plaqué 0,1 s (médiane) après la sortie, à 0,4 m du ballon. Le plaqueur est un défenseur non lié, à 2,3 m à la sortie, qui se tient **légalement** à 1,5 m de son côté du ballon. Le plaquage GOAP est instantané sous 2,6 m.
   - **Défaut de fond : la géométrie du ruck.** Le moteur réduit le ruck à un point : le ballon reste au point de plaquage, et le relayeur le prend sur ce point. Dans un vrai ruck, le ballon est présenté derrière les pieds des attaquants liés et du plaqué. La ligne défensive passe par le pied le plus en arrière de la défense, au-delà des corps. Le 9 se trouve donc à 2 ou 3 m de corps plus loin des gardes. C'est la même limite qui empêche d'appliquer la loi 15.4 à l'attaque (troisième essai).
   - **Prochaine étape.** Modéliser la profondeur du ruck : position du ballon à la base, derrière le dernier attaquant lié, et ligne défensive au-delà des corps au sol et liés. C'est un préalable. Ensuite seulement : dégagement des seuls engagés, puis portée tirée de la taille, avec des mesures sur 10 matchs.
+- **Sixième essai (10 décembre 2026) : profondeur, contact physique et écran des corps, prototypes NON livrés.** Moteur de `537a5fe` copié hors du dépôt ; matchs de 1 200 s (`node mesure.js <graine> 1200`), graines 1, 2 et 9 cumulées.
+  - **Profondeur mesurée.** À la sortie (graine 2), l'attaquant lié le plus en arrière se tient 1,3 m derrière le ballon (médiane ; 1,0 à 1,4 m). Aucun défenseur n'est lié. Le défenseur non lié le plus proche du ballon est à 1,5 m en médiane, à 0,6 m pour le premier quart. Il n'est ni lié ni au ballon, mais au contact au-dessus de lui, de son côté : c'est déjà ce que retient `_ruckFormeLoi` pour juger le ruck formé.
+  - **Prototypes, tous en GOAP seulement :**
+    - **D** : dégagement des seuls engagés (liés ou mains sur le ballon), en 0,6 à 1,8 s selon l'agilité (cinquième essai) ;
+    - **P** : portée de contact physique. Plus de contact instantané sous 2,6 m. Le contact se fait si `distance − vitesse de fermeture × 0,3 s ≤ bras`, avec `bras = 0,5 × taille + 0,6 m` du plaqueur et 0,3 s de plongeon. La fermeture est la vitesse relative qui rapproche les deux joueurs. Plafond inchangé : `rayonPlaquage` 3,7 m ;
+    - **C** : un défenseur au contact au-dessus du ballon à la sortie (debout, de son côté, à 1,5 m au plus) est pris dans le ruck, il se dégage aussi ;
+    - **E** : écran des corps. Pas de contact si un joueur au sol ou en dégagement se trouve sur le segment plaqueur–porteur, à moins de 0,35 m.
+
+  | Version | Essais | Rucks | Sorties | Relayeurs plaqués avant d'agir | dont sous 1 s | Plaquages | Grattages |
+  |---|---|---|---|---|---|---|---|
+  | `537a5fe` | 9 | 287 | 237 | 68 | 37 | 358 | 22 |
+  | D + P | 11 | 359 | 305 | 176 | 171 | 494 | 12 |
+  | D + P + E | 9 | 334 | 287 | 162 | 151 | 470 | 11 |
+  | D + P + C | 15 | 272 | 230 | 111 | 96 | 355 | 2 |
+  | D + P + C + E | 14 | 248 | 207 | 89 | 71 | 337 | 4 |
+  | P seul (indisponibilité de 4 s gardée) | 14 | 205 | 154 | 48 | 18 | 262 | 12 |
+
+  - **Lecture.**
+    - C et E réduisent nettement les plaquages éclair du relayeur, mais le total reste au-dessus de `537a5fe` (89 contre 68). Les grattages s'effondrent (22 → 4), sans cause établie.
+    - Avec D + P + C + E, le plaqueur restant part de 2,8 m (médiane) et plaque en 0,4 s. C'est souvent un garde qui rattrape un relayeur qui n'a pas encore joué : retard du 9 (attente de 0,15 s, temps de prise de 0,25 à 0,75 s, passe interdite dès qu'un défenseur est à portée), ou avant qui part au ras.
+    - **P seul affaiblit la défense dans tout le jeu** : 262 plaquages au lieu de 358, 14 essais au lieu de 9. Le contact instantané à 2,6 m porte la défense du moteur.
+  - **Conclusion.** Aucun de ces réglages n'est livré, et BUG-RM-023 reste ouvert. La portée de plaquage ne peut pas descendre à une valeur physique tant que la défense ne ferme pas mieux ses intervalles (alignement, montée, glissement), puisque le rayon de 2,6 m compense ce défaut. Avant de changer l'indisponibilité ou la portée, il faut donc d'abord :
+    1. mesurer et améliorer la fermeture défensive en jeu courant, avec la portée P ;
+    2. expliquer l'effondrement des grattages sous D.
+    Les formules P, C et E ci-dessus servent de point de départ ; leurs constantes (0,3 s, 0,35 m, 1,5 m) sont des hypothèses d'ingénierie à calibrer.
 
 **Acceptation.**
 - Seuls les joueurs engagés se dégagent du ruck, en un temps tiré de LEURS caractéristiques.
