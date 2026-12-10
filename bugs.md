@@ -262,6 +262,18 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
   - **Verdict.**
     - **Le contre-ruck est démontré.** Le défenseur choisit de pousser quand c'est utile, la liaison est légale, et la poussée a un effet réel prouvé par le contrefactuel.
     - **BUG-RM-023 reste ouvert.** Ses critères d'acceptation, indisponibilité de 4 s pour tous à 6 m et portée de plaquage, ne sont pas traités : la demande l'interdisait ici. Les relayeurs plaqués avant leur première action (22,2 par match) ne reculent pas de façon établie.
+- **Cinquième essai (10 décembre 2026) : indisponibilité et portée, mesuré puis NON livré.** Point de départ : `b6cb16a`, 20 min, graines 1, 2 et 9 cumulées, pas de 0,1 s.
+
+  | Version | Essais | Relayeurs plaqués avant d'agir | Rucks |
+  |---|---|---|---|
+  | `b6cb16a` | 9 | 68 | 287 |
+  | + seuls les joueurs liés ou ayant les mains sur le ballon se dégagent, en 0,6 à 1,8 s selon leur agilité | 9 | 302 | 470 |
+  | + contact seulement à la portée du plaqueur (0,5 × taille + 0,6 m) | 18 | 112 | 270 |
+
+  - **Lecture.** Libérer les gardes et piliers non liés fait plaquer le relayeur presque à chaque sortie. Réduire la portée ouvre la ligne : environ 24 essais par match. Les deux réglages ne font que déplacer le défaut. Comme demandé plus haut, l'indisponibilité n'est pas recalée pour compenser.
+  - **Cause mesurée (graine 2, dégagement des seuls engagés).** Le relayeur est plaqué 0,1 s (médiane) après la sortie, à 0,4 m du ballon. Le plaqueur est un défenseur non lié, à 2,3 m à la sortie, qui se tient **légalement** à 1,5 m de son côté du ballon. Le plaquage GOAP est instantané sous 2,6 m.
+  - **Défaut de fond : la géométrie du ruck.** Le moteur réduit le ruck à un point : le ballon reste au point de plaquage, et le relayeur le prend sur ce point. Dans un vrai ruck, le ballon est présenté derrière les pieds des attaquants liés et du plaqué. La ligne défensive passe par le pied le plus en arrière de la défense, au-delà des corps. Le 9 se trouve donc à 2 ou 3 m de corps plus loin des gardes. C'est la même limite qui empêche d'appliquer la loi 15.4 à l'attaque (troisième essai).
+  - **Prochaine étape.** Modéliser la profondeur du ruck : position du ballon à la base, derrière le dernier attaquant lié, et ligne défensive au-delà des corps au sol et liés. C'est un préalable. Ensuite seulement : dégagement des seuls engagés, puis portée tirée de la taille, avec des mesures sur 10 matchs.
 
 **Acceptation.**
 - Seuls les joueurs engagés se dégagent du ruck, en un temps tiré de LEURS caractéristiques.
