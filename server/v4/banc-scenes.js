@@ -300,7 +300,7 @@ const ACTIONS_AGENT = ['PASS_AGENT', 'CHISTERA_AGENT', 'KICK_AGENT', 'RUN_AGENT'
 function jouerRelais(entourage, numeroRelayeur, attaque, graine, opts = {}) {
   const plaque = numeroRelayeur === 8 ? 7 : 8;
   const joueurs = Object.assign({ ['A' + plaque]: { dx: 0, y: 35 }, A6: { dx: -0.5, y: 35 }, D7: { dx: 0.7, y: 35 },
-    D1: { dx: 1.4, y: 36.6 }, D3: { dx: 1.4, y: 33.4 } }, ENTOURAGES[entourage]);
+    D1: { dx: 1.4, y: 36.6 }, D3: { dx: 1.4, y: 33.4 } }, ENTOURAGES[entourage], opts.extra || {});
   joueurs['A' + numeroRelayeur] = { dx: -1.2, y: 36.2 };
   const ctx = construire({ id: 'RELAIS-' + entourage, phase: 'RUCK', porteur: plaque, ballon: { dx: 0, y: 35 }, joueurs }, attaque, graine);
   const { m, att, dfd, agent } = ctx;
@@ -476,10 +476,27 @@ const CAS = [
     jouer: (attaque, graine) => jouerRelais('COURT', 9, attaque, graine, { auSol: true }),
     verifier: (r) => [[r.relayeur !== r.attaque + '9', `le ballon sort par ${r.relayeur} alors qu'il est au sol`]] },
   { id: 'RELAIS-8-SEUL', niveau: 'GOAP', lot: 1, injecte: 'durée de ruck 1,5 s, fautes coupées',
-    dette: 'sortie de ruck : le seul attaquant libre près du ballon (le 8 à 1,7 m) se lie ; personne ne joue le ballon, mêlée pour ballon injouable',
-    titre: 'Le 8 posé à la base, aucun autre partenaire près : le ballon est joué (pas de mêlée pour ballon injouable)',
+    // Dette levée le 11 décembre 2026 : SECURE_RUCK perd son intérêt quand je suis le seul à pouvoir jouer le ballon (goals.js).
+    titre: 'Le 8 posé à la base, aucun autre partenaire près : il joue le ballon (pas de mêlée pour ballon injouable)',
     jouer: (attaque, graine) => jouerRelais('FERME', 8, attaque, graine),
-    verifier: (r) => [[r.issue !== 'MELEE_RUCK_INJOUABLE', `ballon injouable ; buts du 8 : ${r.butsRelayeur.join(' > ')}`]] },
+    verifier: (r) => [[r.issue !== 'MELEE_RUCK_INJOUABLE', `ballon injouable ; buts du 8 : ${r.butsRelayeur.join(' > ')}`]].concat(verifierRelais(r, 8)) },
+  { id: 'RELAIS-8-9-ARRIVE', niveau: 'GOAP', lot: 1, injecte: 'durée de ruck 1,5 s, fautes coupées',
+    titre: 'Contrôle de RELAIS-8-SEUL : même scène, un 9 arrive de 8 m ; le 8 garde tout son intérêt pour se lier (la retenue ne vaut que s\'il est seul)',
+    jouer(attaque, graine) {
+      const prioMax = (res) => Math.max(0, ...res.decisions.flatMap((d) => d.candidats.filter((c) => c.startsWith('SECURE_RUCK:')).map((c) => +c.split(':')[1])));
+      const seul = jouerRelais('FERME', 8, attaque, graine);
+      const r = jouerRelais('FERME', 8, attaque, graine, { extra: { A9: { dx: -8, y: 35 } } });
+      return Object.assign(r, { secureSeul: r3(prioMax(seul)), secureControle: r3(prioMax(r)) });
+    },
+    verifier: (r) => [[r.secureControle > r.secureSeul, `intérêt max pour SECURE_RUCK du 8 : ${r.secureControle} avec un 9 qui arrive, ${r.secureSeul} seul`]] },
+  { id: 'RELAIS-8-9-LOIN', niveau: 'GOAP', lot: 1, injecte: 'durée de ruck 1,5 s, fautes coupées',
+    titre: 'Contrôle (réserve d\'arbitrage) : le 9 part de 9 à 35 m ; quel que soit son temps d\'arrivée, le ballon n\'est jamais déclaré injouable',
+    jouer(attaque, graine) {
+      const issues = [9, 11, 13, 15, 20, 25, 30, 35].map((d) => ({ d, r: jouerRelais('FERME', 8, attaque, graine, { extra: { A9: { dx: -d, y: 35 } } }) }));
+      const pire = issues.find((x) => x.r.issue === 'MELEE_RUCK_INJOUABLE') || issues[issues.length - 1];
+      return Object.assign(pire.r, { balayage: issues.map((x) => x.d + ' m : ' + x.r.issue) });
+    },
+    verifier: (r) => [[!r.balayage.some((x) => /MELEE_RUCK_INJOUABLE/.test(x)), `ballon injouable : ${r.balayage.filter((x) => /INJOUABLE/.test(x)).join(', ')}`]] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -539,7 +556,7 @@ function lancer(ids, opts = {}) {
   return bilan;
 }
 
-module.exports = { CAS, construire, derouler, espionnerDecisions, espionnerMethode, lancer, jouerGrattage, GRAINES };
+module.exports = { CAS, construire, derouler, espionnerDecisions, espionnerMethode, lancer, jouerGrattage, jouerRelais, GRAINES };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

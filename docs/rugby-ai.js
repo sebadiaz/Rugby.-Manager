@@ -1608,6 +1608,8 @@ const { PAR_NOM: ACTIONS_PAR_NOM } = require('./actions.js');
 
 const REGROUPEMENTS = new Set(['RUCK', 'MAUL', 'MELEE']);
 const TOLERANCE_LIGNE = 0.3;
+// Loi 15.17 : le ballon doit être utilisé dans les 5 s après l'appel « utilisez-le » (délai de la LOI, pas une valeur de jeu).
+const DELAI_UTILISATION_RUCK_S = 5;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1795,7 +1797,23 @@ function deriveSituation(b) {
     const horizonS = monTempsS + ((ACTIONS_PAR_NOM.BIND_RUCK && ACTIONS_PAR_NOM.BIND_RUCK.base.fixed) || 0);
     const enPoussee = (g) => g.corpsEng.concat(g.corpsArr.filter((c) => c.ts <= horizonS).map((c) => c.masse));
     const moiAuRuck = self.lie || distBalle <= 1.5;
-    ruckLu = { attEngages: att.engages, attArrivent: att.arrivent, attPremierS: att.premierS, defEngages: def.engages,
+    // UN AUTRE PEUT-IL JOUER CE BALLON ? (dette RELAIS-8-SEUL) Un partenaire que je vois debout, disponible, NON lié, de notre
+    // côté, déjà près du ballon (4 m, comme partenaireAuBallon) ou qui y court et l'atteindra dans le délai que la loi laisse
+    // pour l'utiliser (loi 15.17 : 5 s après « utilisez-le »), d'après sa vitesse et sa fatigue visibles. Quel que soit son
+    // numéro. Sinon, personne d'autre ne sortira le ballon : me lier ne le garde pas, il finirait injouable.
+    const autreRelayeur = Object.values(b.teammates).some((m) => {
+      if (m.available === false || m.recovery || m.lie || !m.lastSeen) return false;
+      const p = m.lastSeen, d = dist(p, pt);
+      if ((p.x - pt.x) * sens > 0.3) return false;
+      if (d <= 4) return true;
+      // Vitesse d'APPROCHE que je lui VOIS (réserve d'arbitrage : jamais sa vitesse de pointe supposée), bornée par sa vitesse
+      // de pointe quand je connais ses qualités.
+      const vers = ((m.vx || 0) * (pt.x - p.x) + (m.vy || 0) * (pt.y - p.y)) / d;
+      if (vers < 1) return false;
+      const pointe = m.qualites && typeof m.qualites.vitesse === 'number' ? vitesseDe(m.qualites.vitesse, m.fatigue) : null;
+      return d / (pointe ? Math.min(vers, pointe) : vers) <= DELAI_UTILISATION_RUCK_S;
+    });
+    ruckLu = { autreRelayeur, attEngages: att.engages, attArrivent: att.arrivent, attPremierS: att.premierS, defEngages: def.engages,
       defArrivent: def.arrivent, forme: att.forme, monTempsS, defLie: def.forme,
       corpsAtt: enPoussee(att), corpsDef: enPoussee(def), maMasse: self.car && typeof self.car.masse === 'number' ? self.car.masse : null, moiAuRuck };
   }
@@ -1850,6 +1868,16 @@ function gesteAuSol(s) {
 }
 // Ruck déjà tenu À MES YEUX : partenaires engagés (moi exclu si j'y suis) >= défenseurs engagés + 2.
 // Partenaires engagés ou qui arriveront avant moi (moi exclu), contre défenseurs engagés ou en route : tous VUS par moi.
+// Je suis le seul à pouvoir sortir ce ballon : notre ruck, je suis libre, de notre côté, à portée de le jouer (même portée
+// que DISTRIBUTE_BALL), et aucun partenaire libre ne l'atteindra dans le délai de la loi (ruckLu.autreRelayeur). Seulement si
+// le ballon est DÉJÀ protégé à mes yeux : mes partenaires engagés (moi exclu) sont au moins aussi nombreux que leurs joueurs
+// engagés. Face à un gratteur que personne ne tient, me lier est ce qui garde le ballon (GRATTAGE-PROCHE).
+function seulAPouvoirJouer(s) {
+  const r = s.ruckLu;
+  if (!(r && s.maPoss && s.available && s.onside && !r.autreRelayeur && s.distBalle <= 6 && !s.partenaireAuBallon)) return false;
+  const miensSansMoi = r.attEngages - (r.moiAuRuck ? 1 : 0);
+  return miensSansMoi >= r.defEngages;
+}
 function ruckDejaTenu(s) {
   const r = s.ruckLu;
   if (!r) return false;
@@ -1905,7 +1933,9 @@ const GOALS = Object.freeze([
   // SÉCURISER LE RUCK : seulement si mon arrivée est utile. Un ruck que JE vois déjà tenu (au moins deux partenaires de plus
   // que de défenseurs engagés) ne m'attire presque plus : je reste disponible pour la phase suivante.
   G('SECURE_RUCK', 'COMMIT', (s) => s.phase === 'RUCK' && s.maPoss && s.available && s.onside,
-    (s, p) => (66 * p.ruck - 18 * Math.min(2, s.partenairesPlusPres) - 20 * p.fatigue) * (ruckDejaTenu(s) ? 0.15 : 1) * (p.ingrat ?? 1)),
+    // Même retenue quand JE suis le seul à pouvoir jouer le ballon (personne d'autre de libre ne l'atteindra à temps, à mes
+    // yeux) et que je suis assez près pour le jouer : me lier ne le garde pas (dette RELAIS-8-SEUL).
+    (s, p) => (66 * p.ruck - 18 * Math.min(2, s.partenairesPlusPres) - 20 * p.fatigue) * (ruckDejaTenu(s) || seulAPouvoirJouer(s) ? 0.15 : 1) * (p.ingrat ?? 1)),
   G('DISTRIBUTE_BALL', 'COMMIT', (s, profile) => (s.phase === 'RUCK' && s.maPoss && s.available && s.onside && s.distBalle <= 6 && !s.partenaireAuBallon) || (s.aLeBallon && s.phase === 'PORTE' && (s.pression > 0 || (profile.distribute ?? 0) >= 0.3)),
     // Personne n'est à la base du ruck : le plus proche prend la distribution (même un 10 ou un 8).
     (s, p) => 78 * p.distribute + (s.distBalle <= 3 && !s.partenaireAuBallon ? (p.distribute >= 0.3 ? 20 : 10) : 0)),
