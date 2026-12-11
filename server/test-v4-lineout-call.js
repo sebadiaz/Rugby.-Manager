@@ -105,7 +105,8 @@ function matchPilote(graine, duree, { demander, delier }) {
 }
 
 test('L05 / moteur : sans demande du sauteur, AUCUN maul de touche en GOAP (plus de tirage) ; le ballon va au 9', () => {
-  const c = matchPilote(4, 2400, { demander: false });
+  // Match entier (4 800 s) : sur 2 400 s, la graine 4 ne donne que 3 touches gagnées depuis le contre-ruck (BUG-RM-023).
+  const c = matchPilote(4, 4800, { demander: false });
   assert.ok(c.gagnees >= 4, 'assez de touches : ' + c.gagnees);
   assert.strictEqual(c.maulsTouche, 0);
   assert.strictEqual(c.appeles + c.sansSoutien, 0);
