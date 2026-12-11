@@ -386,6 +386,9 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
   - La décision n'est pas monotone avec la distance : en avançant la scène de 16, 20, 24, 28 et 32 m, le 10 tente le drop à 16, 20, 24 et 32 m, mais court à 28 m.
   - À 24 et 32 m, il le tente aussi dans le contexte ordinaire (20:00, 0-0).
   - Non expliqué : à étudier avant toute retouche de `evaluerDrop` / `prixPossession`, sans régler pour un taux.
+- **Invariants complets (réserve d'arbitrage du drop v2)**, 11 décembre 2026, sur le moteur de `a9952c7` (drop GOAP, RELAIS-8, ordonnanceur) :
+  - `server/test-invariants.js` en 4 tranches parallèles (un test sur quatre par tranche, selon son rang) : 40 + 40 + 40 + 40 = **156 tests, 0 échec**, code de sortie 0 pour chaque tranche ;
+  - chaque test a tourné une seule fois. Le seul titre en double (« avantage : une nouvelle sanction sifflée annule l'avantage en cours… ») correspond à deux tests distincts, lignes 200 et 252 du fichier.
 - **Reste ouvert** : zéro tentative sur 10 matchs reste sous la fourchette réelle. La scène montre que la décision existe ; reste à savoir si les situations qui la déclenchent apparaissent assez souvent en match. Il faut un échantillon plus large (30 matchs ou plus) et compter les sorties de ruck près des 22 en fin de match serré, avant de conclure.
 
 **Reste.**
