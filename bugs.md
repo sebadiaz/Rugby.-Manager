@@ -358,7 +358,42 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
   - la projection de l'agent (`engine/ai/projection.js`, `evaluerDrop`) reprend la même formule, et la valeur de 3 points dépasse alors celle d'une possession.
 - Une chance d'un sur deux pour un drop de 51 m en pleine action est très au-dessus du rugby réel, où ce geste est rare et le plus souvent manqué. En match complet (10 matchs, graines 1 à 10, 4 800 s) : 1,7 drop tenté et 1,0 réussi par match, bien au-dessus du rugby réel, où le drop-goal est rare.
 
-**À faire.** Sourcer les taux de réussite réels (drops et pénalités selon la distance), puis calibrer le GESTE selon l'adresse et la distance du botteur, sans quota de drops. La formule partagée par le moteur et la projection doit le rester. Le changement touche le moteur : arbitrage obligatoire.
+**Correction (11 décembre 2026, mode GOAP).**
+- **Sources.**
+  - Rapports officiels World Rugby du Tournoi des Six Nations, 9 éditions : [2006](https://resources.world.rugby/worldrugby/document/2022/08/24/65c31402-bb17-4b4c-9722-2a5dc80c8cae/6_Nations_Analysis_2006.pdf) (2005 et 2006), [2010](https://resources.world.rugby/worldrugby/document/2022/08/24/fb20c447-65a9-455a-9c80-22a7f046c767/6_Nations_Analysis_2010.pdf) (2008 à 2010), [2012](https://resources.world.rugby/worldrugby/document/2022/08/24/4dc3ce7c-150f-498b-832e-f925df750040/6_Nations_Analysis_2012.pdf) (2011 et 2012), [2016](https://resources.world.rugby/worldrugby/document/2022/08/24/60d0fb55-08b6-4657-b2ac-bfb7afd9b472/6_Nations_analysis_2016.pdf), [2017](https://resources.world.rugby/worldrugby/document/2022/01/26/16fb40d2-2ee9-464c-90cc-e74d52d99796/6_Nations_analysis_2017.pdf).
+  - Réussite au drop : 29, 31, 31, 47, 47, 36, 15, 10 et 50 %, médiane 31 %. Contrôle de l'arbitre en cumulant les tentatives : environ 32 %.
+  - Réussite aux pénalités : 65, 72, 80, 71, 74, 75, 72, 84 et 80 %, médiane 74 %.
+  - Drops réussis par match : 0,3 à 0,7.
+- **Geste.** Un drop vaut un tir au but posé au même endroit (distance, angle, adresse du botteur), dont la cote est multipliée par l'écart observé : (0,31/0,69)/(0,74/0,26) ≈ 0,16 (`probaReussiteDrop`). Cette formule remplace le × 0,7 sans source. La projection de l'agent utilise exactement la même, avec un garde-fou de test.
+- **Hypothèse de calibrage.** Drops et pénalités sont supposés tentés aux mêmes distances ; les rapports ne donnent pas celles des drops.
+- **Courbe, adresse 70, face aux poteaux :** 63,5 % à 20 m, 47,2 % à 30 m, 36,3 % à 40 m, 27,9 % à 51 m (avant : 64, 59, 54 et 50 %). La régression ci-dessous a été jouée avec le rapport 0,166 (sans 2011), courbe 64,6 / 48,5 / 37,5 / 28,9 %.
+- **LEGACY est inchangé** (× 0,7) : 3 matchs comparés avant/après sont identiques.
+- **Banc :** depuis la ligne médiane, le 10 dégage au lieu de tenter le drop (RELAIS-10-COURT et RELAIS-10-FERME).
+- **Régression, 10 matchs GOAP complets** (4 800 s, graines 1 à 10, avant → après) :
+  - drops tentés 17 → 0, réussis 10 → 0 ;
+  - points par match 52,2 → 48,5 (de 37 à 59) ; essais 5,7 contre 5,9 avant ;
+  - rucks 196,5 → 199,4 ; plaquages 230,6 → 234,4 ; mêlées 20,2 et touches 38,6, sans changement.
+- **À surveiller.** Le Tournoi des Six Nations montre environ 0,3 à 1,7 tentative par match (2005 : environ 1,7 ; 2006 : environ 1 ; 2016 : 10 en 15 matchs ; 2017 : 4 en 15). Zéro sur 10 matchs est trop peu : même au taux de 2017, la probabilité de n'en voir aucun n'est que d'environ 7 %. Le geste est juste ; la cause est à chercher dans l'arbitrage de l'agent entre la valeur de 3 points et le prix d'une possession. **BUG-RM-024 reste ouvert** jusqu'à ce qu'une scène de banc près des 22 m, en fin de match serré, montre qu'un 10 qui maîtrise le geste peut encore choisir le drop, sans quota. Les situations de drop réelles (près des 22 m, score serré en fin de match) restent à reproduire au banc, sans quota.
+
+**Reste.**
+- Voir BUG-RM-026 (courbe du tir posé) et FUNC-RM-035 (la maîtrise du drop ne joue pas sur sa réussite).
+- Le chemin de décision secondaire `lireDrop` (`engine/ai/open-play.js`), utilisé seulement quand la projection est coupée, garde sa propre estimation de la chance : ce n'est pas la formule du moteur.
+
+### [ ] BUG-RM-026 — Tir au but posé : courbe linéaire trop sévère de près, trop généreuse de loin — P2
+
+**Constat (arbitrage du 11 décembre 2026).**
+- Pocock et al. 2018 (Coupe du monde 2015, 558 tirs, *European Journal of Sport Science*, tableau I) donnent logit = 5,779 − 0,103 × distance (m) − 0,023 × angle (°).
+- Face aux poteaux, cela fait 97,6 % à 20 m et 62,9 % à 51 m. Le moteur donne 91,7 % et 71,0 %, avec un croisement vers 45 m.
+- Le drop (BUG-RM-024) hérite de l'écart : environ 22 % à 51 m avec la courbe de Pocock, contre 28 % avec celle du moteur.
+- Repères de la même étude : 75 % de réussite moyenne, 88 % à 32 m face aux poteaux, seuil de 75 % atteint à 42 m.
+
+**À faire.** La courbe est partagée avec LEGACY (pénalités, transformations) : il faut une décision du propriétaire, soit GOAP seul, soit les deux modes avec un nouveau calibrage LEGACY, puis un arbitrage et une comparaison avant/après. L'adresse du botteur doit rester un écart en cote, sans valeur supposée.
+
+### [ ] FUNC-RM-035 — La maîtrise du drop (`gestes.drop`) ne joue pas sur sa réussite — P3
+
+**Constat.** Le moteur tranche le drop avec l'`adresse` du tir au but. Ni le niveau de maîtrise du geste (1 = notions, 3 = spécialiste) ni la précision au pied n'interviennent : un spécialiste du drop et un joueur qui en a des notions ont la même chance (doc 15 : caractéristique `drop` « à créer »).
+
+**À faire.** Faire dépendre la réussite du niveau de maîtrise et de la précision au pied, à partir de données sourcées, dans la même formule pour le moteur et pour la projection.
 
 **Acceptation.**
 - Seuls les joueurs engagés se dégagent du ruck, en un temps tiré de LEURS caractéristiques.

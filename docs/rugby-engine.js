@@ -81,6 +81,19 @@
     return Math.max(0.12, Math.min(0.97, base + skill));
   }
 
+  // DROP-GOAL (BUG-RM-024) : même distance, même angle, même adresse qu'un tir au but, mais un ballon lâché et frappé au rebond en
+  // pleine action. L'écart avec le tir posé est pris sur les rapports officiels World Rugby du Tournoi des Six Nations (2005, 2006,
+  // 2008 à 2012, 2016, 2017) : médiane de réussite au drop 31 % (29, 31, 31, 47, 47, 36, 15, 10, 50 %), aux pénalités 74 % (65,
+  // 72, 80, 71, 74, 75, 72, 84, 80 %). On l'applique en cote (échelle logistique) : la cote du tir posé est multipliée par
+  // (0,31/0,69)/(0,74/0,26) ≈ 0,16. Hypothèse de calibrage : drops et pénalités tentés aux mêmes distances (les drops étant
+  // plutôt plus près, l'écart réel du geste est sans doute encore plus grand). Remplace le × 0,7 sans source, en mode GOAP.
+  const RAPPORT_COTE_DROP = (0.31 / 0.69) / (0.74 / 0.26);
+  function probaReussiteDrop(distanceM, offsetLateralM, adresse) {
+    const p = probaReussiteTir(distanceM, offsetLateralM, adresse);
+    const cote = (p / (1 - p)) * RAPPORT_COTE_DROP;
+    return cote / (1 + cote);
+  }
+
   // RECUL DU BUTEUR À LA TRANSFORMATION (P2-97). La loi laisse le buteur poser
   // son tee n'importe où sur la ligne parallèle à la touche qui passe par le
   // point de l'essai. Sur un essai excentré, reculer OUVRE l'angle : un vrai
@@ -8121,7 +8134,10 @@
       this.stats[equipe].kicks++;
       this.stats[equipe].dropsTentes++;
       this._statJoueur(porteur).coupsDePied++;
-      if (this.rng() < probaReussiteTir(distanceButsDrop, offsetLateralDrop, porteur.adresse) * 0.7) {
+      // GOAP : écart drop / tir posé sourcé (probaReussiteDrop, BUG-RM-024). LEGACY : inchangé (× 0,7).
+      const pDrop = this.aiMode === 'GOAP' ? probaReussiteDrop(distanceButsDrop, offsetLateralDrop, porteur.adresse)
+        : probaReussiteTir(distanceButsDrop, offsetLateralDrop, porteur.adresse) * 0.7;
+      if (this.rng() < pDrop) {
         this.stats[equipe].dropsReussis++;
         this._statJoueur(porteur).pointsAuPied += 3;
         this.score[equipe] += 3;
@@ -10311,6 +10327,6 @@
   return { MatchEngine, Referee, LONGUEUR, LARGEUR, creerRng, distance, DEFAULT_CONFIG, fusionnerConfig, TRAITS_PERSONNALITE, inattention, probaEchappeVersAvant,
     tirerSauteurPondere, forceTouche, probaVolTouche, COEF_LISIBILITE_TOUCHE,
     effetPousseeMelee, dureeSortieRuck, GAIN_SERVICE_RAPIDE_RUCK,
-    CHRONOLOGIE_MAX, TYPES_CHRONOLOGIE, organiserAvantsRuck, forceMaul, echappeAuContact, probaReussiteTir,
+    CHRONOLOGIE_MAX, TYPES_CHRONOLOGIE, organiserAvantsRuck, forceMaul, echappeAuContact, probaReussiteTir, probaReussiteDrop,
     vitesseMs, fatigueDe, chargerEffort, probaPlaquageDe, FATIGUE };
 });

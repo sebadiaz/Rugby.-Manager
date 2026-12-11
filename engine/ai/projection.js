@@ -205,8 +205,8 @@ function evaluerCoupsDePied(croyances, prixPossession) {
   return out;
 }
 
-// DROP (doc 21 § 9). Chance de réussite : formule du MOTEUR (rugby-engine.js, probaReussiteTir × 0,7, botté en pleine
-// action) avec MON adresse, ma distance et mon angle. Valeur : trois points au prix que la CONSIGNE du plan de jeu leur donne
+// DROP (doc 21 § 9). Chance de réussite : formule du MOTEUR (rugby-engine.js, probaReussiteDrop : la cote du tir posé
+// réduite par l'écart drop / pénalité observé, botté en pleine action) avec MON adresse, ma distance et mon angle. Valeur : trois points au prix que la CONSIGNE du plan de jeu leur donne
 // (selon le score et le temps, choix du propriétaire), contre la possession rendue si je le rate (renvoi adverse).
 // Seulement si je maîtrise le geste, si personne n'est sur moi (2,2 m, règle du moteur) et si la loi 8.29 me le permet.
 function probaReussiteTir(distanceM, lateralM, adresse) {
@@ -215,13 +215,21 @@ function probaReussiteTir(distanceM, lateralM, adresse) {
   const skill = nombre(adresse) != null ? clamp((adresse - 70) * 0.004, -0.22, 0.1) : 0;
   return clamp(1.05 - dist / 150 - angle / 160 + skill, 0.12, 0.97);
 }
+// Drop : la cote du tir posé multipliée par l'écart sourcé drop / pénalité (rapports World Rugby du Tournoi des Six Nations) ;
+// EXACTEMENT la formule du moteur (rugby-engine.js, probaReussiteDrop, BUG-RM-024).
+const RAPPORT_COTE_DROP = (0.31 / 0.69) / (0.74 / 0.26);
+function probaReussiteDrop(distanceM, lateralM, adresse) {
+  const p = probaReussiteTir(distanceM, lateralM, adresse);
+  const cote = (p / (1 - p)) * RAPPORT_COTE_DROP;
+  return cote / (1 + cote);
+}
 function evaluerDrop(croyances, valeurTroisPoints, prixPossession) {
   const { moi, sens, defenseurs } = croyances;
   if (!moi.gestes || !(moi.gestes.drop >= 1) || croyances.dropInterdit) return null;
   if (!Number.isFinite(valeurTroisPoints) || !Number.isFinite(prixPossession)) return null;
   if (defenseurs.some((d) => Math.hypot(d.x - moi.x, d.y - moi.y) < 2.2)) return null;
   const distBut = sens > 0 ? LONGUEUR - moi.x : moi.x;
-  const p = probaReussiteTir(distBut, Math.abs(moi.y - LARGEUR / 2), moi.adresse) * 0.7;
+  const p = probaReussiteDrop(distBut, Math.abs(moi.y - LARGEUR / 2), moi.adresse);
   return { action: 'KICK', kick: 'DROP', chance: p, valeur: p * valeurTroisPoints - (1 - p) * prixPossession };
 }
 
@@ -245,4 +253,4 @@ function evaluerOptionsPorteur(croyances, prixPossession, valeurTroisPoints) {
   return options.sort((a, b) => b.valeur - a.valeur);
 }
 
-module.exports = { vitesseMs, evaluerOptionsPorteur, evaluerCoupsDePied, evaluerDrop, probaReussiteTir, evaluerCourses, evaluerPasse, projeterCourse, chanceCasser, avantageAuContact, horizon, DIRECTIONS };
+module.exports = { vitesseMs, evaluerOptionsPorteur, evaluerCoupsDePied, evaluerDrop, probaReussiteTir, probaReussiteDrop, evaluerCourses, evaluerPasse, projeterCourse, chanceCasser, avantageAuContact, horizon, DIRECTIONS };
