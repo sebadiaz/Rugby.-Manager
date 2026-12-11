@@ -283,6 +283,80 @@ function jouerPortee(ferme, attaque, graine) {
   return { contact, distance, vitesses, phase: m.phase, attaque, graine, issue: m.phase, duree: PAS, trace: [] };
 }
 
+// LOT 1 — SORTIE DU RUCK, C : fenêtre du relayeur. Ruck réel (plaqué au sol sur le ballon, A6 lié, plaqueur D7 relevé, deux gardes
+// D1/D3 de leur côté), durée fixée à 1,5 s et fautes coupées (injecté). Le relayeur R (le 9, le 10 ou le 8) est posé à la base
+// (1,2 m derrière, 1,2 m sur le côté ouvert) ; il CHOISIT lui-même de jouer le ballon ou non. Trois entourages :
+//   COURT  — un soutien court (A4 à 2,5 m, 3,5 m de côté), le 10 à 7 m ; trois défenseurs à 3 m de la ligne du ballon.
+//   LARGE  — couloir extérieur libre : 10/12/13/11 étagés au large, un seul défenseur près du ruck.
+//   FERME  — aucune option propre : aucun partenaire près, sept défenseurs alignés à 2 m de part et d'autre.
+// Relevé : qui reçoit le ballon, sa première DEMANDE (intention `jeu`) et sa première action ACCEPTÉE par le moteur
+// (choisirActionPorteur), et s'il est plaqué avant d'avoir agi (mesure de BUG-RM-023).
+const ENTOURAGES = {
+  COURT: { A4: { dx: -2.5, y: 38.5 }, A10: { dx: -6, y: 42 }, D12: { dx: 3, y: 40 }, D10: { dx: 3, y: 43 }, D13: { dx: 3, y: 46 } },
+  LARGE: { A10: { dx: -5, y: 42 }, A12: { dx: -6, y: 48 }, A13: { dx: -7, y: 54 }, A11: { dx: -8, y: 62 }, D10: { dx: 3, y: 38.5 } },
+  FERME: { D10: { dx: 2, y: 38.5 }, D12: { dx: 2, y: 41 }, D13: { dx: 2, y: 43.5 }, D2: { dx: 2, y: 31.5 }, D6: { dx: 2, y: 29 } },
+};
+const ACTIONS_AGENT = ['PASS_AGENT', 'CHISTERA_AGENT', 'KICK_AGENT', 'RUN_AGENT'];
+function jouerRelais(entourage, numeroRelayeur, attaque, graine, opts = {}) {
+  const plaque = numeroRelayeur === 8 ? 7 : 8;
+  const joueurs = Object.assign({ ['A' + plaque]: { dx: 0, y: 35 }, A6: { dx: -0.5, y: 35 }, D7: { dx: 0.7, y: 35 },
+    D1: { dx: 1.4, y: 36.6 }, D3: { dx: 1.4, y: 33.4 } }, ENTOURAGES[entourage]);
+  joueurs['A' + numeroRelayeur] = { dx: -1.2, y: 36.2 };
+  const ctx = construire({ id: 'RELAIS-' + entourage, phase: 'RUCK', porteur: plaque, ballon: { dx: 0, y: 35 }, joueurs }, attaque, graine);
+  const { m, att, dfd, agent } = ctx;
+  const R = att(numeroRelayeur), pt = m.ruckPoint;
+  dfd(7).solVisuel = 0;
+  const miseEnPlace = [m._lierAuRuck(att(6))];
+  m.ruckDureeCible = 1.5; m._tirerFauteRuck = () => null;
+  if (opts.auSol) R.auSol = 10; // contrôle négatif : relayeur au sol pendant tout le ruck (état posé, dit dans la trace)
+  const decisions = [];
+  espionnerDecisions(agent(R), decisions, m);
+  const o = { relayeur: null, sortie: null, demande: null, acceptee: null, plaqueAvantAction: false, demandes: [] };
+  espionnerMethode(m, 'choisirActionPorteur', (res, p) => {
+    if (p === R && o.sortie !== null && o.acceptee === null && ACTIONS_AGENT.includes(res)) o.acceptee = { t: r3(m.tempsMatch), action: res };
+  });
+  const lireDemande = () => {
+    const jeu = m._intentionsAgents?.get(id(R))?.jeu;
+    return jeu ? jeu.action + (jeu.vers ? '>' + jeu.vers : jeu.type ? ':' + jeu.type : '') : null;
+  };
+  const r = derouler(ctx, {
+    echeance: 7, // ruck 1,5 s (+1,2 s d'attente au plus) ; 4 s après la sortie pour la première action
+    releve: () => ({ relayeur: id(R), r_x: r3(R.x), r_y: r3(R.y), au_sol: r3(R.auSol), but: agent(R).goal || '',
+      demande: lireDemande() || '', ramasser: !!m._intentionsAgents?.get(id(R))?.ramasser, lie: m._estLieAuRuck(R),
+      porteur: id(m.porteur) }),
+    fin: (c, ev) => {
+      const types = ev.map((e) => e.type);
+      if (types.includes('MELEE_RUCK_INJOUABLE')) return 'MELEE_RUCK_INJOUABLE';
+      if (o.sortie === null) {
+        if (m.phase === 'RUCK' && m.ruckPoint === pt) return null;
+        o.sortie = r3(m.tempsMatch); o.relayeur = id(m.porteur);
+        if (m.porteur !== R) return 'SORTIE PAR ' + (o.relayeur || 'PERSONNE');
+      }
+      const d = lireDemande();
+      if (d && o.demandes[o.demandes.length - 1] !== d) { o.demandes.push(d); if (!o.demande) o.demande = { t: r3(m.tempsMatch), action: d }; }
+      if (m.phase === 'RUCK' && m.ruckPoint !== pt) {
+        if (m.porteur === R && !o.acceptee) { o.plaqueAvantAction = true; return 'RELAYEUR PLAQUÉ AVANT D\'AGIR'; }
+        return 'RUCK SUIVANT';
+      }
+      if (m.porteur !== R || m.phase !== 'PORTE') return types.filter((x) => x !== 'MELEE').join('|') || (m.porteur ? 'BALLON À ' + id(m.porteur) : m.phase);
+      if (m.tempsMatch - o.sortie >= 4 - 1e-9) return o.acceptee ? 'COURSE EN COURS (4 s)' : 'ÉVÉNEMENT ABSENT';
+      return null;
+    },
+  });
+  if (r.issue === 'ÉVÉNEMENT ABSENT' && o.sortie === null) r.issue = 'ÉVÉNEMENT ABSENT (pas de sortie)';
+  return Object.assign(r, o, { decisions, miseEnPlace, attaque, graine, auSol: !!opts.auSol,
+    butsRelayeur: [...new Set(decisions.map((x) => x.but))] });
+}
+// Le relayeur posé à la base a reçu le ballon et a AGI (demande acceptée par le moteur) avant d'être plaqué.
+const verifierRelais = (r, attendu) => [
+  [r.relayeur === r.attaque + attendu, `le ballon sort par ${r.relayeur || 'personne'} (attendu ${r.attaque}${attendu}, volontaire à la base)`],
+  [r.acceptee !== null, `aucune action acceptée par le moteur (demandes : ${r.demandes.join(', ') || 'aucune'})`],
+  [!r.plaqueAvantAction, `relayeur plaqué avant sa première action (sortie ${r.sortie} s)`],
+  [!r.demande || r.acceptee === null || r.demande.action.split(/[>:]/)[0] + '_AGENT' === r.acceptee.action
+    || (r.demande.action.startsWith('PASS') && r.acceptee.action === 'CHISTERA_AGENT'),
+  `demande ${r.demande && r.demande.action} mais action acceptée ${r.acceptee && r.acceptee.action}`],
+];
+
 const CAS = [
   { id: 'RELEVE-14-5', niveau: 'MOTEUR', lot: 1,
     titre: 'Règle moteur : pas de mains sur le ballon tant que le plaqueur est au sol ; mains acquises avant la formation conservées',
@@ -391,6 +465,21 @@ const CAS = [
     verifier: (r) => [
       [!(r.mainsALaFin && /MELEE_RUCK_INJOUABLE/.test(r.issue)), `issue « ${r.issue} » avec les mains du gratteur sur le ballon jusqu'à la fin`],
     ] },
+  ...['COURT', 'LARGE', 'FERME'].flatMap((e) => [9, 10].map((n) => ({
+    id: `RELAIS-${n}-${e}`, niveau: 'GOAP', lot: 1, injecte: 'durée de ruck 1,5 s, fautes coupées',
+    titre: `Sortie du ruck, entourage ${e} : le ${n} posé à la base reçoit le ballon et agit avant d'être plaqué`,
+    jouer: (attaque, graine) => jouerRelais(e, n, attaque, graine),
+    verifier: (r) => verifierRelais(r, n),
+  }))),
+  { id: 'RELAIS-AU-SOL', niveau: 'MOTEUR', lot: 1, injecte: 'durée de ruck 1,5 s, fautes coupées, relayeur posé au sol (auSol 10 s)',
+    titre: 'Contrôle négatif : le 9 au sol à la base ne reçoit pas le ballon (le relevé « relayeur » n\'est pas vert par construction)',
+    jouer: (attaque, graine) => jouerRelais('COURT', 9, attaque, graine, { auSol: true }),
+    verifier: (r) => [[r.relayeur !== r.attaque + '9', `le ballon sort par ${r.relayeur} alors qu'il est au sol`]] },
+  { id: 'RELAIS-8-SEUL', niveau: 'GOAP', lot: 1, injecte: 'durée de ruck 1,5 s, fautes coupées',
+    dette: 'sortie de ruck : le seul attaquant libre près du ballon (le 8 à 1,7 m) se lie ; personne ne joue le ballon, mêlée pour ballon injouable',
+    titre: 'Le 8 posé à la base, aucun autre partenaire près : le ballon est joué (pas de mêlée pour ballon injouable)',
+    jouer: (attaque, graine) => jouerRelais('FERME', 8, attaque, graine),
+    verifier: (r) => [[r.issue !== 'MELEE_RUCK_INJOUABLE', `ballon injouable ; buts du 8 : ${r.butsRelayeur.join(' > ')}`]] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------------

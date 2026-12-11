@@ -312,7 +312,41 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
     - SORTIE-GARDE-NON-LIE [MOTEUR] : un garde jamais lié, à 1,4 m, est indisponible 4 s comme un joueur lié (`_imposerRecuperationRuck`, 6 m / 4 s forfaitaires).
     - PORTEE-ECART-GRANDIT [MOTEUR] : contact à 2 m alors que le porteur (6 m/s) distance le défenseur (3 m/s) (`_contactPlaquageGOAP`).
     - GRATTEUR-TIENT-LE-BALLON [GOAP] : graine 5, dans les deux sens, issue « MELEE_RUCK_INJOUABLE » alors qu'un gratteur debout tient le ballon (lois 14.7 et 14.11 : il a la possession).
-  - **Reste du lot 1 :** fenêtre du relayeur (soutien court, couloir extérieur libre, aucune option propre ; relayeur 10 ou 8), puis le niveau SÉQUENCE.
+  - **Régression, 10 matchs complets** (4 800 s, graines 1 à 10, moyennes par match, ordonnanceur d'avant → ordonnanceur corrigé) :
+
+    | Points | Essais | Rucks | Sorties | Relayeurs plaqués avant d'agir | dont < 1 s | Grattages | Turnovers ruck | Injouables | Pénalités ruck | Plaquages |
+    |---|---|---|---|---|---|---|---|---|---|---|
+    | 57,6 → 49,6 | 6,1 → 5,6 | 186,8 → 205,7 | 170,6 → 185,0 | 22,2 → 25,8 | 8,6 → 9,2 | 5,9 → 7,4 | 7,0 → 8,0 | 3,9 → 6,3 | 18,4 → 16,3 | 222,5 → 242,1 |
+
+    Aucune erreur ; scores de 25 à 70 points. Les joueurs ne perdent plus jusqu'à 0,4 s par décision : plus de plaquages et de rucks, un peu moins de points. Le repère de 70 à 180 rucks était déjà dépassé avant (186,8). Les ballons injouables augmentent (voir RELAIS-8-SEUL ci-dessous).
+  - **Fenêtre du relayeur (sortie du ruck, C)** — `node server/v4/banc-scenes.js RELAIS-9-LARGE` etc. Ruck réel de 1,5 s ; le relayeur est posé à la base et choisit seul. Relevés : sa première DEMANDE et sa première action ACCEPTÉE par le moteur, et s'il est plaqué avant d'agir. Graines 3, 5 et 7, deux sens (première demande, issue) :
+
+    | Cas | Demandes (6 scènes) | Issue |
+    |---|---|---|
+    | RELAIS-9-COURT (soutien court) | 4 passes au 10, 1 course, 1 dégagement | course plaquée 1,8 s après |
+    | RELAIS-9-LARGE (couloir libre) | 5 passes au 12 ou au 13, 1 dégagement | passes exécutées en 0,2 s |
+    | RELAIS-9-FERME (aucune option) | 6 courses | ruck suivant |
+    | RELAIS-10-COURT | 6 drops depuis la ligne médiane | 2 réussis |
+    | RELAIS-10-LARGE | 3 drops, 3 passes au 13 | 1 drop réussi |
+    | RELAIS-10-FERME | 6 drops | 3 réussis |
+
+    - Dans tous ces cas, le relayeur agit 0,2 s après la sortie, avant d'être plaqué (vert). Contrôle négatif RELAIS-AU-SOL : un 9 au sol ne reçoit pas le ballon (vert).
+    - L'écart A/B de la graine 7 (le 9 dégage dans un sens, passe dans l'autre) vient du placement de secours du moteur pendant le ruck. Il s'applique aux joueurs encore sans intention avant leur première décision et suit des couloirs absolus (`channelY`, créneaux `_slotDefense` par numéro) : dès 0,2 s, les joueurs éloignés dérivent vers la même touche dans les deux sens. Ce n'est pas corrigé ici.
+    - **Dette RELAIS-8-SEUL** (rouge attendu, 6 scènes sur 6) : le 8 posé à la base, sans autre partenaire près, choisit d'abord DISTRIBUTE_BALL (25,6) puis SECURE_RUCK quand la menace monte (40,6), et se lie. Personne ne joue le ballon : mêlée pour ballon injouable au bout de 2,2 s. En vrai, le dernier attaquant se détache et joue. Le but DISTRIBUTE_BALL ne perçoit pas que personne d'autre ne viendra.
+    - **Drop depuis la ligne médiane** : voir BUG-RM-024.
+  - **Reste du lot 1 :** le niveau SÉQUENCE (de la base du ruck à la première action du relayeur, tous les agents actifs).
+
+### [ ] BUG-RM-024 — Drop-goal à 51 m réussi une fois sur deux : le 10 le tente à chaque sortie de ruck au milieu du terrain — P2
+
+**Constat (banc de scènes, 11 décembre 2026).**
+- Dans RELAIS-10-COURT et RELAIS-10-FERME, le 10 à la base d'un ruck sur la ligne médiane tente un drop dans 12 scènes sur 12 et en réussit 5. Dans RELAIS-10-LARGE, il tente 3 drops et fait 3 passes.
+- Cause :
+  - le moteur (`rugby-engine.js`, résolution du drop) donne `probaReussiteTir(51 m, 1 m, adresse) × 0,7`, soit environ 0,5 ;
+  - `probaReussiteTir` vaut 1,05 − d/150 − angle/160, soit 0,71 à 51 m face aux poteaux ;
+  - la projection de l'agent (`engine/ai/projection.js`, `evaluerDrop`) reprend la même formule, et la valeur de 3 points dépasse alors celle d'une possession.
+- Une chance d'un sur deux pour un drop de 51 m en pleine action est très au-dessus du rugby réel, où ce geste est rare et le plus souvent manqué. La fréquence en match complet reste à mesurer : le script de régression ne compte pas les drops.
+
+**À faire.** Sourcer les taux de réussite réels (drops et pénalités selon la distance), puis calibrer le GESTE selon l'adresse et la distance du botteur, sans quota de drops. La formule partagée par le moteur et la projection doit le rester. Le changement touche le moteur : arbitrage obligatoire.
 
 **Acceptation.**
 - Seuls les joueurs engagés se dégagent du ruck, en un temps tiré de LEURS caractéristiques.
