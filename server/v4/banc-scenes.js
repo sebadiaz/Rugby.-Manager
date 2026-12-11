@@ -302,12 +302,19 @@ function jouerRelais(entourage, numeroRelayeur, attaque, graine, opts = {}) {
   const joueurs = Object.assign({ ['A' + plaque]: { dx: 0, y: 35 }, A6: { dx: -0.5, y: 35 }, D7: { dx: 0.7, y: 35 },
     D1: { dx: 1.4, y: 36.6 }, D3: { dx: 1.4, y: 33.4 } }, ENTOURAGES[entourage], opts.extra || {});
   joueurs['A' + numeroRelayeur] = { dx: -1.2, y: 36.2 };
-  const ctx = construire({ id: 'RELAIS-' + entourage, phase: 'RUCK', porteur: plaque, ballon: { dx: 0, y: 35 }, joueurs }, attaque, graine);
+  // opts.avance : la scène entière avancée de N m vers l'en-but adverse (les joueurs posés ; les « loin » restent à leur place).
+  const av = opts.avance || 0;
+  for (const k of Object.keys(joueurs)) joueurs[k] = Object.assign({}, joueurs[k], { dx: joueurs[k].dx + av });
+  const ctx = construire({ id: 'RELAIS-' + entourage, phase: 'RUCK', porteur: plaque, ballon: { dx: av, y: 35 }, joueurs }, attaque, graine);
   const { m, att, dfd, agent } = ctx;
+  // opts.contexte : temps de match et score posés AVANT le départ (état du tableau d'affichage, dit dans la trace).
+  // Seconde période : la mi-temps est jouée (sinon le moteur sonne la fin de la 1re période dès 40 min, loi 5.7).
+  if (opts.contexte) { m.tempsMatch = opts.contexte.t; m.miTempsJouee = opts.contexte.t >= m.dureeMiTemps; m.score = { A: 0, B: 0 }; m.score[attaque] = opts.contexte.ecart > 0 ? opts.contexte.ecart : 0; m.score[ctx.def] = opts.contexte.ecart < 0 ? -opts.contexte.ecart : 0; }
   const R = att(numeroRelayeur), pt = m.ruckPoint;
   dfd(7).solVisuel = 0;
   const miseEnPlace = [m._lierAuRuck(att(6))];
   m.ruckDureeCible = 1.5; m._tirerFauteRuck = () => null;
+  if (opts.avantDepart) opts.avantDepart(R, m); // état individuel posé (ex. geste non maîtrisé), dit dans le titre du cas
   if (opts.auSol) R.auSol = 10; // contrôle négatif : relayeur au sol pendant tout le ruck (état posé, dit dans la trace)
   const decisions = [];
   espionnerDecisions(agent(R), decisions, m);
@@ -497,6 +504,30 @@ const CAS = [
       return Object.assign(pire.r, { balayage: issues.map((x) => x.d + ' m : ' + x.r.issue) });
     },
     verifier: (r) => [[!r.balayage.some((x) => /MELEE_RUCK_INJOUABLE/.test(x)), `ballon injouable : ${r.balayage.filter((x) => /INJOUABLE/.test(x)).join(', ')}`]] },
+  // BUG-RM-024 (réserve d'arbitrage) : après le passage à la cote réelle du drop, le drop a disparu des 10 matchs GOAP.
+  // Même scène pour les quatre cas : ruck à ~30 m de la ligne (10 sorti vers x ≈ 70, près des 22), relayeur 10, FERME.
+  // Seuls changent le tableau d'affichage (posé avant le départ) ou la maîtrise du geste. Aucun quota, aucun drop forcé :
+  // on lit la demande du 10 et ce que le moteur en fait.
+  { id: 'DROP-FIN-SERREE', niveau: 'GOAP', lot: 1, injecte: 'ruck 1,5 s, fautes coupées ; 75:00, mené de 1 point (2e période)',
+    titre: 'Près des 22 m, mené d\'un point en fin de match : le 10 qui maîtrise le drop le demande et le tente',
+    jouer: (attaque, graine) => jouerRelais('FERME', 10, attaque, graine, { avance: 20, contexte: { t: 4500, ecart: -1 } }),
+    verifier: (r) => verifierRelais(r, 10).concat([
+      [!!r.demande && r.demande.action === 'KICK:DROP', `première demande du 10 : ${r.demande && r.demande.action}`],
+      [/DROP_GOAL_(REUSSI|RATE)/.test(r.issue), `issue : ${r.issue} (drop attendu, réussi ou raté selon le moteur)`]]) },
+  { id: 'DROP-CONTROLE-ORDINAIRE', niveau: 'GOAP', lot: 1, injecte: 'même scène ; 20:00, 0-0',
+    titre: 'Contrôle : même scène à 20:00 et 0-0, les trois points valent moins que la possession : pas de drop',
+    jouer: (attaque, graine) => jouerRelais('FERME', 10, attaque, graine, { avance: 20, contexte: { t: 1200, ecart: 0 } }),
+    verifier: (r) => [[!r.demandes.includes('KICK:DROP'), `demandes du 10 : ${r.demandes.join(', ')}`]] },
+  { id: 'DROP-CONTROLE-MENE-DE-10', niveau: 'GOAP', lot: 1, injecte: 'même scène ; 75:00, mené de 10 points',
+    titre: 'Contrôle : mené de 10 à 75:00, trois points ne suffisent pas : pas de drop',
+    jouer: (attaque, graine) => jouerRelais('FERME', 10, attaque, graine, { avance: 20, contexte: { t: 4500, ecart: -10 } }),
+    verifier: (r) => [[!r.demandes.includes('KICK:DROP'), `demandes du 10 : ${r.demandes.join(', ')}`]] },
+  { id: 'DROP-CONTROLE-SANS-GESTE', niveau: 'GOAP', lot: 1, injecte: 'même scène que DROP-FIN-SERREE ; gestes.drop = 0 pour le 10',
+    titre: 'Contrôle : même fin serrée, mais le 10 ne maîtrise pas le drop : l\'option n\'existe pas pour lui',
+    jouer: (attaque, graine) => jouerRelais('FERME', 10, attaque, graine, { avance: 20, contexte: { t: 4500, ecart: -1 },
+      avantDepart: (R) => { R.gestes = Object.assign({}, R.gestes, { drop: 0 }); } }),
+    verifier: (r) => [[!r.demandes.includes('KICK:DROP'), `demandes du 10 : ${r.demandes.join(', ')}`],
+      [!/DROP_GOAL/.test(r.issue), `issue : ${r.issue}`]] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------------

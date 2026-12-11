@@ -374,6 +374,19 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
   - points par match 52,2 → 48,5 (de 37 à 59) ; essais 5,7 contre 5,9 avant ;
   - rucks 196,5 → 199,4 ; plaquages 230,6 → 234,4 ; mêlées 20,2 et touches 38,6, sans changement.
 - **À surveiller.** Le Tournoi des Six Nations montre environ 0,3 à 1,7 tentative par match (2005 : environ 1,7 ; 2006 : environ 1 ; 2016 : 10 en 15 matchs ; 2017 : 4 en 15). Zéro sur 10 matchs est trop peu : même au taux de 2017, la probabilité de n'en voir aucun n'est que d'environ 7 %. Le geste est juste ; la cause est à chercher dans l'arbitrage de l'agent entre la valeur de 3 points et le prix d'une possession. **BUG-RM-024 reste ouvert** jusqu'à ce qu'une scène de banc près des 22 m, en fin de match serré, montre qu'un 10 qui maîtrise le geste peut encore choisir le drop, sans quota. Les situations de drop réelles (près des 22 m, score serré en fin de match) restent à reproduire au banc, sans quota.
+- **Scène de banc (11 décembre 2026), `server/v4/banc-scenes.js`.** Ruck à ~30 m de la ligne adverse, relayeur 10, entourage FERME. Le 10 sort vers x ≈ 70, à 8 m des 22. Seuls changent le tableau d'affichage posé avant le départ, ou la maîtrise du geste. Graines 3, 5 et 7, dans les deux sens.
+  - `DROP-FIN-SERREE` (75:00, mené de 1) : 6/6. Le 10 demande `KICK:DROP`, le moteur l'accepte et tire : 4 réussis, 2 ratés.
+  - `DROP-CONTROLE-ORDINAIRE` (20:00, 0-0) : aucune demande de drop.
+  - `DROP-CONTROLE-MENE-DE-10` (75:00, mené de 10) : aucune demande de drop.
+  - `DROP-CONTROLE-SANS-GESTE` (même fin serrée, `gestes.drop = 0`) : aucune demande de drop.
+  - Commande : `node server/test-v4-banc-scenes.js` (26 cas, 23 OK et 3 dettes rouges attendues, environ 19 s).
+  - Le drop n'a donc pas disparu de la décision : il reste choisi quand trois points valent plus que la possession.
+- **Piège de mise en scène corrigé.** Le premier essai posait l'horloge à 66:00 sans marquer la mi-temps comme jouée. Le moteur sonnait alors la fin de la 1re période (loi 5.7), et le 10 était forcé de taper en touche. Ce n'était pas une défaillance de l'agent. `jouerRelais` pose maintenant `miTempsJouee` quand le temps dépasse la mi-temps.
+- **Constats non verrouillés.**
+  - La décision n'est pas monotone avec la distance : en avançant la scène de 16, 20, 24, 28 et 32 m, le 10 tente le drop à 16, 20, 24 et 32 m, mais court à 28 m.
+  - À 24 et 32 m, il le tente aussi dans le contexte ordinaire (20:00, 0-0).
+  - Non expliqué : à étudier avant toute retouche de `evaluerDrop` / `prixPossession`, sans régler pour un taux.
+- **Reste ouvert** : zéro tentative sur 10 matchs reste sous la fourchette réelle. La scène montre que la décision existe ; reste à savoir si les situations qui la déclenchent apparaissent assez souvent en match. Il faut un échantillon plus large (30 matchs ou plus) et compter les sorties de ruck près des 22 en fin de match serré, avant de conclure.
 
 **Reste.**
 - Voir BUG-RM-026 (courbe du tir posé) et FUNC-RM-035 (la maîtrise du drop ne joue pas sur sa réussite).
