@@ -299,6 +299,20 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
     1. mesurer et améliorer la fermeture défensive en jeu courant, avec la portée P ;
     2. expliquer l'effondrement des grattages sous D.
     Les formules P, C et E ci-dessus servent de point de départ ; leurs constantes (0,3 s, 0,35 m, 1,5 m) sont des hypothèses d'ingénierie à calibrer.
+- **Banc de scènes (11 décembre 2026, mission `docs/replays/labo-situations/CLAUDE-Tests-par-situation.md`, lot 1).**
+  - **Commandes.**
+    - `node server/v4/banc-scenes.js` joue tous les cas (8 s environ) ; `node server/v4/banc-scenes.js MIROIR-DECISION` en joue un ; `--liste`, `--graines 3,5,7`, `--sortie <dossier>`, `--trace`.
+    - `node server/test-v4-banc-scenes.js` échoue si un cas n'est pas conforme, ou si une dette passe au vert (« DETTE LEVÉE » : il faut alors la retirer de la liste).
+  - **Méthode.** `scenario-harness` en `strict: true` avec `configGOAP()`, départ direct, pas de 0,1 s, graine fixe. Arrêt au premier événement utile ; une échéance dépassée est rapportée « ÉVÉNEMENT ABSENT », jamais comme un succès. Chaque scène est jouée dans les deux sens (A attaque, puis B attaque par rotation de 180°), avec les caractéristiques de joueurs réels copiées du même effectif : l'attaquant n reçoit celles de A n, le défenseur n celles de B n, quel que soit le sens. Trace JSONL horodatée en cas d'échec. Les niveaux de preuve sont séparés : MOTEUR (une loi du moteur, l'agent est neutralisé), GOAP (décision d'agent), SÉQUENCE (pas encore écrit).
+  - **Cas verts :** relevé 14.5, grattage loin et proche, miroir A/B, contre-ruck poussé (GOAP, et « test moteur à tirage contrôlé »), garde, sortie d'un garde lié, portée d'un duel qui se ferme.
+  - **Asymétrie A/B trouvée et corrigée (ordonnanceur).** Le décalage des premières décisions et le budget de 6 décisions par pas servaient A1..A15 avant B1..B15. À caractéristiques identiques, le soutien décidait à 0,1 s quand A attaquait mais à 0,4 s quand B attaquait (lié à 0,2 s contre 0,5 s), et le plaqueur l'inverse. Le cas MIROIR-DECISION est ROUGE sur la version précédente et VERT après correction (mêmes instants, même liaison, même issue).
+    - Correction (`engine/ai/agent-scheduler.js`) : décalage par un rang tiré du numéro identique dans les deux équipes, budget par défaut = nombre d'agents (le report n'est plus systématique), départage par ancienneté de la demande puis par l'équipe qui a perdu le plus de départages (alternance à égalité). Coût : +3 % de temps de calcul (45,6 s contre 44,2 s par match). Arbitrage : trois passages, réserves corrigées.
+    - Restent : l'ordre des appels de voix est toujours A puis B dans le même pas ; le placement de secours du moteur (`_slotDefense`, joueur sans intention) n'est pas symétrique par miroir (garde à 4,77 m contre 4,89 m).
+  - **Dettes (rouge attendu, BUG-RM-023 reste ouvert) :**
+    - SORTIE-GARDE-NON-LIE [MOTEUR] : un garde jamais lié, à 1,4 m, est indisponible 4 s comme un joueur lié (`_imposerRecuperationRuck`, 6 m / 4 s forfaitaires).
+    - PORTEE-ECART-GRANDIT [MOTEUR] : contact à 2 m alors que le porteur (6 m/s) distance le défenseur (3 m/s) (`_contactPlaquageGOAP`).
+    - GRATTEUR-TIENT-LE-BALLON [GOAP] : graine 5, dans les deux sens, issue « MELEE_RUCK_INJOUABLE » alors qu'un gratteur debout tient le ballon (lois 14.7 et 14.11 : il a la possession).
+  - **Reste du lot 1 :** fenêtre du relayeur (soutien court, couloir extérieur libre, aucune option propre ; relayeur 10 ou 8), puis le niveau SÉQUENCE.
 
 **Acceptation.**
 - Seuls les joueurs engagés se dégagent du ruck, en un temps tiré de LEURS caractéristiques.

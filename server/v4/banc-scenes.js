@@ -1,0 +1,472 @@
+// BANC DE SCÈNES GOAP (mission « tester une décision sans rejouer un match », docs/replays/labo-situations/).
+//
+// Ce n'est PAS un simulateur : chaque scène pose 30 joueurs, entre dans la phase par la porte légale du moteur
+// (server/v4/scenario-harness.js, mode strict, configGOAP()), puis laisse tourner le VRAI pilote GOAP et le VRAI moteur,
+// à graine et pas fixés (0,1 s). Aucun match n'est joué avant la scène ; aucune croyance, aucun but, aucun plan n'est
+// réinitialisé après le départ.
+//
+// TROIS NIVEAUX DE PREUVE, jamais mélangés (champ `niveau` de chaque cas) :
+//   MOTEUR   — une fonction du moteur est appelée ou une intention est injectée ; on dit ce qui a été injecté.
+//              Ce n'est pas un choix d'agent.
+//   GOAP     — pilote et moteur réels ; on instrumente SANS modifier le comportement (enveloppes en lecture) : ce que
+//              l'agent a perçu au moment de décider, ses buts candidats et leurs priorités, le but retenu, l'action,
+//              l'intention, l'acceptation ou le refus par le moteur et l'effet.
+//   SEQUENCE — (lot suivant) de la base du ruck à la première action exécutée du relayeur, autres agents actifs.
+//
+// MIROIR : chaque scène se joue dans les deux sens (A attaque, puis B attaque). La scène B est la rotation de 180°
+// de la scène A (x -> 100 - x, y -> 70 - y) et chaque joueur y reçoit les MÊMES caractéristiques que son homologue de
+// la scène A (copiées depuis un moteur de référence de même graine) : seul le sens change.
+//
+// DETTES : un cas marqué `dette` décrit un comportement CONNU COMME MAUVAIS. Il doit être rouge ; s'il devient vert, le
+// banc échoue pour qu'on retire le drapeau (la dette a été levée, il faut le dire). On ne verrouille jamais une valeur
+// erronée en la déclarant « attendue ».
+//
+// Usage :
+//   node server/v4/banc-scenes.js                 tous les cas
+//   node server/v4/banc-scenes.js GRATTAGE-LOIN   un cas (identifiant exact)
+//   node server/v4/banc-scenes.js --liste         liste des cas
+//   options : --graines 3,5,7   --sortie <dossier des traces JSONL>   --trace (écrit aussi les traces des cas verts)
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { MatchEngine } = require('../../engine/rugby-engine.js');
+const { createScenarioEngine } = require('./scenario-harness.js');
+const { configGOAP } = require('../../engine/ai/goap-mode.js');
+
+const PAS = 0.1;
+const GRAINES = [3, 5, 7];
+const id = (j) => (j ? j.team + j.numero : '');
+const r3 = (x) => (Number.isFinite(x) ? +x.toFixed(3) : null);
+
+// Caractéristiques d'un joueur (tout ce qui n'est pas son état sur le terrain).
+const ATTRIBUTS = ['label', 'vitesse', 'plaquage', 'tendance', 'adresse', 'melee', 'touche', 'puissance', 'endurance', 'passe',
+  'jeuPied', 'decision', 'discipline', 'horsPoste'];
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Construction d'une scène. `spec.joueurs` : { A6: { dx, y }, D7: { dx, y } } en coordonnées de l'ÉQUIPE QUI ATTAQUE
+// (A = attaquants, D = défenseurs ; dx > 0 = vers l'en-but adverse, y en mètres depuis la touche « gauche » de
+// l'attaque). Les joueurs non listés sont posés loin du point (24 m de part et d'autre, étagés en largeur) : leur
+// position est écrite dans la trace. `spec.ballon` : { dx, y } ; `spec.phase` : RUCK ou PORTE.
+function construire(spec, attaque, graine) {
+  const def = attaque === 'A' ? 'B' : 'A', s = attaque === 'A' ? 1 : -1;
+  const X = (dx) => 50 + s * dx, Y = (y) => (attaque === 'A' ? y : 70 - y);
+  const joueurs = [];
+  for (const [role, eq] of [['A', attaque], ['D', def]]) {
+    for (let n = 1; n <= 15; n++) {
+      const p = spec.joueurs[role + n] || { dx: role === 'A' ? -24 : 24, y: 5 + 3 * (n - 1), loin: true };
+      joueurs.push({ id: eq + n, team: eq, number: n, x: X(p.dx), y: Y(p.y) });
+    }
+  }
+  const b = spec.ballon || { dx: 0, y: 35 };
+  const m = createScenarioEngine({ id: spec.id, seed: graine, phase: spec.phase,
+    setup: { possession: attaque, players: joueurs, ball: { x: X(b.dx), y: Y(b.y), carrier: attaque + (spec.porteur || 8) } } },
+  { strict: true, config: configGOAP() });
+  if (m.aiMode !== 'GOAP') throw new Error('le banc exige le mode GOAP');
+  // Mêmes caractéristiques dans les deux sens : l'attaquant n reçoit celles de A n, le défenseur n celles de B n, lues
+  // dans un moteur de référence de même graine (dans le sens A, c'est déjà le cas : copie à l'identique).
+  const ref = new MatchEngine(graine, 4800, { blessures: false, personnalites: 'NEUTRE' });
+  for (let n = 1; n <= 15; n++) {
+    for (const [roleRef, eq] of [[ref.equipeA, attaque], [ref.equipeB, def]]) {
+      const src = roleRef.find((j) => j.numero === n), dst = (eq === 'A' ? m.equipeA : m.equipeB).find((j) => j.numero === n);
+      for (const k of ATTRIBUTS) dst[k] = src[k];
+      dst.car = JSON.parse(JSON.stringify(src.car));
+      dst.gestes = JSON.parse(JSON.stringify(src.gestes));
+    }
+  }
+  m._pilote = m._fabriquePilote(m);
+  const att = (n) => (attaque === 'A' ? m.equipeA : m.equipeB).find((j) => j.numero === n);
+  const dfd = (n) => (def === 'A' ? m.equipeA : m.equipeB).find((j) => j.numero === n);
+  const agent = (j) => m._pilote.agents.find((g) => g.agent.team === j.team && g.agent.numero === j.numero);
+  return { m, attaque, def, s, att, dfd, agent };
+}
+
+// Instrumentation EN LECTURE de la décision d'un agent : chaque appel au sélecteur est enregistré (perception résumée,
+// candidats, but retenu) ; le résultat rendu à l'agent est celui du sélecteur, inchangé.
+function espionnerDecisions(ag, journal, m) {
+  const sel = ag.selector, base = sel.select.bind(sel);
+  sel.select = (beliefs, playbook) => {
+    const r = base(beliefs, playbook);
+    const s = r.situation || {};
+    journal.push({ t: r3(m.tempsMatch), joueur: ag.id, but: r.goal, raison: r.reason,
+      candidats: r.candidates.slice(0, 4).map((c) => c.id + ':' + c.priority),
+      percu: { disponible: s.available, onside: s.onside, ruckLu: !!s.ruckLu, gratte: !!s.gratte, distBalle: r3(s.distBalle) } });
+    return r;
+  };
+}
+
+// Instrumentation EN LECTURE d'une méthode du moteur (acceptation/refus).
+function espionnerMethode(m, nom, fn) {
+  const base = m[nom];
+  if (typeof base !== 'function') throw new Error('méthode moteur absente : ' + nom);
+  m[nom] = function (...args) { const r = base.apply(this, args); fn(r, ...args); return r; };
+}
+
+// Déroule jusqu'au premier événement pertinent (`fin(ctx)` renvoie un libellé) ou jusqu'à l'échéance : dans ce cas le
+// résultat est « ÉVÉNEMENT ABSENT », jamais « réussi ».
+function derouler(ctx, { echeance, fin, releve }) {
+  const { m } = ctx, t0 = m.tempsMatch, trace = [];
+  let vu = m.events.length ? m.events[m.events.length - 1].id : 0;
+  const lireEvts = () => { const ev = m.events.filter((e) => e.id > vu); if (ev.length) vu = ev[ev.length - 1].id; return ev; };
+  trace.push(Object.assign({ t: r3(m.tempsMatch), phase: m.phase, evenements: '' }, releve(ctx)));
+  let issue = null;
+  while (m.tempsMatch - t0 < echeance - 1e-9) {
+    m.tick(PAS);
+    const ev = lireEvts();
+    trace.push(Object.assign({ t: r3(m.tempsMatch), phase: m.phase, possession: m.possession, evenements: ev.map((e) => e.type).join('|') }, releve(ctx)));
+    issue = fin(ctx, ev);
+    if (issue) break;
+  }
+  return { issue: issue || 'ÉVÉNEMENT ABSENT', duree: r3(m.tempsMatch - t0), trace };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// LOT 1 — PLAQUEUR ET SOUTIEN. Même point, même plaqueur (n°7 défenseur, relevé 0,6 s après le contact, grattage 85),
+// même porteur plaqué (n°8 attaquant). Une seule variable : la distance du soutien attaquant n°6.
+const GRATTAGE_85 = 85, RELEVAGE = 0.6;
+function sceneGrattage(dxSoutien) {
+  return { id: 'GRATTAGE', phase: 'RUCK', porteur: 8, ballon: { dx: 0, y: 35 },
+    joueurs: { A8: { dx: 0, y: 35 }, A6: { dx: dxSoutien, y: 35.35 }, D7: { dx: 0.7, y: 35 } } };
+}
+function jouerGrattage(dxSoutien, attaque, graine) {
+  const ctx = construire(sceneGrattage(dxSoutien), attaque, graine);
+  const { m, att, dfd, agent } = ctx;
+  const p = dfd(7), soutien = att(6), pt = m.ruckPoint;
+  p.car.grattage = GRATTAGE_85; // profil pertinent, posé AVANT le départ, identique dans les deux sens
+  p.solVisuel = RELEVAGE;       // état initial explicite : le plaqueur n'est pas encore relevé (loi 14.5)
+  const decisions = [];
+  espionnerDecisions(agent(p), decisions, m);
+  espionnerDecisions(agent(soutien), decisions, m);
+  const o = { demandeMains: null, refusAuSol: 0, refusRuckForme: 0, mains: null, mainsAuSol: false, liaisonSoutien: null,
+    formeLoi: null, mainsALaFin: false };
+  espionnerMethode(m, '_contesterAuRuck', (r, j) => {
+    if (j !== p) return;
+    if (o.demandeMains === null) o.demandeMains = r3(m.tempsMatch);
+    if (r && o.mains === null) { o.mains = r3(m.tempsMatch); o.mainsAuSol = p.solVisuel > 0; }
+    if (!r && p.solVisuel > 0) o.refusAuSol++;
+    else if (!r && (attaque === 'A' ? m.equipeA : m.equipeB).some((k) => m._estLieAuRuck(k))) o.refusRuckForme++;
+  });
+  const releve = () => ({ plaqueur: id(p), p_x: r3(p.x), p_y: r3(p.y), relevage: r3(p.solVisuel), but: agent(p).goal || '',
+    action: agent(p).executor.current?.name || '', demande_mains: !!m._intentionsAgents?.get(id(p))?.contester,
+    mains: m._estContestataire(p), lie: m._estLieAuRuck(p), soutien: id(soutien), s_x: r3(soutien.x), s_y: r3(soutien.y),
+    but_soutien: agent(soutien).goal || '', soutien_lie: m._estLieAuRuck(soutien), ruck_forme_loi: m._ruckFormeLoi() });
+  const r = derouler(ctx, {
+    // Échéance 8 s : la loi 15.17 laisse 5 s après « use it » ; 8 s couvre la formation, la résolution et ce délai.
+    echeance: 8,
+    releve,
+    fin: (c, ev) => {
+      if (o.liaisonSoutien === null && m._estLieAuRuck(soutien)) o.liaisonSoutien = r3(m.tempsMatch);
+      if (o.formeLoi === null && m.phase === 'RUCK' && m._ruckFormeLoi()) o.formeLoi = r3(m.tempsMatch);
+      if (m.phase === 'RUCK' && m.ruckPoint === pt) { o.mainsALaFin = m._estContestataire(p); return null; }
+      return ev.map((e) => e.type).filter((x) => x !== 'MELEE').join('|') || m.phase;
+    },
+  });
+  return Object.assign(r, o, { decisions, attaque, graine, possessionApres: m.possession, equipeDef: ctx.def });
+}
+
+// Premier instant où un agent DÉCIDE (le sélecteur l'appelle), pour comparer les deux sens.
+const premiereDecision = (res, numeroRole, role) => {
+  const eq = role === 'A' ? res.attaque : res.equipeDef;
+  const d = res.decisions.find((x) => x.joueur === eq + numeroRole);
+  return d ? d.t : null;
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+// LOT 1 — CONTRE-RUCK OU GARDE. Même point, mêmes corps au début : l'attaquant A6 (90 kg) lié au-dessus du ballon, le 9 à la
+// base, le défenseur D4 (110 kg, le plaqueur) lié, le sujet D5 (112 kg) debout de son côté à 1,6 m. Une seule variable : le
+// soutien attaquant A4 (118 kg, 4 m derrière le ballon) est AU SOL (il ne peut pas arriver avant D5) ou COURT vers le
+// ballon (7 m/s). Injecté pour isoler la poussée : durée du ruck fixée à 3 s, fautes de ruck coupées (dit dans la trace).
+function jouerContreRuck(soutienCourt, attaque, graine, tirageControle) {
+  const ctx = construire({ id: 'CONTRE-RUCK', phase: 'RUCK', porteur: 8, ballon: { dx: 0, y: 35 },
+    joueurs: { A8: { dx: 0, y: 35 }, A6: { dx: -0.5, y: 35 }, A9: { dx: -1.6, y: 36.5 }, A4: { dx: -4.0, y: 35.3 },
+      D4: { dx: 0.5, y: 34.5 }, D5: { dx: 1.6, y: 35.6 } } }, attaque, graine);
+  const { m, att, dfd, agent } = ctx;
+  const X = att(6), Y = att(4), P = dfd(4), S = dfd(5), pt = m.ruckPoint;
+  X.car.masse = 90; Y.car.masse = 118; P.car.masse = 110; S.car.masse = 112;
+  P.solVisuel = 0; // le plaqueur est relevé et se lie (mise en place, comme X)
+  const lies = [m._lierAuRuck(X), m._lierAuRuck(P)];
+  X._lie = true; P._lie = true;
+  if (soutienCourt) { Y.vitesseCourante = 7; Y.orientation = Math.atan2(pt.y - Y.y, pt.x - Y.x); } else Y.auSol = 8;
+  m.ruckDureeCible = 3; m._tirerFauteRuck = () => null;
+  const idS = id(S);
+  const tirage = { controle: !!tirageControle, valeur: null, pSans: null };
+  if (tirageControle) {
+    // TEST MOTEUR À TIRAGE CONTRÔLÉ : le tirage est placé à mi-chemin entre la probabilité de contre-ruck SANS la force de S
+    // et AVEC : le ballon ne change de camp que si la poussée de S compte réellement (contrefactuel sur les forces du moteur).
+    m._tirageContreRuck = () => {
+      const b = m._bilanRuck, fS = (b.forcesContre.find((c) => c.id === idS) || { f: 0 }).f;
+      tirage.pSans = Math.max(0, (b.fD - fS - b.fA) / (b.fD - fS + b.fA));
+      tirage.valeur = fS ? (tirage.pSans + b.pContre) / 2 : 0.5;
+      return tirage.valeur;
+    };
+  }
+  const decisions = [];
+  espionnerDecisions(agent(S), decisions, m);
+  const o = { intentionLier: null, liaison: null, butALaLiaison: null, actions: new Set() };
+  const releve = () => ({ sujet: idS, s_x: r3(S.x), s_y: r3(S.y), but: agent(S).goal || '', action: agent(S).executor.current?.name || '',
+    intention_lier: !!m._intentionsAgents?.get(idS)?.lier, lie: m._estLieAuRuck(S), soutien: id(Y), y_x: r3(Y.x), y_y: r3(Y.y),
+    y_au_sol: r3(Y.auSol), ruck_forme_loi: m._ruckFormeLoi() });
+  const r = derouler(ctx, {
+    echeance: 6, // ruck fixé à 3 s ; 6 s laissent la sortie et le premier événement qui suit
+    releve,
+    fin: (c, ev) => {
+      const ag = agent(S);
+      if (ag.executor.current) o.actions.add(ag.executor.current.name);
+      if (o.intentionLier === null && m._intentionsAgents?.get(idS)?.lier) o.intentionLier = r3(m.tempsMatch);
+      if (o.liaison === null && m._estLieAuRuck(S)) { o.liaison = r3(m.tempsMatch); o.butALaLiaison = ag.goal; }
+      if (m.phase === 'RUCK' && m.ruckPoint === pt) return null;
+      return (m._bilanRuck && m._bilanRuck.issue) || m.phase;
+    },
+  });
+  const b = m._bilanRuck && m._bilanRuck.pt.x === pt.x && m._bilanRuck.pt.y === pt.y ? m._bilanRuck : null;
+  return Object.assign(r, o, { actions: [...o.actions], decisions, attaque, graine, equipeDef: ctx.def, misesEnPlace: lies, tirage,
+    bilan: b && { issue: b.issue, liesDef: b.liesDef, pContre: r3(b.pContre), fD: r3(b.fD), fA: r3(b.fA), tirage: r3(b.tirageContre),
+      contributionS: (b.forcesContre || []).find((c) => c.id === idS) || null },
+    butChoisi: (decisions.find((d) => d.percu.ruckLu) || {}).but || null });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// LOT 1 — SORTIE DU RUCK, A : indisponibilité après la sortie. Ruck réel joué jusqu'à sa sortie (durée fixée à 2 s, fautes
+// coupées : injecté). Le garde D12 est à la même distance du ballon (1,4 m, de son côté) dans les deux variantes ; seule change
+// son ENGAGEMENT : lié au ruck (mise en place par _lierAuRuck) ou jamais lié. Son intention est REMPLACÉE à chaque tick par
+// « rester à sa place » (injecté : il ne décide ni de se lier ni de bouger ; ce n'est pas un test de choix GOAP). On relève
+// sa disponibilité au tick de sortie.
+function jouerSortieGarde(lie, attaque, graine) {
+  const ctx = construire({ id: 'SORTIE-GARDE', phase: 'RUCK', porteur: 8, ballon: { dx: 0, y: 35 },
+    joueurs: { A8: { dx: 0, y: 35 }, A6: { dx: -0.5, y: 35 }, A9: { dx: -1.2, y: 35.8 }, D7: { dx: 0.7, y: 34.2 }, D12: { dx: 1.4, y: 35 } } },
+  attaque, graine);
+  const { m, att, dfd } = ctx;
+  const G = dfd(12), pt = m.ruckPoint;
+  dfd(7).solVisuel = 0;
+  const miseEnPlace = [m._lierAuRuck(att(6))];
+  if (lie) miseEnPlace.push(m._lierAuRuck(G));
+  m.ruckDureeCible = 2; m._tirerFauteRuck = () => null;
+  const avantTick = m._pilote.avantTick.bind(m._pilote);
+  const place = { x: G.x, y: G.y };
+  m._pilote.avantTick = (e) => { avantTick(e); e.setAgentIntent(G.team, G.numero, { tx: place.x, ty: place.y, vmaxFactor: 0.05 }); };
+  const o = { distanceSortie: null, recuperation: null, disponible: null, lieALaSortie: null };
+  const r = derouler(ctx, {
+    echeance: 5,
+    releve: () => ({ garde: id(G), g_x: r3(G.x), g_y: r3(G.y), lie: m._estLieAuRuck(G), recuperation: r3(G.ruckRecovery),
+      disponible: m._disponiblePourPlaquer(G) }),
+    fin: () => {
+      if (m.phase === 'RUCK' && m.ruckPoint === pt) { o.lieALaSortie = m._estLieAuRuck(G); o.distanceSortie = r3(Math.hypot(G.x - pt.x, G.y - pt.y)); return null; }
+      o.recuperation = r3(G.ruckRecovery); o.disponible = m._disponiblePourPlaquer(G);
+      return (m._bilanRuck && m._bilanRuck.issue) || m.phase;
+    },
+  });
+  return Object.assign(r, o, { miseEnPlace, attaque, graine });
+}
+
+// LOT 1 — SORTIE DU RUCK, B : portée du plaquage. Un tick moteur, intention RUN injectée au porteur (test physique, pas
+// décision GOAP). Même distance (2,0 m, sous le seuil de 2,6 m du moteur) dans les deux variantes ; seule change la vitesse du
+// défenseur : il RECULE derrière un porteur qui s'éloigne (porteur 6 m/s, défenseur 3 m/s dans le même sens : l'écart grandit)
+// ou il FERME le duel (défenseur 6 m/s face au porteur).
+function jouerPortee(ferme, attaque, graine) {
+  const ctx = construire({ id: 'PORTEE', phase: 'PORTE', porteur: 8, ballon: { dx: 0, y: 35 },
+    joueurs: { A8: { dx: 0, y: 35 }, D7: { dx: -2.0, y: 35 } } }, attaque, graine);
+  const { m, att, dfd, s } = ctx;
+  const p = att(8), d = dfd(7);
+  const versAvant = s === 1 ? 0 : Math.PI;
+  Object.assign(p, { vitesseCourante: 6, orientation: versAvant });
+  // Défenseur DERRIÈRE le porteur (dx -2) : il court dans le même sens (écart qui grandit) ou vers lui (duel qui se ferme).
+  // Les deux courent dans le même sens ; « ferme » : le porteur ralentit (2 m/s) et le défenseur (6 m/s) le rattrape.
+  Object.assign(d, { vitesseCourante: ferme ? 6 : 3, orientation: versAvant });
+  if (ferme) p.vitesseCourante = 2;
+  m._pilote = { avantTick() {} };
+  m.setAgentIntent(p.team, p.numero, { jeu: { action: 'RUN' } });
+  let contact = null, distance = null;
+  espionnerMethode(m, '_contactPlaquageGOAP', (r, porteur, def, dist) => { if (def === d) { contact = r; distance = r3(dist); } });
+  const vitesses = { porteur: p.vitesseCourante, defenseur: d.vitesseCourante }; // posées au départ (le plaquage les annule)
+  m.tick(PAS);
+  return { contact, distance, vitesses, phase: m.phase, attaque, graine, issue: m.phase, duree: PAS, trace: [] };
+}
+
+const CAS = [
+  { id: 'RELEVE-14-5', niveau: 'MOTEUR', lot: 1,
+    titre: 'Règle moteur : pas de mains sur le ballon tant que le plaqueur est au sol ; mains acquises avant la formation conservées',
+    injecte: 'appels directs à _contesterAuRuck / _lierAuRuck, solVisuel posé à la main',
+    jouer(attaque, graine) {
+      const ctx = construire(sceneGrattage(-12), attaque, graine), { m, att, dfd } = ctx;
+      const p = dfd(7), soutien = att(6);
+      p.solVisuel = RELEVAGE;
+      const auSol = m._contesterAuRuck(p);
+      p.solVisuel = 0;
+      const releve = m._contesterAuRuck(p);
+      soutien.x = m.ruckPoint.x - ctx.s * 0.5; soutien.y = m.ruckPoint.y;
+      const lie = m._lierAuRuck(soutien);
+      return { auSol, releve, lie, garde: m._estContestataire(p), formeLoi: m._ruckFormeLoi() };
+    },
+    verifier: (r) => [
+      [r.auSol === false, 'mains refusées au sol'], [r.releve === true, 'mains acceptées une fois relevé'],
+      [r.lie === true, 'le soutien se lie ensuite'], [r.garde === true, 'mains acquises avant la formation conservées (loi 15)'],
+      [r.formeLoi === true, 'ruck formé au sens de la loi 15.2'],
+    ] },
+  { id: 'GRATTAGE-LOIN', niveau: 'GOAP', lot: 1,
+    titre: 'Soutien à 12 m : le plaqueur, relevé, choisit de gratter et obtient les mains (jamais au sol)',
+    jouer: (attaque, graine) => jouerGrattage(-12, attaque, graine),
+    verifier: (r) => [
+      [r.mainsAuSol === false, 'aucune main posée avant le relevage'],
+      [r.decisions.some((d) => d.joueur === r.equipeDef + 7 && d.but === 'CONTEST_BREAKDOWN'), 'le plaqueur choisit CONTEST_BREAKDOWN'],
+      [r.mains !== null && r.mains >= RELEVAGE - 1e-9, `mains obtenues après le relevage (t=${r.mains})`],
+    ] },
+  { id: 'GRATTAGE-PROCHE', niveau: 'GOAP', lot: 1,
+    titre: 'Soutien à 0,8 m : il choisit de se lier avant le relevage du plaqueur, qui n\'obtient jamais les mains',
+    jouer: (attaque, graine) => jouerGrattage(-0.8, attaque, graine),
+    verifier: (r) => [
+      [r.decisions.some((d) => d.joueur === r.attaque + 6 && d.but === 'SECURE_RUCK'), 'le soutien choisit SECURE_RUCK'],
+      [r.liaisonSoutien !== null && r.liaisonSoutien < RELEVAGE, `soutien lié avant le relevage (t=${r.liaisonSoutien})`],
+      [r.mains === null, 'le plaqueur n\'a jamais les mains'],
+      [r.mainsAuSol === false, 'aucune main posée au sol'],
+    ] },
+  // Rouge avant la correction de l'ordonnanceur (11 décembre 2026) : départs étalés et budget servis dans l'ordre A1..A15,
+  // B1..B15 ; le soutien décidait à 0,1 s quand A attaquait et à 0,4 s quand B attaquait (liaison 0,2 s contre 0,5 s).
+  { id: 'MIROIR-DECISION', niveau: 'GOAP', lot: 1,
+    titre: 'Mêmes scène et caractéristiques dans les deux sens : mêmes instants de décision, même liaison, même issue',
+    jouer: (attaque, graine) => jouerGrattage(-0.8, attaque, graine),
+    paire: true,
+    verifier: (rA, rB) => [
+      [premiereDecision(rA, 6, 'A') === premiereDecision(rB, 6, 'A'), `soutien : 1re décision ${premiereDecision(rA, 6, 'A')} s (A attaque) contre ${premiereDecision(rB, 6, 'A')} s (B attaque)`],
+      [premiereDecision(rA, 7, 'D') === premiereDecision(rB, 7, 'D'), `plaqueur : 1re décision ${premiereDecision(rA, 7, 'D')} s contre ${premiereDecision(rB, 7, 'D')} s`],
+      [rA.liaisonSoutien === rB.liaisonSoutien, `liaison du soutien ${rA.liaisonSoutien} s contre ${rB.liaisonSoutien} s`],
+      [rA.issue === rB.issue && rA.duree === rB.duree, `issue ${rA.issue} en ${rA.duree} s contre ${rB.issue} en ${rB.duree} s`],
+    ] },
+  { id: 'CONTRE-RUCK-POUSSE', niveau: 'GOAP', lot: 1,
+    titre: 'Soutien adverse au sol : D5 choisit de se lier, le moteur accepte, sa force entre dans la poussée (tirage normal)',
+    jouer: (attaque, graine) => jouerContreRuck(false, attaque, graine, false),
+    verifier: (r) => [
+      [r.misesEnPlace.every(Boolean), 'mise en place : liaisons de A6 et D4 acceptées'],
+      [r.butChoisi === 'COUNTER_RUCK', `but choisi après lecture du ruck : ${r.butChoisi}`],
+      [r.actions.includes('BIND_RUCK') && r.intentionLier !== null, 'action BIND_RUCK et intention « lier » transmise'],
+      [r.liaison !== null && r.butALaLiaison === 'COUNTER_RUCK', `liaison acceptée par le moteur (t=${r.liaison})`],
+      [!!r.bilan && r.bilan.liesDef.includes(r.equipeDef + 5), 'lié au moment de la résolution (bilan moteur de CE ruck)'],
+      [!!(r.bilan && r.bilan.contributionS && r.bilan.contributionS.f > 0), 'sa force entre dans la poussée'],
+    ] },
+  { id: 'CONTRE-RUCK-POUSSE-TIRAGE', niveau: 'MOTEUR', lot: 1, injecte: 'tirage de contre-ruck fixé à mi-chemin entre p(sans S) et p(avec S)',
+    titre: 'Test moteur à tirage contrôlé : au même tirage, le ballon change de camp grâce à la poussée de D5, et pas sans elle',
+    jouer: (attaque, graine) => jouerContreRuck(false, attaque, graine, true),
+    verifier: (r) => [
+      [!!r.bilan && r.tirage.pSans !== null, 'le tirage de contre-ruck a eu lieu'],
+      [!!r.bilan && r.tirage.pSans < r.bilan.pContre, `sa poussée augmente la probabilité (${r.tirage.pSans} -> ${r.bilan && r.bilan.pContre})`],
+      [!!r.bilan && r.bilan.issue === 'CONTRE_RUCK', `effet : ballon gagné en poussant (issue ${r.bilan && r.bilan.issue})`],
+      [r.possessionApres !== r.attaque, 'changement de possession'],
+    ] },
+  { id: 'CONTRE-RUCK-GARDE', niveau: 'GOAP', lot: 1,
+    titre: 'Soutien adverse qui arrive : D5 ne se lie pas, ne pèse pas dans la poussée, pas de contre-ruck',
+    jouer: (attaque, graine) => jouerContreRuck(true, attaque, graine, false),
+    verifier: (r) => [
+      [r.butChoisi !== 'COUNTER_RUCK', `but choisi après lecture du ruck : ${r.butChoisi}`],
+      [r.liaison === null && r.intentionLier === null, 'aucune intention de liaison, aucune liaison'],
+      [!(r.bilan && r.bilan.contributionS), 'aucune contribution à la poussée'],
+      [!(r.bilan && r.bilan.issue === 'CONTRE_RUCK'), 'pas de contre-ruck'],
+    ] },
+  { id: 'SORTIE-GARDE-LIE', niveau: 'MOTEUR', lot: 1, injecte: 'durée de ruck 2 s, fautes coupées, intention du garde effacée',
+    titre: 'Sortie du ruck : le garde LIÉ à 1,4 m doit se dégager avant de pouvoir plaquer',
+    jouer: (attaque, graine) => jouerSortieGarde(true, attaque, graine),
+    verifier: (r) => [
+      [r.miseEnPlace.every(Boolean), 'mise en place acceptée'], [r.lieALaSortie === true, 'lié jusqu\'à la sortie'],
+      [r.disponible === false && r.recuperation > 0, `indisponible à la sortie (récupération ${r.recuperation} s)`],
+    ] },
+  { id: 'SORTIE-GARDE-NON-LIE', niveau: 'MOTEUR', lot: 1, injecte: 'durée de ruck 2 s, fautes coupées, intention du garde effacée',
+    dette: 'BUG-RM-023 : indisponibilité forfaitaire de 4 s pour tout joueur à moins de 6 m, engagé ou non (_imposerRecuperationRuck)',
+    titre: 'Sortie du ruck : le garde JAMAIS lié, à la même distance, reste disponible pour plaquer',
+    jouer: (attaque, graine) => jouerSortieGarde(false, attaque, graine),
+    verifier: (r) => [
+      [r.lieALaSortie === false, 'jamais lié'],
+      [r.disponible === true, `disponible à la sortie (récupération ${r.recuperation} s à ${r.distanceSortie} m)`],
+    ] },
+  { id: 'PORTEE-DUEL-FERME', niveau: 'MOTEUR', lot: 1, injecte: 'vitesses et orientations posées, intention RUN du porteur',
+    titre: 'Portée : à 2 m, un défenseur qui ferme le duel atteint le contact',
+    jouer: (attaque, graine) => jouerPortee(true, attaque, graine),
+    verifier: (r) => [[r.contact === true, `contact à ${r.distance} m (vitesses ${JSON.stringify(r.vitesses)})`]] },
+  { id: 'PORTEE-ECART-GRANDIT', niveau: 'MOTEUR', lot: 1, injecte: 'vitesses et orientations posées, intention RUN du porteur',
+    dette: 'BUG-RM-023 : contact instantané sous 2,6 m même quand l\'écart grandit (_contactPlaquageGOAP)',
+    titre: 'Portée : à la même distance, un défenseur distancé par un porteur plus rapide ne plaque pas',
+    jouer: (attaque, graine) => jouerPortee(false, attaque, graine),
+    verifier: (r) => [[r.contact === false, `contact ${r.contact} à ${r.distance} m alors que l'écart grandit (${JSON.stringify(r.vitesses)})`]] },
+  { id: 'GRATTEUR-TIENT-LE-BALLON', niveau: 'GOAP', lot: 1, dette: 'issue de ruck : ballon « injouable » alors qu\'un gratteur debout le tient (lois 14.7, 14.11)',
+    titre: 'Soutien à 12 m : si le gratteur tient encore le ballon à la résolution, le ballon n\'est pas déclaré injouable',
+    jouer: (attaque, graine) => jouerGrattage(-12, attaque, graine),
+    verifier: (r) => [
+      [!(r.mainsALaFin && /MELEE_RUCK_INJOUABLE/.test(r.issue)), `issue « ${r.issue} » avec les mains du gratteur sur le ballon jusqu'à la fin`],
+    ] },
+];
+
+// ---------------------------------------------------------------------------------------------------------------------
+function executer(cas, graines, opts) {
+  const lignes = [], traces = [];
+  let ok = true;
+  for (const graine of graines) {
+    const parSens = {};
+    for (const attaque of ['A', 'B']) {
+      const r = cas.jouer(attaque, graine);
+      parSens[attaque] = r;
+      if (cas.paire) continue;
+      const verifs = cas.verifier(r);
+      const echecs = verifs.filter(([v]) => !v).map(([, msg]) => msg);
+      lignes.push({ cas: cas.id, graine, attaque, ok: !echecs.length, echecs, issue: r.issue, duree: r.duree });
+      if (echecs.length || opts.trace) traces.push({ cas: cas.id, graine, attaque, echecs, resultat: Object.assign({}, r, { trace: undefined }), trace: r.trace });
+      if (echecs.length) ok = false;
+    }
+    if (cas.paire) {
+      const echecs = cas.verifier(parSens.A, parSens.B).filter(([v]) => !v).map(([, msg]) => msg);
+      lignes.push({ cas: cas.id, graine, attaque: 'A/B', ok: !echecs.length, echecs });
+      if (echecs.length || opts.trace) for (const a of ['A', 'B']) traces.push({ cas: cas.id, graine, attaque: a, echecs, resultat: Object.assign({}, parSens[a], { trace: undefined }), trace: parSens[a].trace });
+      if (echecs.length) ok = false;
+    }
+  }
+  return { ok, lignes, traces };
+}
+
+function ecrireTraces(dossier, cas, traces) {
+  if (!traces.length) return null;
+  fs.mkdirSync(dossier, { recursive: true });
+  const horo = new Date().toISOString().replace(/[:.]/g, '-');
+  const f = path.join(dossier, `${cas.id}-${horo}.jsonl`);
+  const out = [];
+  for (const t of traces) {
+    out.push(JSON.stringify({ type: 'cas', cas: t.cas, niveau: cas.niveau, graine: t.graine, attaque: t.attaque, echecs: t.echecs, resultat: t.resultat }));
+    for (const l of t.trace || []) out.push(JSON.stringify(Object.assign({ type: 'tick', cas: t.cas, graine: t.graine, attaque: t.attaque }, l)));
+  }
+  fs.writeFileSync(f, out.join('\n') + '\n');
+  return f;
+}
+
+// Joue des cas et rend { vert, lignes } ; un cas `dette` est conforme quand il est ROUGE.
+function lancer(ids, opts = {}) {
+  const graines = opts.graines || GRAINES;
+  const choisis = ids && ids.length ? ids.map((i) => { const c = CAS.find((x) => x.id === i); if (!c) throw new Error('cas inconnu : ' + i); return c; }) : CAS;
+  const sortie = opts.sortie || path.join(os.tmpdir(), 'rugby-banc-scenes');
+  const bilan = [];
+  for (const cas of choisis) {
+    const t0 = process.hrtime.bigint();
+    const r = executer(cas, graines, opts);
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    const fichier = ecrireTraces(sortie, cas, r.traces);
+    const conforme = cas.dette ? !r.ok : r.ok;
+    bilan.push({ cas, r, ms, fichier, conforme });
+  }
+  return bilan;
+}
+
+module.exports = { CAS, construire, derouler, espionnerDecisions, espionnerMethode, lancer, jouerGrattage, GRAINES };
+
+if (require.main === module) {
+  const args = process.argv.slice(2);
+  if (args.includes('--liste')) { for (const c of CAS) console.log(`${c.id.padEnd(26)} ${c.niveau.padEnd(8)} lot ${c.lot}${c.dette ? ' [DETTE]' : ''}  ${c.titre}`); process.exit(0); }
+  const val = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
+  const graines = val('--graines') ? val('--graines').split(',').map(Number) : GRAINES;
+  const ids = args.filter((a, i) => !a.startsWith('--') && !['--graines', '--sortie'].includes(args[i - 1]));
+  const bilan = lancer(ids, { graines, sortie: val('--sortie'), trace: args.includes('--trace') });
+  let toutConforme = true;
+  for (const { cas, r, ms, fichier, conforme } of bilan) {
+    const etat = cas.dette ? (conforme ? 'ROUGE ATTENDU (dette)' : 'DETTE LEVÉE : retirer le drapeau') : (conforme ? 'OK' : 'ÉCHEC');
+    console.log(`${etat.padEnd(22)} ${cas.id} [${cas.niveau}] ${(ms / 1000).toFixed(1)} s — ${cas.titre}`);
+    if (cas.dette) console.log(`    dette : ${cas.dette}`);
+    for (const l of r.lignes) if (!l.ok) console.log(`    graine ${l.graine} ${l.attaque} : ${l.echecs.join(' ; ')}${l.issue ? ' (issue ' + l.issue + ')' : ''}`);
+    if (fichier) console.log(`    trace : ${fichier}`);
+    if (!conforme) toutConforme = false;
+  }
+  process.exitCode = toutConforme ? 0 : 1;
+}
