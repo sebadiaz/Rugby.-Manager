@@ -65,6 +65,8 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
 - En GOAP, l'agent qui sait que la sirène a sonné, et connaît le score, choisit lui-même de sortir le ballon ou de jouer.
 - LEGACY est inchangé.
 
+**Reproduction moteur du 11 décembre, [main à 89fdcab](https://github.com/sebadiaz/Rugby.-Manager/blob/89fdcab/engine/rugby-engine.js#L4494-L4512).** Graine 4, GOAP, seconde période, équipe du porteur en tête 10–0. Placer le porteur à mi-terrain, défenseur à 20 m, injecter une intention de course avec `setAgentIntent`, puis appeler `choisirActionPorteur`. Avant la sirène, les 8, 9 et 10 des deux camps obtiennent `RUN_AGENT`. À la sirène, les deux 8 obtiennent `RUN` et les quatre 9/10 obtiennent `KICK` en touche. Critère complémentaire : à situation et décision identiques, permuter ces maillots et vérifier que la course demandée peut être exécutée. Cette scène isole l’arbitrage moteur d’une intention déjà émise.
+
 **Autres réserves de l'arbitre à suivre.**
 - La course par défaut, sans décision de l'agent, ne doit pas choisir la trajectoire à sa place.
 - `_designerAvantLance` dans les combinaisons de lancement.
@@ -96,6 +98,8 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
 - **Reste.** Les essais passent au-dessus de la fourchette (2 à 8), parce que l'attaque est débloquée face à une défense encore bridée. La cause principale est BUG-RM-023 : rien n'est recalé ici, c'est la défense qu'il faut rendre juste.
 
 ### [ ] BUG-RM-023 — Sortie de ruck GOAP : 4 s d'indisponibilité pour TOUS les joueurs à 6 m, et plaquage instantané jusqu'à 2,6 m — P1
+
+**Comparaison du 11 décembre — dernier relayeur disponible.** Même [banc de scènes](https://github.com/sebadiaz/Rugby.-Manager/blob/f5d2ac9/server/v4/banc-scenes.js#L478-L492) exécuté contre les moteurs [main à 89fdcab](https://github.com/sebadiaz/Rugby.-Manager/tree/89fdcab) et [branche à f5d2ac9](https://github.com/sebadiaz/Rugby.-Manager/tree/f5d2ac9). Dans `RELAIS-8-SEUL`, ruck protégé, 8 libre à la base, durée injectée de 1,5 s, fautes désactivées, graines 3/5/7 et deux sens. Sur main, 6 ballons injouables sur 6 : le 8 passe de `DISTRIBUTE_BALL` à `SECURE_RUCK`, aucune action de sortie acceptée. Sur la branche, le 8 sort le ballon et agit 6 fois sur 6. Contrôle `RELAIS-8-9-ARRIVE` avec le 9 à 8 m : sa présence ne change jamais le score maximal de liaison du 8 sur main ; elle l’augmente dans les six scènes sur la branche. Pour accepter cette partie, conserver les deux résultats de la branche après intégration, dans les deux sens. L’indisponibilité des gardes et la portée de plaquage restent à traiter séparément.
 
 **Constat (6 décembre 2026).** Deux valeurs forfaitaires se compensent, contraires au point 6 de la règle permanente.
 - **Indisponibilité forfaitaire.** `_imposerRecuperationRuck` rend indisponibles pendant 4 s TOUS les joueurs à moins de 6 m du ruck, liés ou non. Un garde ou un pilier du ruck, debout et jamais lié, ne peut plus plaquer. Trace (graine 1, 577 s) : le n°12 A, à 0,6 m du porteur, a son plaquage refusé (`NOT_AVAILABLE`) et laisse partir un essai de 45 m.
@@ -533,11 +537,15 @@ Sur [main à 619514f](https://github.com/sebadiaz/Rugby.-Manager/commit/619514f0
 
 **Effet sur le score et les reprises, reproduit sur [`8270886`](https://github.com/sebadiaz/Rugby.-Manager/commit/8270886).** Graine 4, phase `COUP_DE_PIED_JEU`, petit coup de pied (`CHIP`) arrêté au milieu de l’en-but, attaquants à 32 m et défenseurs à 42 m de la ligne, tous debout et en jeu. Avec un pas de 0,1 s à partir de 9,80 s, le ballon reste libre. À partir de 9,95 s, en forçant le tirage à `0`, le moteur accorde un essai (+5) sans contact ; à `0.99`, il accorde à la défense un renvoi sur sa ligne, également sans contact. Les deux résultats sont reproduits dans chaque sens d’attaque, en GOAP et en LEGACY. Ce sont des cas isolés, pas des événements observés en match complet. [Choix du porteur et issue dans l’en-but](https://github.com/sebadiaz/Rugby.-Manager/blob/8270886/engine/rugby-engine.js#L5638-L5734)
 
+**Vérification du 11 décembre, [moteur 89fdcab](https://github.com/sebadiaz/Rugby.-Manager/blob/89fdcab/engine/rugby-engine.js#L5688-L5734).** Le scénario d’en-but ci-dessus reproduit encore l’essai ou le renvoi sans contact dans les deux sens, en GOAP et en LEGACY. En complément, [audit du match](https://github.com/sebadiaz/Rugby.-Manager/blob/89fdcab/server/audit-regles-simulation.js), graine 4, 4 800 s, pas de 0,1 s. Relever le chronomètre d’attente à chaque appel de `_tickReceptionCoupDePied` qui aboutit à `PORTE` avec un porteur. GOAP : 21 réceptions, maximum 3,1 s ; LEGACY : 43, maximum 6,2 s. Aucune des 64 n’atteint 10 s. Ce décompte exclut les issues en essai, renvoi ou mêlée ; une graine ne permet pas d’estimer la fréquence du défaut en match.
+
 **Acceptation.** Avant et après 10 s, garder le ballon libre tant qu’aucun joueur admissible n’est à portée. En jeu courant, le premier joueur admissible au contact devient l’unique porteur. Dans l’en-but, ni essai ni renvoi sans contact ; vérifier l’essai si l’attaquant aplatit, et le renvoi sur la ligne si la défense aplatit. Tester chaque sens en GOAP et en LEGACY, puis mesurer la durée des ballons libres en match pour repérer un éventuel blocage.
 
 ### [ ] BUG-RM-019 — Changer de maillot modifie les traits de personnalité tirés pour un joueur identifié — P2
 
 **Réserve de la PR #58 reproduite par le constructeur du match.** GOAP, graine 4, équipe A, durée 4 800 s. Aligner successivement le même `joueurId: 'audit-6-7'` en 6 puis en 7, avec vitesse 65, plaquage 72 et puissance 70, sans personnalité explicite. La concentration passe de 47,5 à 30,1 et l’altruisme de 67,8 à 46,3. Dans les deux compositions, le joueur conserve ses 182 cm et ses 90 kg. Le numéro entre encore dans la clé du tirage des traits. L’effet sur les décisions d’un match complet n’a pas été mesuré. [Tirage des traits](https://github.com/sebadiaz/Rugby.-Manager/blob/619514f/engine/rugby-engine.js#L623-L629) · [PR #58](https://github.com/sebadiaz/Rugby.-Manager/pull/58)
+
+**Contre-épreuve du 11 décembre sur [89fdcab](https://github.com/sebadiaz/Rugby.-Manager/blob/89fdcab/engine/rugby-engine.js#L625-L626).** Même configuration, en ajoutant le maillot 8 : concentration 47,5 / 30,1 / 40,9 et altruisme 67,8 / 46,3 / 61,5 pour les maillots 6 / 7 / 8. Taille et masse restent à 182 cm et 90 kg dans les trois compositions.
 
 **Acceptation.** À graine, équipe et identité identiques, permuter les numéros 6, 7 et 8 et obtenir les mêmes traits. Vérifier également que deux identités distinctes peuvent différer et que les valeurs explicitement fournies gardent la priorité.
 
