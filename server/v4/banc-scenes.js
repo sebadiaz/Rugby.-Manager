@@ -753,7 +753,9 @@ const CAS = [
       ];
     } },
   { id: 'MELEE-MIROIR', niveau: 'GOAP', lot: 2, injecte: 'scène de MELEE-SORTIE-ANNONCE jouée dans les deux sens',
-    dette: 'placement de repli du moteur (avant la première décision) qui dérive vers la même touche ABSOLUE : la ligne arrière n\'est pas la même selon le sens (12 et 13 passent de l\'autre côté du 10 dans un sens seulement), le 10 sert l\'aile 11 dans un sens, l\'aile 14 dans l\'autre',
+    // Dette levée le 12 décembre 2026 : mêlée pile au milieu, le côté ouvert était départagé en ABSOLU par le moteur
+    // (rugby-engine.js, openSign / cote d'introduction) ; la ligne arrière partait vers la même touche dans les deux sens.
+    // Départage relatif au sens d'attaque en GOAP (_coteOuvert). Rouge avant (le 10 servait l'aile 11 dans un sens, l'aile 14 dans l'autre), vert après.
     titre: 'Même mêlée dans les deux sens : mêmes porteurs successifs (8, 10, puis le même receveur)',
     jouer(attaque, graine) {
       const r = jouerFixe('MELEE', attaque, graine), miroir = jouerFixe('MELEE', attaque === 'A' ? 'B' : 'A', graine);
@@ -835,7 +837,9 @@ const CAS = [
     jouer: (attaque, graine) => jouerPied('CHANDELLE', attaque, graine),
     verifier: (r) => [[r.contesteurs >= 1 && r.contesteurs <= 2, `${r.contesteurs} receveur(s) sous le ballon en même temps (issue ${r.issue})`]] },
   { id: 'RECEPTION-MIROIR', niveau: 'GOAP', lot: 3, injecte: 'coups de pied d\'occupation et chandelle joués dans les deux sens',
-    dette: 'chandelle, graine 5 : le chasseur qui dispute le ballon est le 10 dans un sens, le 9 dans l\'autre (cause non établie ; piste : placement de repli du moteur qui dérive vers la même touche absolue, cf. MELEE-MIROIR)',
+    // Dette levée le 12 décembre 2026 : l'écart tiré au sort du coup de pied s'appliquait en y ABSOLU (rugby-engine.js,
+    // ciblage du coup de pied) ; la même chandelle partait à droite du botteur dans un sens, à sa gauche dans l'autre.
+    // Repère du botteur en GOAP. Rouge avant (graine 5 : le 10 au ballon dans un sens, le 9 dans l'autre), vert après.
     titre: 'Même coup de pied dans les deux sens : même premier joueur au ballon, même issue',
     jouer(attaque, graine) {
       const cle = (r) => (r.premier ? (r.premier.qui[0] === r.attaque ? 'ATT' : 'DEF') + r.premier.qui.slice(1) : '-') + ' ' + r.issue.replace(/\b[AB](\d+)\b/g, '#$1');
@@ -861,7 +865,10 @@ const CAS = [
     },
     verifier: (r) => [[r.egal === 'les poteaux', `à égalité (20:00) : ${r.egal}`], [r.mene && r.mene !== 'les poteaux', `mené de 6 (75:00) : ${r.mene}`]] },
   { id: 'PENALITE-MIROIR', niveau: 'GOAP', lot: 4, injecte: 'pénalité à 45 m, à 20 m de la touche, 20:00, 0-0, jouée dans les deux sens',
-    dette: 'penalty-choice.js : « bruit » de décision fabriqué à partir du NUMÉRO du capitaine et des coordonnées ABSOLUES de la marque (jeu rapide dans un sens, touche dans l\'autre) ; valeurs forfaitaires (touche = 35 % d\'essai à 5 m, réussite du tir sans l\'adresse du buteur, fin de match à 4800 × 0,75)',
+    // Dette du « bruit » levée le 12 décembre 2026 : penalty-choice.js tirait un pseudo-bruit du NUMÉRO du capitaine et des
+    // coordonnées ABSOLUES de la marque (jeu rapide dans un sens, touche dans l'autre). Remplacé par la prise de risque du
+    // capitaine (personnalité), sans numéro ni repère absolu. Restent les valeurs forfaitaires (touche = 35 % d'essai à 5 m,
+    // réussite du tir sans l'adresse du buteur, fin de match à 4800 × 0,75), consignées dans bugs.md (BUG-RM-027).
     titre: 'Même pénalité dans les deux sens : même choix du capitaine',
     jouer(attaque, graine) {
       const a = jouerPenalite(45, 20, { t: 1200, ecart: 0 }, attaque, graine), b = jouerPenalite(45, 20, { t: 1200, ecart: 0 }, attaque === 'A' ? 'B' : 'A', graine);

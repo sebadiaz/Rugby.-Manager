@@ -32,7 +32,7 @@
 
 | Trait | Ce que l'agent fait différemment | Point d'accroche existant |
 |---|---|---|
-| `priseDeRisque` | seuil d'acceptation des gestes osés : chistera, passe au pied, petit pied, passe longue, offload, course dans l'intervalle | `lirePorteur` / `optionsDePasse` / `lireChistera` (`engine/ai/open-play.js`, seuils `course + 6` etc.) |
+| `priseDeRisque` | seuil d'acceptation des gestes osés : chistera, passe au pied, petit pied, passe longue, offload, course dans l'intervalle | `lirePorteur` / `optionsDePasse` / `lireChistera` (`engine/ai/open-play.js`, seuils `course + 6` etc.) ; choix de pénalité du capitaine : décale ENSEMBLE la touche et le jeu rapide (les paris) contre les poteaux, ±0,3 (`engine/ai/penalty-choice.js`, remplace le pseudo-bruit tiré du numéro, 12 décembre 2026) |
 | `altruisme` / `egoisme` | score d'une passe contre une course ou un contact ; renoncer à une percée pour servir un partenaire mieux placé | `optionsDePasse` (bonus de score), option `RUN` de `lirePorteur` |
 | `agressivite` | engagement défensif : monter plus vite, plaquer haut, déblayer fort ; plus de plaquages dominants **et** plus de fautes (jet fait par le moteur, selon `discipline`) | `candidatPresse`, `PRESS_CARRIER`, buts de contact |
 | `courage` | aller au sol pour un ballon, s'engager au contact à un contre un, plonger | choix des buts de ruck et de plaquage (`ruck`, `contest` de `profilePour`) |

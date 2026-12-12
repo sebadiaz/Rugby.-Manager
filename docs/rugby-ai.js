@@ -3256,12 +3256,15 @@ module.exports = { lirePorteurParProjection, lirePorteur, lirePetitPied, lireDro
  * angle des poteaux, portée de son buteur, gain d'un coup de pied en touche,
  * score, minute de jeu, consigne du club (lecture seule), défense perçue
  * autour de la marque. Il DEMANDE son option ; le moteur l'exécute selon ses
- * lois (portée, touche, recul des fautifs). Fonctions pures, aucun hasard.
+ * lois (portée, touche, recul des fautifs). Fonctions pures, aucun hasard ; la personnalité du capitaine décale son choix.
  * Les poids sont des hypothèses d'ingénierie à calibrer (G36/G41).
  */
 'use strict';
 
+const { lireTraits, decalage } = require('./personality.js');
+
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const K_RISQUE_TOUCHE = 0.3; // hypothèse de réglage : même amplitude que l'ancienne fluctuation (±0,3)
 
 // `pen` = { x, y } (marque) ; renvoie { choix, utilites, raison }.
 function choixPenalite(b, pen, playbook = {}) {
@@ -3298,16 +3301,21 @@ function choixPenalite(b, pen, playbook = {}) {
   // la défense est presque toujours encore autour du regroupement, et un bonus plus large faisait jouer vite plus d'une
   // pénalité sur deux (54 %) — invraisemblable ; ordre de grandeur supposé en pratique : de l'ordre d'une sur dix (hypothèse non sourcée,
   // à vérifier sur les matchs des docs 11-14).
-  const rapide = 0.6 + (enPlace <= 1 && dl <= 50 ? 1.2 : 0) - 1.2 * chezSoi;
+  let rapide = 0.6 + (enPlace <= 1 && dl <= 50 ? 1.2 : 0) - 1.2 * chezSoi;
 
   const ecart = b.score ? (team === 'A' ? b.score.A - b.score.B : b.score.B - b.score.A) : 0;
   const fin = b.t > 4800 * 0.75;
   let poteaux = 3 * pTir, touche = toucheValeur;
   if (fin && ecart < -3) { poteaux *= 0.35; touche += 0.5; }      // 3 points ne suffisent pas
   if (fin && ecart >= 0) poteaux *= 1.4;                          // on prend les points qui sont là
-  // Fluctuation individuelle déterministe (±0,3) : deux capitaines ne lisent pas pareil.
-  const bruit = (((b.agent.numero * 53 + Math.round(pen.x * 7 + pen.y * 3)) % 13) - 6) * 0.05;
-  touche += bruit;
+  // Deux capitaines ne lisent pas pareil : c'est SA prise de risque (personnalité, beliefs.self.car) qui pousse vers la
+  // touche (viser l'essai) ou vers les points, au plus ±0,3 ; neutre (50) : aucun effet. Avant (jusqu'au 12 décembre 2026),
+  // un pseudo-bruit tiré du NUMÉRO du capitaine et des coordonnées ABSOLUES de la marque : la même pénalité jouée en miroir
+  // donnait jeu rapide dans un sens, touche dans l'autre (banc, PENALITE-MIROIR), et un numéro faisait la décision.
+  // La touche (viser l'essai) et le jeu rapide sont les deux paris, les poteaux sont le choix sûr : le trait les pousse ENSEMBLE.
+  const audace = decalage(lireTraits(b.self.car).priseDeRisque, K_RISQUE_TOUCHE);
+  touche += audace;
+  rapide += audace;
 
   const utilites = { POTEAUX: +poteaux.toFixed(3), TOUCHE: +touche.toFixed(3), RAPIDE: +rapide.toFixed(3) };
   const consigne = playbook.choixPenalites;

@@ -3218,6 +3218,16 @@
     // portait 11 ballons et 46 m par match mais ne marquait jamais (0 essai
     // en 24 matchs d'équipe, 1 % des essais pour ~7-9 % en vrai) — il n'était
     // jamais dans la ligne quand elle approchait de l'en-but.
+    // Côté OUVERT vu depuis y (+1 : vers les y croissants), celui qui a le plus de champ jusqu'à la touche. Pile au milieu,
+    // aucun côté n'en a plus : LEGACY garde son départage ABSOLU (la même touche quel que soit le sens d'attaque) ; en GOAP le
+    // départage est relatif au sens d'attaque de l'équipe de référence (sensRef), pour que la même scène jouée en miroir
+    // donne le même placement (constaté au banc le 12 décembre 2026 : mêlée au milieu, ligne arrière partie vers la même
+    // touche absolue dans les deux sens, MELEE-MIROIR).
+    _coteOuvert(y, sensRef, departageLegacy) {
+      if (y !== LARGEUR / 2) return y < LARGEUR / 2 ? 1 : -1;
+      return this.aiMode === 'GOAP' ? -sensRef : departageLegacy;
+    }
+
     _arriereIntercale(j, xBallon) {
       if (!j || j.numero !== 15 || j.team !== this.possession || j.sinBin > 0) return false;
       const dist = j.sensAttaque > 0 ? LONGUEUR - xBallon : xBallon;
@@ -4015,7 +4025,7 @@
           // cible quasi à plat sur le côté ouvert : la passe du 9 part en ~0,3-
           // 0,5 s, donc le 10 la reçoit LANCÉ, encore ~4-6 m derrière (passe
           // légale) mais en pleine accélération vers la ligne d'avantage.
-          const coteOuvert = porteur.y <= LARGEUR / 2 ? 1 : -1;
+          const coteOuvert = this._coteOuvert(porteur.y, porteur.sensAttaque, 1);
           const cibleY10 = Math.max(6, Math.min(LARGEUR - 6, porteur.y + coteOuvert * 6));
           const cibleX10 = porteur.x - porteur.sensAttaque * 1.5;
           avancer(j, cibleX10 - j.x, cibleY10 - j.y, dt, vitesseMs(j));
@@ -4039,7 +4049,7 @@
             // pendant que le ballon voyage et le reçoivent EN PLEINE COURSE au
             // moment de franchir la ligne d'avantage, au lieu d'attendre à plat
             // et d'être plaqués sur place (« départ au ras »).
-            const coteOuvert = porteur.y <= LARGEUR / 2 ? 1 : -1;
+            const coteOuvert = this._coteOuvert(porteur.y, porteur.sensAttaque, 1);
             // L'ailier côté fermé tient son aile (cf. placement au ruck) au lieu
             // de traverser tout le terrain pour rejoindre l'éventail ouvert.
             const estAilier = j.numero === 11 || j.numero === 14;
@@ -5415,6 +5425,13 @@
 
       let cibleX = Math.max(0, Math.min(LONGUEUR, porteur.x + sens * portee));
       let cibleY;
+      // Écart tiré au sort, exprimé dans le repère du BOTTEUR en GOAP (rot = sens) : le même tirage dévie le ballon du même
+      // côté de son pied quel que soit le sens d'attaque (avant, en y absolu : la même chandelle en miroir partait à droite du
+      // botteur dans un sens, à sa gauche dans l'autre — banc, RECEPTION-MIROIR, 12 décembre 2026). La loi du tirage est
+      // inchangée (symétrique) ; LEGACY garde le repère absolu.
+      const rot = this.aiMode === 'GOAP' ? sens : 1;
+      // Touche la plus proche (bas : y < milieu). Pile au milieu : départage de _coteOuvert (LEGACY : le bas, comme avant).
+      const toucheBasse = this._coteOuvert(porteur.y, sens, 1) > 0;
       // Passe au pied demandée par un agent : le ballon vise SA cible, avec une
       // erreur qui dépend de la distance et du jeu au pied du botteur (le moteur
       // tranche ; une passe ratée peut tomber sur un défenseur ou en touche).
@@ -5422,8 +5439,8 @@
         const longueur = Math.hypot(cibleAgent.x - porteur.x, cibleAgent.y - porteur.y);
         const erreur = longueur * (0.06 + this.rng() * 0.08) * (1 - skillPied / 14);
         const angle = this.rng() * Math.PI * 2;
-        cibleX = Math.max(1, Math.min(LONGUEUR - 1, cibleAgent.x + Math.cos(angle) * erreur));
-        cibleY = Math.max(1, Math.min(LARGEUR - 1, cibleAgent.y + Math.sin(angle) * erreur));
+        cibleX = Math.max(1, Math.min(LONGUEUR - 1, cibleAgent.x + rot * Math.cos(angle) * erreur));
+        cibleY = Math.max(1, Math.min(LARGEUR - 1, cibleAgent.y + rot * Math.sin(angle) * erreur));
         if (type === 'CHIP') this.log('PETIT_PIED_A_SUIVRE', this.possession, `Petit coup de pied a suivre du n°${porteur.numero} par-dessus la ligne`,
           { botteur: porteur.numero, cible: { x: +cibleAgent.x.toFixed(1), y: +cibleAgent.y.toFixed(1) }, erreur: +erreur.toFixed(1) });
         else this.log('PASSE_AU_PIED', this.possession, `Passe au pied du n°${porteur.numero} vers l'aile`,
@@ -5434,11 +5451,11 @@
         // P2-95) : on vise la touche EN REBOND, 2 à 4 m à l'intérieur du
         // terrain, et le ballon roule dehors (cf. _tickRouleBallon).
         const marge = tente5022 ? 1 + this.rng() * 10 : 2 + this.rng() * 2;
-        cibleY = porteur.y <= LARGEUR / 2 ? marge : LARGEUR - marge;
+        cibleY = toucheBasse ? marge : LARGEUR - marge;
       } else if (type === 'TOUCHE') {
-        cibleY = porteur.y <= LARGEUR / 2 ? -2 : LARGEUR + 2;
+        cibleY = toucheBasse ? -2 : LARGEUR + 2;
       } else if (etale) {
-        cibleY = porteur.y <= LARGEUR / 2
+        cibleY = toucheBasse
           ? Math.max(-2, porteur.y - 10 - this.rng() * 15)
           : Math.min(LARGEUR + 2, porteur.y + 10 + this.rng() * 15);
         if (this.aiMode === 'GOAP' && type === 'DEGAGEMENT') {
@@ -5448,7 +5465,7 @@
           cibleY = Math.max(9, Math.min(LARGEUR - 9, cibleYAgent ?? cibleY));
         }
       } else {
-        cibleY = Math.max(3, Math.min(LARGEUR - 3, porteur.y + (this.rng() * 8 - 4)));
+        cibleY = Math.max(3, Math.min(LARGEUR - 3, porteur.y + rot * (this.rng() * 8 - 4)));
       }
 
       // SORTIE DE CAMP (exit play) : coup de pied depuis son propre 22 m pour se
@@ -6206,7 +6223,7 @@
             // (à l'arrêt → plaqués sur place, « départ au ras ») et attaque
             // resserrée sur 31 m de large. La profondeur donne la piste d'élan,
             // l'éventail donne la largeur.
-            const coteOuvert = pt.y <= LARGEUR / 2 ? 1 : -1;
+            const coteOuvert = this._coteOuvert(pt.y, sensAttaque, 1);
             // L'ailier CÔTÉ FERMÉ ne rejoint PAS l'éventail : il tient son aile
             // (option côté court, couverture). Avant, les DEUX ailiers filaient
             // au même point du côté ouvert et le côté fermé était abandonné —
@@ -7171,7 +7188,7 @@
         rotation: 0, resets: 0,
         diff: 0, vainqueur: null, qualite: null, useItAnnonce: false,
         // Côté d'introduction : vers le grand côté du terrain (cf. _meleeFeedPos).
-        cote: py < LARGEUR / 2 ? 1 : -1,
+        cote: this._coteOuvert(py, equipeIntroduction === 'A' ? 1 : -1, -1),
         // Ballon de la mêlée (P2-64) : sa position est une trajectoire continue
         // (mains du 9 -> milieu du tunnel -> sous le pack -> pieds du 8), jamais
         // un point fixe. Trace pas à pas du ballon et des deux 9, et contacts.
@@ -7685,7 +7702,7 @@
         const estAttaque = equipe[0].team === m.equipeIntroduction;
         // Côté OUVERT = celui qui a le plus de champ depuis la mêlée (vers le
         // large), côté FERMÉ = petit côté vers la touche la plus proche.
-        const openSign = m.y < LARGEUR / 2 ? 1 : -1;
+        const openSign = this._coteOuvert(m.y, m.equipeIntroduction === 'A' ? 1 : -1, -1);
         const clampY = (y) => Math.max(2, Math.min(LARGEUR - 2, y));
         const idxLigne = (n) => (n === 10 ? 0 : n === 12 ? 1 : 2); // 10,12,13
         backs.forEach((j) => {
