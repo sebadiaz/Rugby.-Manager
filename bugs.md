@@ -386,6 +386,23 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
   - La décision n'est pas monotone avec la distance : en avançant la scène de 16, 20, 24, 28 et 32 m, le 10 tente le drop à 16, 20, 24 et 32 m, mais court à 28 m.
   - À 24 et 32 m, il le tente aussi dans le contexte ordinaire (20:00, 0-0).
   - Non expliqué : à étudier avant toute retouche de `evaluerDrop` / `prixPossession`, sans régler pour un taux.
+  - **Expliqué le 12 décembre 2026 : piège de mise en scène.** Les joueurs non posés restent en colonne à 24 m du ruck d'origine, à des places fixes du terrain. Avancée de 28 à 30 m, la scène tombe sur cette colonne : l'ailier défenseur 11, posé à x = 74, se retrouve à 1,6 m puis 0,7 m du 10. À 30 m il est même derrière le ruck, côté attaque. `evaluerDrop` refuse alors le geste (un défenseur à moins de 2,2 m), à juste titre.
+    - Correction : les scènes près des 22 posent toute la défense (`DEFENSE_22` : ligne, 9 derrière le ruck, ailiers, arrière au fond).
+    - Avec cette défense, la décision redevient régulière. En fin serrée, le drop est tenté à 16, 20, 24, 28 et 32 m ; mené de 10, jamais.
+    - À 0-0 en 20e minute, il est tenté à partir de 24 m (10 vers x ≥ 73). Exemple à x = 73 : drop à p ≈ 0,55, soit 0,55 × 40 − 0,45 × 45 ≈ 2,9, contre 1,4 pour la meilleure course. C'est un arbitrage de consigne (`valeurTroisPoints.base`, `prixPossession`), pas un défaut de geste : à discuter avec le propriétaire, sans régler pour un taux.
+- **Miroir de la chistera corrigé (12 décembre 2026), `engine/ai/open-play.js` `lireChistera`.**
+  - Le côté du plaqueur valait `Math.sign(plaqueur.y - me.y) || 1`. Plaqueur pile en face (même y) : le cas était attribué au côté +y ABSOLU du terrain, et les receveurs de ce côté étaient exclus.
+  - Même scène en miroir (fin serrée près des 22, D7 pile en face à 2,3 m, 12/13/15 en appui) : drop dans le sens A, chistera vers le 12 dans le sens B.
+  - Correction : plaqueur pile en face, aucun côté n'est exclu.
+  - Preuve : cas `MIROIR-CHISTERA`, rouge 6/6 sur l'ancien code (graines 3, 5, 7, deux sens), vert sur le nouveau.
+  - En match, un plaqueur exactement au même y est rare : l'effet est surtout visible au banc, mais c'était une valeur liée à l'axe du terrain (règle CLAUDE.md, point 6).
+- **Nouvelle dette `DROP-AVEC-SOUTIEN`.** Même scène, trois partenaires en appui : le 10 passe maintenant au 12 dans les deux sens, sans comparer avec le drop.
+  - Cause : la « chistera » est lue par l'ancienne lecture et renvoyée telle quelle par `lirePorteurParProjection` (« la chistera reste lue par l'ancienne lecture tant qu'elle n'est pas projetée »). Elle court-circuite la comparaison : le drop et les autres options ne sont même pas évalués (la trace ne contient que la passe, sans valeur).
+  - Ici, le défenseur est encore à 2,3 m, sans contact, et le moteur exécute une passe ordinaire (`PASS_AGENT`, pas `CHISTERA_AGENT`).
+  - Le cas ne vérifie pas le choix (pas de drop imposé) : il vérifie que la première demande vient de la comparaison des options.
+  - Depuis le correctif du miroir, la dette touche les deux sens au lieu d'un : priorité à la lecture de la chistera DANS la comparaison des options (`open-play.js`, `lirePorteurParProjection`).
+  - Même asymétrie à vérifier ailleurs (signalée par l'arbitre) : `engine/ai/individual-placement.js:153`, `Math.sign(me.y - bal.y) || 1` (un défenseur au même y que le ballon ne regarde que le côté +y pour juger s'il est débordé). Un cas miroir au banc doit le montrer avant toute correction.
+  - Arbitrage : VALIDÉ AVEC RÉSERVES (texte de la dette corrigé ; `test-v4-caracteristiques` relancé jusqu'au bout chez nous : code 0, sans échec).
 - **Invariants complets (réserve d'arbitrage du drop v2)**, 11 décembre 2026, sur le moteur de `a9952c7` (drop GOAP, RELAIS-8, ordonnanceur) :
   - `server/test-invariants.js` en 4 tranches parallèles (un test sur quatre par tranche, selon son rang) : 40 + 40 + 40 + 40 = **156 tests, 0 échec**, code de sortie 0 pour chaque tranche ;
   - chaque test a tourné une seule fois. Le seul titre en double (« avantage : une nouvelle sanction sifflée annule l'avantage en cours… ») correspond à deux tests distincts, lignes 200 et 252 du fichier.

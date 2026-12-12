@@ -296,6 +296,12 @@ const ENTOURAGES = {
   LARGE: { A10: { dx: -5, y: 42 }, A12: { dx: -6, y: 48 }, A13: { dx: -7, y: 54 }, A11: { dx: -8, y: 62 }, D10: { dx: 3, y: 38.5 } },
   FERME: { D10: { dx: 2, y: 38.5 }, D12: { dx: 2, y: 41 }, D13: { dx: 2, y: 43.5 }, D2: { dx: 2, y: 31.5 }, D6: { dx: 2, y: 29 } },
 };
+// Scènes déplacées vers l'en-but (opts.avance) : les joueurs non posés restent en colonne à 24 m du ruck D'ORIGINE, donc
+// SUR la scène avancée (piège constaté le 12 décembre 2026 : l'ailier 11 tombait sur le 10 à 28 et 30 m). On pose donc
+// toute la défense : ligne en place, 9 derrière le ruck, ailiers, arrière en fond. Points de départ seulement.
+const DEFENSE_22 = { D4: { dx: 2, y: 26 }, D5: { dx: 2, y: 23 }, D8: { dx: 2, y: 46 }, D9: { dx: 5, y: 35 },
+  D11: { dx: 4, y: 58 }, D14: { dx: 4, y: 12 }, D15: { dx: 12, y: 35 } };
+const APPUI_10 = { A12: { dx: -5, y: 43 }, A13: { dx: -7, y: 49 }, A15: { dx: -9, y: 40 } };
 const ACTIONS_AGENT = ['PASS_AGENT', 'CHISTERA_AGENT', 'KICK_AGENT', 'RUN_AGENT'];
 function jouerRelais(entourage, numeroRelayeur, attaque, graine, opts = {}) {
   const plaque = numeroRelayeur === 8 ? 7 : 8;
@@ -340,7 +346,15 @@ function jouerRelais(entourage, numeroRelayeur, attaque, graine, opts = {}) {
         if (m.porteur !== R) return 'SORTIE PAR ' + (o.relayeur || 'PERSONNE');
       }
       const d = lireDemande();
-      if (d && o.demandes[o.demandes.length - 1] !== d) { o.demandes.push(d); if (!o.demande) o.demande = { t: r3(m.tempsMatch), action: d }; }
+      if (d && o.demandes[o.demandes.length - 1] !== d) {
+        o.demandes.push(d);
+        if (!o.demande) {
+          // Comment la première demande a été choisie : par la comparaison des options (projection) ou par une lecture hors comparaison.
+          const cd = agent(R).carrierDecision || {};
+          o.demande = { t: r3(m.tempsMatch), action: d, projection: !!cd.projection, chistera: !!cd.chistera,
+            options: (cd.options || []).slice(0, 4).map((x) => x.action + (x.kick ? ':' + x.kick : x.vers ? '>' + x.vers : '') + '=' + r3(+x.valeur)) };
+        }
+      }
       if (m.phase === 'RUCK' && m.ruckPoint !== pt) {
         if (m.porteur === R && !o.acceptee) { o.plaqueAvantAction = true; return 'RELAYEUR PLAQUÉ AVANT D\'AGIR'; }
         return 'RUCK SUIVANT';
@@ -510,24 +524,39 @@ const CAS = [
   // on lit la demande du 10 et ce que le moteur en fait.
   { id: 'DROP-FIN-SERREE', niveau: 'GOAP', lot: 1, injecte: 'ruck 1,5 s, fautes coupées ; 75:00, mené de 1 point (2e période)',
     titre: 'Près des 22 m, mené d\'un point en fin de match : le 10 qui maîtrise le drop le demande et le tente',
-    jouer: (attaque, graine) => jouerRelais('FERME', 10, attaque, graine, { avance: 20, contexte: { t: 4500, ecart: -1 } }),
+    jouer: (attaque, graine) => jouerRelais('FERME', 10, attaque, graine, { avance: 20, extra: DEFENSE_22, contexte: { t: 4500, ecart: -1 } }),
     verifier: (r) => verifierRelais(r, 10).concat([
       [!!r.demande && r.demande.action === 'KICK:DROP', `première demande du 10 : ${r.demande && r.demande.action}`],
       [/DROP_GOAL_(REUSSI|RATE)/.test(r.issue), `issue : ${r.issue} (drop attendu, réussi ou raté selon le moteur)`]]) },
   { id: 'DROP-CONTROLE-ORDINAIRE', niveau: 'GOAP', lot: 1, injecte: 'même scène ; 20:00, 0-0',
     titre: 'Contrôle : même scène à 20:00 et 0-0, les trois points valent moins que la possession : pas de drop',
-    jouer: (attaque, graine) => jouerRelais('FERME', 10, attaque, graine, { avance: 20, contexte: { t: 1200, ecart: 0 } }),
+    jouer: (attaque, graine) => jouerRelais('FERME', 10, attaque, graine, { avance: 20, extra: DEFENSE_22, contexte: { t: 1200, ecart: 0 } }),
     verifier: (r) => [[!r.demandes.includes('KICK:DROP'), `demandes du 10 : ${r.demandes.join(', ')}`]] },
   { id: 'DROP-CONTROLE-MENE-DE-10', niveau: 'GOAP', lot: 1, injecte: 'même scène ; 75:00, mené de 10 points',
     titre: 'Contrôle : mené de 10 à 75:00, trois points ne suffisent pas : pas de drop',
-    jouer: (attaque, graine) => jouerRelais('FERME', 10, attaque, graine, { avance: 20, contexte: { t: 4500, ecart: -10 } }),
+    jouer: (attaque, graine) => jouerRelais('FERME', 10, attaque, graine, { avance: 20, extra: DEFENSE_22, contexte: { t: 4500, ecart: -10 } }),
     verifier: (r) => [[!r.demandes.includes('KICK:DROP'), `demandes du 10 : ${r.demandes.join(', ')}`]] },
   { id: 'DROP-CONTROLE-SANS-GESTE', niveau: 'GOAP', lot: 1, injecte: 'même scène que DROP-FIN-SERREE ; gestes.drop = 0 pour le 10',
     titre: 'Contrôle : même fin serrée, mais le 10 ne maîtrise pas le drop : l\'option n\'existe pas pour lui',
-    jouer: (attaque, graine) => jouerRelais('FERME', 10, attaque, graine, { avance: 20, contexte: { t: 4500, ecart: -1 },
+    jouer: (attaque, graine) => jouerRelais('FERME', 10, attaque, graine, { avance: 20, extra: DEFENSE_22, contexte: { t: 4500, ecart: -1 },
       avantDepart: (R) => { R.gestes = Object.assign({}, R.gestes, { drop: 0 }); } }),
     verifier: (r) => [[!r.demandes.includes('KICK:DROP'), `demandes du 10 : ${r.demandes.join(', ')}`],
       [!/DROP_GOAL/.test(r.issue), `issue : ${r.issue}`]] },
+  // Le 12 décembre 2026 : le plaqueur pile en face du 10 (même y) était attribué au côté +y du terrain (« || 1 » dans
+  // lireChistera). Même scène en miroir : chistera vers le 12 dans un sens, drop dans l'autre. Corrigé (open-play.js).
+  { id: 'MIROIR-CHISTERA', niveau: 'GOAP', lot: 1, injecte: 'scène de DROP-FIN-SERREE + 12, 13 et 15 en appui ; les deux sens joués',
+    titre: 'Plaqueur pile en face : la même scène jouée dans les deux sens donne la même première demande du 10',
+    jouer(attaque, graine) {
+      const jouer = (a) => jouerRelais('FERME', 10, a, graine, { avance: 20, extra: Object.assign({}, DEFENSE_22, APPUI_10), contexte: { t: 4500, ecart: -1 } });
+      const r = jouer(attaque), miroir = jouer(attaque === 'A' ? 'B' : 'A');
+      return Object.assign(r, { demandeMiroir: miroir.demande && miroir.demande.action });
+    },
+    verifier: (r) => [[!!r.demande && r.demande.action === r.demandeMiroir, `demande ${r.demande && r.demande.action} dans ce sens, ${r.demandeMiroir} dans l'autre`]] },
+  { id: 'DROP-AVEC-SOUTIEN', niveau: 'GOAP', lot: 1, injecte: 'scène de MIROIR-CHISTERA',
+    dette: 'la « chistera » lue hors projection (open-play.js lirePorteurParProjection) court-circuite la comparaison : passe au 12 à 2,3 m du défenseur, sans contact, sans que le drop ni les autres options soient même évalués',
+    titre: 'Fin serrée près des 22 avec trois partenaires : le 10 choisit en COMPARANT ses options (drop, passes, courses), sans lecture qui court-circuite',
+    jouer: (attaque, graine) => jouerRelais('FERME', 10, attaque, graine, { avance: 20, extra: Object.assign({}, DEFENSE_22, APPUI_10), contexte: { t: 4500, ecart: -1 } }),
+    verifier: (r) => [[!!r.demande && r.demande.projection, `première demande ${r.demande && r.demande.action} choisie ${r.demande && r.demande.chistera ? 'par la lecture chistera, hors comparaison' : 'hors projection'}`]] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------------

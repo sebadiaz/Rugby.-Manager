@@ -3032,13 +3032,15 @@ function lireChistera(b, me, sens, adv, pression) {
   if (me.gestes && !(me.gestes.chistera >= 1)) return null; // tout le monde ne sait pas faire une chistera
   const plaqueur = adv.reduce((p, d) => (!p || dist(me, d.lastSeen) < dist(me, p.lastSeen) ? d : p), null);
   if (!plaqueur) return null;
-  const cotePlaqueur = Math.sign(plaqueur.lastSeen.y - me.y) || 1;
+  // Côté du plaqueur PERÇU. Plaqueur pile en face (même y) : aucun côté n'est le sien, les deux restent ouverts. Avant, le
+  // « || 1 » attribuait ce cas au côté +y du terrain : la même scène en miroir donnait une chistera dans un sens seulement.
+  const cotePlaqueur = Math.sign(plaqueur.lastSeen.y - me.y);
   let meilleur = null;
   for (const m of Object.values(b.teammates)) {
     if (!visibleJouable(m)) continue;
     const p = projeter(m, m.age + 0.15);
     const recul = (me.x - p.x) * sens, d = dist(me, p);
-    if (recul < 0.45 || recul > 4 || d < 2 || d > 6 || Math.sign(p.y - me.y) === cotePlaqueur) continue;
+    if (recul < 0.45 || recul > 4 || d < 2 || d > 6 || (cotePlaqueur !== 0 && Math.sign(p.y - me.y) === cotePlaqueur)) continue;
     const libre = adv.reduce((t, o) => Math.min(t, dist(projeter(o, o.age + 0.3), p)), Infinity);
     // Marge d'espace exigée autour du receveur : 3 m, abaissée jusqu'à 1,8 m par un joueur qui aime le risque (relevée jusqu'à 4,2 m par un
     // prudent). Le moteur résout la passe et son interception selon les compétences, pas selon la personnalité.
