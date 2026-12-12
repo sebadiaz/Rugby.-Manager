@@ -8298,6 +8298,10 @@
     // (le 9 qui vient de récupérer). Rien ne se passe si aucune combinaison n'est
     // tirée (jeu libre).
     _lancerCombinaison(type) {
+      // GOAP : aucune combinaison tirée au sort et imposée par numéros (« percussion du 12 », « 9->10->12 croisé »...).
+      // Chaque joueur choisit lui-même à la sortie de mêlée, de touche ou de maul (règle « rien n'est scripté »,
+      // CLAUDE.md). Constaté au banc le 12 décembre 2026 : une sortie sur deux était jouée par le playbook.
+      if (this.aiMode === 'GOAP') return;
       const combo = this._choisirCombinaison(type);
       if (!combo || !combo.etapes || !combo.etapes.length) return;
       this.combinaison = { etapes: combo.etapes, i: 0, timer: 0, delai: 0.55 };

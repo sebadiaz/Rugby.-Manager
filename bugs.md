@@ -422,6 +422,51 @@ Environ la moitié des passes et plus de 80 % des coups de pied du mode GOAP son
 
 **À faire.** La courbe est partagée avec LEGACY (pénalités, transformations) : il faut une décision du propriétaire, soit GOAP seul, soit les deux modes avec un nouveau calibrage LEGACY, puis un arbitrage et une comparaison avant/après. L'adresse du botteur doit rester un écart en cote, sans valeur supposée.
 
+### [ ] BUG-RM-027 — Banc de scènes, lots 2 à 4 : mêlée, touche, réception, 2 contre 1, pénalité — P1
+
+**Méthode (12 décembre 2026).** Petits moments de match plutôt que matchs complets (demande du propriétaire). `server/v4/banc-scenes.js`, mode strict, `configGOAP()`, graines 3, 5 et 7, deux sens (rotation de 180°), caractéristiques de joueurs réels. Commande : `node server/test-v4-banc-scenes.js` (42 cas dont 10 dettes, environ 70 s, conforme : les cas verts sont verts et les dettes restent rouges).
+- `jouerFixe('melee'|'touche')` : les deux packs sont posés (`formationMelee`, `formationTouche`). Le rituel du moteur (environ 55 s pour la mêlée, 30 s pour la touche) n'est pas chronométré ; s'il dépasse 120 s, le relevé est « ÉVÉNEMENT ABSENT (rituel) ». Relevé sur 10 s après l'introduction ou le lancer : paroles des joueurs (`agent.scrum` et `agent.touche`), sortie du ballon, porteurs, première action, événements.
+- `jouerPied` : coup de pied d'occupation ou chandelle. Relevés : point de chute, premier contact au sol, receveur le plus proche (distance à la chute puis 1 s après), nombre de joueurs qui choisissent CONTEST_AERIAL_BALL, premier à toucher le ballon.
+- `jouerDeuxContreUn` (12 et 13 contre 13 adverse) et `jouerPenalite` (choix du capitaine selon distance, score et temps).
+
+**Corrigé dans ce lot (arbitrage en cours au moment d'écrire).**
+- **Combinaisons imposées en GOAP** (`rugby-engine.js`, `_lancerCombinaison`). Après une sortie de mêlée par le 9, une touche ou un maul, le moteur tirait au sort une combinaison du playbook, une fois sur deux (`cfg.combinaisons.proba`), et l'imposait par numéros (« Lancement après le maul : percussion du 12 »), y compris en GOAP. En GOAP, plus aucune combinaison n'est imposée : chaque joueur choisit seul. Cas MOTEUR `COMBINAISON-GOAP` : rouge sur l'ancien moteur (combinaison armée sur mêlée, touche et maul), vert sur le nouveau. Le contrôle LEGACY en arme toujours. LEGACY identique sur 3 matchs. `_choisirCombinaison` consommait le tirage aléatoire : les matchs GOAP changent de déroulé.
+- **L'arrière fuyait le ballon retombé** (`engine/ai/goals.js`, COVER_BACKFIELD). Cas `RECEPTION-BALLON-ARRETE` (coup de pied d'occupation) : l'arrière, le plus proche du point de chute (7,6 m), reculait vers sa ligne (11,5 m une seconde plus tard), et c'est le talonneur, sans geste au pied, qui venait ramasser puis dégager. Cause : pendant le coup de pied, la « possession » du moteur reste au botteur, si bien que l'arrière jugeait encore la menace adverse alors que le ballon était au sol. Quand le ballon perçu est AU SOL (LOOSE), la couverture du fond ne vaut plus que sa valeur de jeu ordinaire, et le ballon libre se dispute. Rouge 4 scènes sur 6 avant, vert 6 sur 6 après. Précision de l'arbitre : le plus proche à la chute n'est pas toujours l'arrière. À la graine 5, c'est un pilier, et ce cas était déjà vert avant.
+- **Arbitrage : VALIDÉ AVEC RÉSERVES** (rapport du 12 décembre 2026). Les deux correctifs respectent CLAUDE.md et les lois du jeu, et ne sont pas verts par construction. LEGACY est identique sur 4 graines et 2 configurations. `test-invariants` a été interrompu par la limite de temps, à 74 tests sur 156, sans échec. Cette suite ne joue que du LEGACY, qui reste identique.
+  - **Réserve principale : moins de passes en GOAP.** Une part des passes venait du playbook. Sur 2 matchs, avant puis après : 352 → 225 et 295 → 252 passes ; 229 → 183 et 220 → 213 rucks. Mesure sur 6 matchs GOAP complets (graines 1 à 6, 4 800 s, moyennes, avant → après) : passes réussies 274,8 → 223,0 (de 172 à 252 après) ; rucks 199,3 → 187,5 (de 149 à 213) ; points 54,7 → 44,2 (de 32 à 67). Tout reste dans les repères, mais la baisse des passes est nette. Ce n'est pas à compenser par un réglage : c'est à traiter dans les buts des joueurs (lecture de la sortie de mêlée et de touche).
+  - **Banc :** la référence de loi du rituel est corrigée (loi 19.4 : 30 s). Les cas `TOUCHE-SORTIE` et `TOUCHE-MAUL-PRES-LIGNE` ne contrôlent vraiment le maul ou la première action que dans 4 scènes sur 6. Les 2 autres sont des ballons perdus au saut.
+- **`test-v4-contre-ruck` : la scène GARDE a cassé à la graine 7 (B défend), réparée sans toucher aux assertions.** Le ruck de départ est tiré d'un match GOAP réel. Sans les combinaisons, l'histoire de ce match change : ruck en (76 ; 63) au lieu de (39 ; 4), et le soutien Y (attaquant n° 4) choisit BE_PASS_OPTION et s'arrête à 0,9 m du ruck au lieu de se lier. Avant, Y était le n° 1, parce que le n° 4 portait le ballon. S, qui voit que personne n'arrive plus (avantage lu 0,42), pousse à juste titre, mais la scène ne montrait plus « un soutien qui arrive ». Y est maintenant le n° 1 : 21 tests sur 21 sur l'ancien et sur le nouveau moteur.
+  - Constat à suivre (dette du 2 contre 1) : un 2e ligne qui sprinte vers un ruck menacé (un défenseur debout à 1,6 m) choisit d'être option de passe, à la place fixe de sa référence de poste collée au ruck, et reste figé 2 s.
+
+**Ce que montrent les moments (constats).**
+- **Mêlée.** Le dialogue est complet : le 9 consulte le 10, puis le 8 ; la consigne est SCRUM_8_BREAK ; le 8 annonce SCRUM_8_GOING (passe) avant le geste ; le 9 l'entend et replanifie. Le 8 passe au 10, qui lance l'aile. Cas vert `MELEE-SORTIE-ANNONCE`.
+- **Touche.** Le 9 appelle, le 10 conseille, les avants entendent l'annonce ; c'est symétrique (`TOUCHE-SORTIE` et `TOUCHE-MIROIR` verts). Graine 5 : turnover par le 8 défenseur. Près de la ligne, le sauteur demande le maul, et le maul se forme (`TOUCHE-MAUL-PRES-LIGNE` vert). Le maul avance d'environ 0,6 m/s ; il y a l'annonce « utilisez-le », puis le 9 sort le ballon. Graine 7 : maul écroulé, essai de pénalité et carton jaune.
+- **Réception.** Après le correctif, le 15 ramasse le ballon retombé dans les 6 scènes. Sur chandelle, 2 receveurs contestent (`RECEPTION-CHANDELLE` vert).
+- **Pénalité.** Le capitaine décide selon le score et le temps : à égalité, poteaux ; mené de 6 en fin de match, touche ; devant en fin de match, poteaux (`PENALITE-SELON-LE-SCORE` vert).
+
+**Dettes (rouge attendu, à corriger sans script) :**
+- `MELEE-MIROIR` [GOAP] : en sortie de mêlée, les 12 et 13 croisent de l'autre côté du 10 dans un seul sens. C'est probablement le placement de secours du moteur (couloirs absolus, avant la première décision de l'agent), déjà vu au ruck (RELAIS-9, graine 7) et à la réception.
+- `MELEE-CIBLE-DU-HUIT` [MOTEUR] : c'est le moteur (`_meleeSortieBallon`) qui choisit le receveur de la passe du 8 (le n° 10, sinon le n° 9), pas le 8.
+- `MELEE-NEUF-EXCLU` [GOAP/MOTEUR] : 9 exclu, aucun dialogue de mêlée (le ScrumMind cherche les numéros 9, 10 et 8), et le moteur désigne le 14 comme demi de mêlée (`_demiDeMeleeDisponible`).
+- `RECEPTION-MIROIR` [GOAP] : chandelle, graine 5, le joueur qui part au ballon est le 10 dans un sens et le 9 dans l'autre.
+- `DEUX-CONTRE-UN-SOUTIEN` [GOAP] : le porteur court à −40°, à l'opposé de son soutien, et il est plaqué à 2,3 s sans passer. Le soutien ne suit pas : BE_PASS_OPTION vise la référence de poste (`individual-placement.js`, `referenceAttaque(num, …)`), à x fixe. Il finit 7 m derrière et 13 m au large.
+- `PENALITE-MIROIR` [GOAP] : à 45 m, y = 20, en début de match, jeu rapide dans un sens, touche dans l'autre. Cause : le bruit de `penalty-choice.js` vaut `numero*53 + round(pen.x*7 + pen.y*3)`, en coordonnées ABSOLUES du terrain.
+
+**Valeurs supposées ou scripts relevés en lisant le code (point 6 de CLAUDE.md, non corrigés) :**
+- `engine/ai/scrum-call.js` : les rôles du dialogue viennent des numéros (`[6,7,8,9].includes(o.numero)`). Il y a aussi un seuil `versLigne <= 15`, un pseudo-bruit `me.numero*37` et `puissance ?? 60`. Aux lignes 39 et 55, le « bruit » de décision est lui aussi tiré du numéro du joueur (relevé par l'arbitre).
+- `engine/ai/lineout-call.js` : les rôles viennent aussi des numéros, et le bruit de `numero*37`.
+- `engine/ai/penalty-choice.js` : en plus du bruit absolu ci-dessus, il y a des valeurs forfaitaires de touche (35 % à 5 m). La formule `pTir` ignore l'adresse du botteur, et la fin de match est fixée à `b.t > 4800*0.75`.
+- `rugby-engine.js`, `_traiterPenalite` : carton jaune tiré au sort, 25 %, pour une faute à 5 m ou moins.
+- `engine/ai/individual-placement.js:153` : `Math.sign(me.y - bal.y) || 1`, même asymétrie que la chistera, signalée par l'arbitre.
+
+**À faire, dans l'ordre.**
+1. Le placement de secours du moteur, symétrique par miroir. Il touche au moins trois scènes : ruck, mêlée et réception.
+2. Le soutien du 2 contre 1, qui doit suivre le porteur d'après ce qu'il perçoit.
+3. Le bruit relatif dans `penalty-choice.js`.
+4. Le choix de la cible du 8 par l'agent.
+
+Chaque correction aura un cas rouge avant et vert après.
+
 ### [ ] FUNC-RM-035 — La maîtrise du drop (`gestes.drop`) ne joue pas sur sa réussite — P3
 
 **Constat.** Le moteur tranche le drop avec l'`adresse` du tir au but. Ni le niveau de maîtrise du geste (1 = notions, 3 = spécialiste) ni la précision au pied n'interviennent : un spécialiste du drop et un joueur qui en a des notions ont la même chance (doc 15 : caractéristique `drop` « à créer »).

@@ -62,7 +62,7 @@ function construire(spec, attaque, graine) {
   const b = spec.ballon || { dx: 0, y: 35 };
   const m = createScenarioEngine({ id: spec.id, seed: graine, phase: spec.phase,
     setup: { possession: attaque, players: joueurs, ball: { x: X(b.dx), y: Y(b.y), carrier: attaque + (spec.porteur || 8) } } },
-  { strict: true, config: configGOAP() });
+  { strict: true, config: configGOAP(), typeCoupDePied: spec.typeCoupDePied });
   if (m.aiMode !== 'GOAP') throw new Error('le banc exige le mode GOAP');
   // Mêmes caractéristiques dans les deux sens : l'attaquant n reçoit celles de A n, le défenseur n celles de B n, lues
   // dans un moteur de référence de même graine (dans le sens A, c'est déjà le cas : copie à l'identique).
@@ -378,6 +378,186 @@ const verifierRelais = (r, attendu) => [
   `demande ${r.demande && r.demande.action} mais action acceptée ${r.acceptee && r.acceptee.action}`],
 ];
 
+// ---------------------------------------------------------------------------------------------------------------------
+// LOT 2 — PHASES ARRÊTÉES (mêlée, touche). Le RITUEL du moteur (formation, crouch-bind-set ; alignements) n'est pas
+// chronométré : il dure ce qu'il dure (45 à 70 s pour une mêlée au moteur ; la loi 19.4 demande 30 s, écart antérieur à ce banc), et son absence est dite « ÉVÉNEMENT ABSENT
+// (rituel) ». Le PETIT MOMENT commence à l'introduction (mêlée) ou au lancer (touche) et s'arrête à la première action
+// du premier porteur en jeu courant, au premier plaquage ou à la première faute. Placements : POINTS DE DÉPART seulement.
+function formationMelee() {
+  const J = {};
+  for (const [r, s] of [['A', -1], ['D', 1]]) {
+    Object.assign(J, { [r + 1]: { dx: s, y: 34 }, [r + 2]: { dx: s, y: 35 }, [r + 3]: { dx: s, y: 36 }, [r + 4]: { dx: 2 * s, y: 34.5 },
+      [r + 5]: { dx: 2 * s, y: 35.5 }, [r + 6]: { dx: 2 * s, y: 33 }, [r + 7]: { dx: 2 * s, y: 37 }, [r + 8]: { dx: 3 * s, y: 35 },
+      [r + 9]: { dx: s, y: 32 }, [r + 10]: { dx: 7 * s, y: 38 }, [r + 12]: { dx: 8 * s, y: 44 }, [r + 13]: { dx: 9 * s, y: 50 },
+      [r + 11]: { dx: 10 * s, y: 58 }, [r + 14]: { dx: 10 * s, y: 15 }, [r + 15]: { dx: 20 * s, y: 35 } });
+  }
+  return J;
+}
+function formationTouche() {
+  const J = {};
+  for (const [r, s] of [['A', -1], ['D', 1]]) {
+    J[r + 2] = { dx: s, y: r === 'A' ? 1 : 6 };
+    [1, 3, 4, 5, 6, 7, 8].forEach((n, i) => { J[r + n] = { dx: s, y: 6 + 1.5 * i }; });
+    Object.assign(J, { [r + 9]: { dx: 3 * s, y: 18 }, [r + 10]: { dx: 10 * s, y: 22 }, [r + 12]: { dx: 11 * s, y: 30 },
+      [r + 13]: { dx: 12 * s, y: 38 }, [r + 11]: { dx: 13 * s, y: 48 }, [r + 14]: { dx: 13 * s, y: 56 }, [r + 15]: { dx: 22 * s, y: 35 } });
+  }
+  return J;
+}
+// type 'MELEE' | 'TOUCHE'. opts : { avance, contexte {t, ecart}, avantDepart(ctx) }.
+function jouerFixe(type, attaque, graine, opts = {}) {
+  const av = opts.avance || 0;
+  const J = type === 'MELEE' ? formationMelee() : formationTouche();
+  // Près de l'en-but adverse, un défenseur posé au-delà reste dans son en-but (x ≤ 99) : point de départ seulement.
+  for (const k of Object.keys(J)) J[k] = Object.assign({}, J[k], { dx: Math.min(49, J[k].dx + av) });
+  const ctx = construire({ id: type, phase: type, porteur: type === 'MELEE' ? 9 : 2, ballon: { dx: av, y: type === 'MELEE' ? 35 : 0 }, joueurs: J },
+    attaque, graine);
+  const { m, att, agent } = ctx;
+  if (opts.contexte) { m.tempsMatch = opts.contexte.t; m.miTempsJouee = opts.contexte.t >= m.dureeMiTemps; m.score = { A: 0, B: 0 };
+    m.score[attaque] = Math.max(0, opts.contexte.ecart); m.score[ctx.def] = Math.max(0, -opts.contexte.ecart); }
+  if (opts.avantDepart) opts.avantDepart(ctx);
+  // Ce que les joueurs DISENT (dialogues de mêlée et de touche), lu en sortie de leur esprit, sans rien changer.
+  const dits = [];
+  for (let n = 1; n <= 15; n++) {
+    const ag = agent(att(n));
+    for (const nom of ['scrum', 'touche']) {
+      const esprit = ag && ag[nom];
+      if (!esprit) continue;
+      const base = esprit.etape.bind(esprit);
+      esprit.etape = (...a) => { const out = base(...a); for (const e of out) dits.push(Object.assign({ t: r3(m.tempsMatch), qui: n }, e)); return out; };
+    }
+  }
+  const o = { entree: null, sortie: null, porteurs: [], premiereAction: null, dits, evenements: [], demandeHuit: null };
+  espionnerMethode(m, 'choisirActionPorteur', (res, p) => {
+    if (o.sortie && !o.premiereAction && p === m.porteur && ACTIONS_AGENT.includes(res)) o.premiereAction = { t: r3(m.tempsMatch), qui: id(p), action: res };
+  });
+  // Rituel non chronométré (plafond 120 s, au-delà : rituel absent).
+  let vu = m.events.length ? m.events[m.events.length - 1].id : 0;
+  const lire = () => { const ev = m.events.filter((e) => e.id > vu); if (ev.length) vu = ev[ev.length - 1].id; return ev; };
+  const debut = m.tempsMatch;
+  const entree = () => (type === 'MELEE' ? m.melee && m.melee.etat === 'MELEE_INTRODUCTION' : m.events.some((e) => e.id > 0 && e.type === 'TOUCHE_LANCER'));
+  while (!entree() && m.tempsMatch - debut < 120 && (m.phase === type)) { m.tick(PAS); for (const e of lire()) o.evenements.push(r3(m.tempsMatch) + ' ' + e.type); }
+  if (!entree()) return Object.assign({ issue: 'ÉVÉNEMENT ABSENT (rituel : ' + m.phase + ')', trace: [], attaque, graine }, o);
+  o.entree = r3(m.tempsMatch);
+  const r = derouler(ctx, {
+    echeance: 10,
+    releve: () => {
+      const dm = m._intentionsAgents?.get(attaque + '8')?.melee;
+      if (dm && o.demandeHuit == null) o.demandeHuit = dm; // ce que le 8 DEMANDE au moteur (départ, passe), tel quel
+      return { porteur: id(m.porteur), etat: m.melee ? m.melee.etat : '' };
+    },
+    fin: (c, ev) => {
+      for (const e of ev) o.evenements.push(r3(m.tempsMatch) + ' ' + e.type);
+      const p = id(m.porteur);
+      if (m.phase === 'PORTE' && p && o.porteurs[o.porteurs.length - 1] !== p) o.porteurs.push(p);
+      if (!o.sortie && m.phase !== type) o.sortie = { t: r3(m.tempsMatch), porteur: p, phase: m.phase, par: ev.map((e) => e.type).join('|') };
+      const types = ev.map((e) => e.type);
+      const faute = types.find((x) => /PENALITE|COUP_FRANC|EN_AVANT|MELEE_RUCK_INJOUABLE|REFORMER|TOURNEE/.test(x));
+      if (faute) return 'FAUTE ' + faute;
+      if (o.sortie && types.some((x) => /PLAQUAGE|^RUCK|MAUL/.test(x))) return 'CONTACT ' + types.join('|');
+      if (o.premiereAction) return 'ACTION ' + o.premiereAction.qui + ' ' + o.premiereAction.action;
+      return null;
+    },
+  });
+  return Object.assign(r, o, { attaque, graine });
+}
+const dit = (r, type, qui) => r.dits.find((d) => d.type === type && (qui == null || d.qui === qui));
+
+// ---------------------------------------------------------------------------------------------------------------------
+// LOT 4 — AUTRES MOMENTS. 2 contre 1 : le 12 porte, le 13 en soutien à l'extérieur (1,5 m derrière, `ecart` m de côté), un
+// seul défenseur (13) à 10 m devant, légèrement à l'extérieur du porteur. Le moment s'arrête au contact, à la passe reçue
+// ou au bout de 5 s.
+function jouerDeuxContreUn(attaque, graine, ecart = 7) {
+  const ctx = construire({ id: '2C1', phase: 'PORTE', porteur: 12, ballon: { dx: 0, y: 30 },
+    joueurs: { A12: { dx: 0, y: 30 }, A13: { dx: -1.5, y: 30 + ecart }, D13: { dx: 10, y: 33 } } }, attaque, graine);
+  const { m, att, dfd } = ctx, P = att(12), S = att(13), D = dfd(13), s = ctx.s;
+  const o = { soutien: [], passe: null, contact: null };
+  const r = derouler(ctx, {
+    echeance: 5,
+    releve: () => ({ porteur: id(m.porteur) }),
+    fin: (c, ev) => {
+      // Soutien vu depuis le porteur : derrière (m, > 0 = en retrait) et écart latéral (m).
+      if (m.porteur === P) o.soutien.push({ t: r3(m.tempsMatch), retrait: r3((P.x - S.x) * s), ecart: r3(Math.abs(S.y - P.y)), dDef: r3(Math.hypot(D.x - P.x, D.y - P.y)) });
+      const types = ev.map((e) => e.type);
+      if (!o.passe && m.porteur === S) o.passe = r3(m.tempsMatch);
+      if (types.some((x) => /PLAQUAGE|^RUCK|ESSAI|EN_AVANT/.test(x)) || m.phase === 'RUCK') { o.contact = id(m.porteur); return 'CONTACT ' + id(m.porteur) + ' ' + types.join('|'); }
+      if (o.passe) return 'PASSE REÇUE PAR ' + id(S);
+      return null;
+    },
+  });
+  return Object.assign(r, o, { attaque, graine });
+}
+// Pénalité sifflée (porte légale _traiterPenalite) à `d` m de la ligne adverse, à `y` m de la touche ; le capitaine choisit.
+function jouerPenalite(d, y, contexte, attaque, graine) {
+  const dx = Math.min(49, 50 - d);
+  const ctx = construire({ id: 'PEN', phase: 'PORTE', porteur: 9, ballon: { dx, y }, joueurs: { A9: { dx, y } } }, attaque, graine);
+  const { m } = ctx;
+  m.tempsMatch = contexte.t; m.miTempsJouee = contexte.t >= m.dureeMiTemps; m.score = { A: 0, B: 0 };
+  m.score[attaque] = Math.max(0, contexte.ecart); m.score[ctx.def] = Math.max(0, -contexte.ecart);
+  let vu = m.events[m.events.length - 1].id, choix = null;
+  m._traiterPenalite(attaque, { x: m.porteur.x, y: m.porteur.y });
+  for (let i = 0; i < 150 && !choix; i++) {
+    m.tick(PAS);
+    const e = m.events.find((x) => x.id > vu && x.type === 'PENALITE_CHOIX_CAPITAINE');
+    vu = m.events[m.events.length - 1].id;
+    if (e) choix = String(e.message).replace(/^.*choisit\s*:\s*/, '');
+  }
+  return { issue: choix || 'ÉVÉNEMENT ABSENT', choix, attaque, graine, trace: [] };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// LOT 3 — RÉCEPTION D'UN COUP DE PIED. Le botteur (10) tape depuis le point (porte légale _tenterCoupDePiedJeu) : le moteur
+// calcule seul la portée et le vol. Défense : ligne à 10 m, ailiers à 22 m, arrière à 30 m. Le moment s'arrête quand un
+// joueur a le ballon et agit, au contact, à la touche, ou au bout de 9 s.
+const FORMATION_PIED = { A10: { dx: 0, y: 35 }, A9: { dx: -1, y: 30 }, A12: { dx: -2, y: 42 }, A13: { dx: -3, y: 48 }, A11: { dx: -4, y: 58 },
+  A14: { dx: -4, y: 12 }, A15: { dx: -12, y: 35 }, A6: { dx: -1, y: 24 }, A7: { dx: -1, y: 38 }, A8: { dx: -1, y: 27 }, A4: { dx: -2, y: 20 },
+  A5: { dx: -2, y: 45 }, A1: { dx: -3, y: 32 }, A2: { dx: -3, y: 36 }, A3: { dx: -3, y: 40 },
+  D10: { dx: 10, y: 38 }, D12: { dx: 10, y: 44 }, D13: { dx: 10, y: 50 }, D9: { dx: 11, y: 32 }, D6: { dx: 10, y: 27 }, D7: { dx: 10, y: 22 },
+  D8: { dx: 11, y: 35 }, D4: { dx: 10, y: 17 }, D5: { dx: 10, y: 54 }, D1: { dx: 12, y: 30 }, D2: { dx: 12, y: 36 }, D3: { dx: 12, y: 40 },
+  D11: { dx: 22, y: 60 }, D14: { dx: 22, y: 10 }, D15: { dx: 30, y: 35 } };
+function jouerPied(type, attaque, graine, opts = {}) {
+  const ctx = construire({ id: 'PIED-' + type, phase: 'COUP_DE_PIED_JEU', porteur: 10, ballon: { dx: 0, y: 35 },
+    joueurs: Object.assign({}, FORMATION_PIED, opts.extra || {}), typeCoupDePied: type }, attaque, graine);
+  const { m, dfd, agent } = ctx;
+  const defs = []; for (let n = 1; n <= 15; n++) defs.push(dfd(n));
+  const o = { chute: { x: r3(m.cibleCoupDePiedX), y: r3(m.cibleCoupDePiedY) }, immobile: null, premier: null, premiereAction: null,
+    contesteurs: 0, evenements: [], approche: null }; // immobile : premier contact au sol
+  espionnerMethode(m, 'choisirActionPorteur', (res, p) => {
+    if (o.premier && !o.premiereAction && p === m.porteur && ACTIONS_AGENT.includes(res)) o.premiereAction = { t: r3(m.tempsMatch), qui: id(p), action: res };
+  });
+  let prec = null;
+  const r = derouler(ctx, {
+    echeance: 9,
+    releve: () => ({ porteur: id(m.porteur), bx: r3(m.ballonVolX), by: r3(m.ballonVolY), etat: m._etatBallon() }),
+    fin: (c, ev) => {
+      for (const e of ev) o.evenements.push(r3(m.tempsMatch) + ' ' + e.type);
+      // Joueurs de l'équipe qui reçoit engagés vers le ballon (but de duel aérien / ballon libre) : au plus deux attendus.
+      o.contesteurs = Math.max(o.contesteurs, defs.filter((j) => agent(j).goal === 'CONTEST_AERIAL_BALL').length);
+      // Ballon immobile au sol, personne ne le tient : qui en est le plus proche dans l'équipe qui reçoit, et s'en rapproche-t-il ?
+      const b = { x: m.ballonVolX, y: m.ballonVolY };
+      // Premier contact du ballon avec le sol (hauteur qui retombe sous 5 cm après avoir été au-dessus) : le ballon est
+      // désormais à jouer au sol, là où il est.
+      const h = m.ballonVolHauteur || 0;
+      const auSol = m.phase === 'COUP_DE_PIED_JEU' && prec && prec.h > 0.05 && h <= 0.05;
+      if (auSol && !o.immobile) {
+        const proche = defs.filter((j) => j.auSol <= 0).sort((a, z) => Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(z.x - b.x, z.y - b.y))[0];
+        o.immobile = { t: r3(m.tempsMatch), x: r3(b.x), y: r3(b.y), plusProche: id(proche), d0: r3(Math.hypot(proche.x - b.x, proche.y - b.y)), j: proche };
+      }
+      if (o.immobile && !o.approche && m.tempsMatch - o.immobile.t >= 1 - 1e-9) {
+        const j = o.immobile.j; o.approche = { d1: r3(Math.hypot(j.x - o.immobile.x, j.y - o.immobile.y)), but: agent(j).goal };
+      }
+      prec = { x: b.x, y: b.y, h: m.ballonVolHauteur || 0 };
+      if (!o.premier && m.phase === 'PORTE' && m.porteur) o.premier = { t: r3(m.tempsMatch), qui: id(m.porteur) };
+      const types = ev.map((e) => e.type);
+      if (types.some((x) => /^TOUCHE$|EN_AVANT|MARQUE|ESSAI|EN_BUT|RENVOI/.test(x))) return types.join('|');
+      if (o.premier && types.some((x) => /PLAQUAGE|^RUCK/.test(x))) return 'CONTACT ' + types.join('|');
+      if (o.premiereAction) return 'ACTION ' + o.premiereAction.qui + ' ' + o.premiereAction.action;
+      return null;
+    },
+  });
+  if (o.immobile) delete o.immobile.j;
+  return Object.assign(r, o, { attaque, graine });
+}
+
 const CAS = [
   { id: 'RELEVE-14-5', niveau: 'MOTEUR', lot: 1,
     titre: 'Règle moteur : pas de mains sur le ballon tant que le plaqueur est au sol ; mains acquises avant la formation conservées',
@@ -557,6 +737,137 @@ const CAS = [
     titre: 'Fin serrée près des 22 avec trois partenaires : le 10 choisit en COMPARANT ses options (drop, passes, courses), sans lecture qui court-circuite',
     jouer: (attaque, graine) => jouerRelais('FERME', 10, attaque, graine, { avance: 20, extra: Object.assign({}, DEFENSE_22, APPUI_10), contexte: { t: 4500, ecart: -1 } }),
     verifier: (r) => [[!!r.demande && r.demande.projection, `première demande ${r.demande && r.demande.action} choisie ${r.demande && r.demande.chistera ? 'par la lecture chistera, hors comparaison' : 'hors projection'}`]] },
+  // ===== LOT 2 — PHASES ARRÊTÉES =====
+  { id: 'MELEE-SORTIE-ANNONCE', niveau: 'GOAP', lot: 2, injecte: 'paquets et lignes arrières posés près de la marque ; rituel non chronométré',
+    titre: 'Sortie de mêlée : un seul porteur ; si le 8 ramasse, il l\'a ANNONCÉ au 9 avant, et le 9 a cédé',
+    jouer: (attaque, graine) => jouerFixe('MELEE', attaque, graine),
+    verifier(r) {
+      const parHuit = r.sortie && /MELEE_PICK_AND_GO|MELEE_PASSE_HUIT/.test(r.sortie.par);
+      const annonce = dit(r, 'SCRUM_8_GOING_SAID', 8), cede = dit(r, 'SCRUM_9_REPLANS', 9);
+      return [
+        [!!r.sortie && !/^FAUTE|ABSENT/.test(r.issue), `issue : ${r.issue}`],
+        [!!r.sortie && !!r.sortie.porteur, `ballon sorti par ${r.sortie && r.sortie.porteur} (${r.sortie && r.sortie.par})`],
+        [!parHuit || (annonce && annonce.t <= r.sortie.t), `le 8 ramasse à ${r.sortie && r.sortie.t} s ; annonce : ${annonce ? annonce.t + ' s' : 'aucune'}`],
+        [!parHuit || (cede && cede.t <= r.sortie.t), `le 9 n'a pas cédé avant la sortie du 8`],
+        [!!r.premiereAction, `aucune action du premier porteur en jeu courant (issue ${r.issue})`],
+      ];
+    } },
+  { id: 'MELEE-MIROIR', niveau: 'GOAP', lot: 2, injecte: 'scène de MELEE-SORTIE-ANNONCE jouée dans les deux sens',
+    dette: 'placement de repli du moteur (avant la première décision) qui dérive vers la même touche ABSOLUE : la ligne arrière n\'est pas la même selon le sens (12 et 13 passent de l\'autre côté du 10 dans un sens seulement), le 10 sert l\'aile 11 dans un sens, l\'aile 14 dans l\'autre',
+    titre: 'Même mêlée dans les deux sens : mêmes porteurs successifs (8, 10, puis le même receveur)',
+    jouer(attaque, graine) {
+      const r = jouerFixe('MELEE', attaque, graine), miroir = jouerFixe('MELEE', attaque === 'A' ? 'B' : 'A', graine);
+      return Object.assign(r, { porteursMiroir: miroir.porteurs });
+    },
+    verifier: (r) => [[r.porteurs.map((x) => x.slice(1)).join('>') === r.porteursMiroir.map((x) => x.slice(1)).join('>'),
+      `porteurs ${r.porteurs.join('>')} dans ce sens, ${r.porteursMiroir.join('>')} dans l'autre`]] },
+  { id: 'MELEE-CIBLE-DU-HUIT', niveau: 'GOAP', lot: 2, injecte: 'scène de MELEE-SORTIE-ANNONCE',
+    dette: 'la passe du 8 à la base : l\'agent demande « PASSE » sans receveur, le MOTEUR choisit le n°10, sinon le n°9 (_meleeSortieBallon) — décision prise pour le joueur, par numéro',
+    titre: 'Quand le 8 passe à la base de la mêlée, c\'est LUI qui choisit son receveur (sa demande porte une cible)',
+    jouer: (attaque, graine) => jouerFixe('MELEE', attaque, graine),
+    verifier: (r) => [[r.demandeHuit !== 'PASSE' || (typeof r.demandeHuit === 'object' && r.demandeHuit.vers != null),
+      `demande du 8 au moteur : ${JSON.stringify(r.demandeHuit)} (ballon donné à ${r.porteurs[0] || 'personne'})`]] },
+  { id: 'MELEE-NEUF-EXCLU', niveau: 'GOAP', lot: 2, injecte: 'scène de MELEE-SORTIE-ANNONCE ; le n°9 exclu (sinBin, posé hors du terrain de jeu)',
+    dette: 'dialogue de mêlée réservé aux NUMÉROS 9, 10 et 8 (scrum-call.js) et demi de remplacement DÉSIGNÉ par le moteur (_demiDeMeleeDisponible) : sans n°9, personne ne parle et l\'ailier 14 est nommé demi de mêlée',
+    titre: 'Le 9 exclu : le joueur qui prend la base parle à ses partenaires comme un demi de mêlée (le rôle suit la situation, pas le numéro)',
+    jouer: (attaque, graine) => jouerFixe('MELEE', attaque, graine, { avantDepart: (c) => { const n = c.att(9); n.sinBin = 600; n.x = c.attaque === 'A' ? 2 : 98; n.y = 2; } }),
+    verifier: (r) => [[r.dits.some((d) => /SCRUM_(ASKED|CALLED)/.test(d.type)), `paroles des attaquants : ${r.dits.map((d) => d.qui + ':' + d.type).join(' ') || 'aucune'} ; ballon sorti par ${r.sortie && r.sortie.porteur}`]] },
+  { id: 'TOUCHE-SORTIE', niveau: 'GOAP', lot: 2, injecte: 'alignements et lignes arrières posés ; rituel non chronométré',
+    titre: 'Touche : le 9 appelle après l\'avis du 10, les avants entendent l\'appel avant le lancer ; ballon gagné, le premier porteur agit (ou ballon perdu au saut, résultat moteur)',
+    jouer: (attaque, graine) => jouerFixe('TOUCHE', attaque, graine),
+    verifier(r) {
+      const appel = dit(r, 'LINEOUT_CALLED', 9), avis = dit(r, 'LINEOUT_ADVICE_HEARD', 9);
+      const entendus = r.dits.filter((d) => d.type === 'LINEOUT_CALL_HEARD' && d.qui <= 8 && d.t <= r.entree).length;
+      const perdu = r.sortie && /TURNOVER|PERDU|VOL/.test(r.sortie.par);
+      return [
+        [!!appel && (!avis || avis.t <= appel.t), `appel du 9 : ${appel ? appel.appel + ' à ' + appel.t + ' s' : 'aucun'}`],
+        [entendus >= 5, `${entendus} avants ont entendu l'appel avant le lancer`],
+        [!!r.sortie && !/^FAUTE|ABSENT/.test(r.issue), `issue : ${r.issue}`],
+        [perdu || !!r.premiereAction, `ballon gagné mais aucune action du premier porteur (${r.issue})`],
+      ];
+    } },
+  { id: 'TOUCHE-MIROIR', niveau: 'GOAP', lot: 2, injecte: 'scène de TOUCHE-SORTIE jouée dans les deux sens',
+    titre: 'Même touche dans les deux sens : même issue, mêmes porteurs',
+    jouer(attaque, graine) {
+      const r = jouerFixe('TOUCHE', attaque, graine), miroir = jouerFixe('TOUCHE', attaque === 'A' ? 'B' : 'A', graine);
+      const sansEquipe = (x) => x.replace(/\b[AB](\d+)\b/g, (t, n) => (t[0] === attaque ? 'N' : 'M') + n);
+      const sansEquipeM = (x) => x.replace(/\b[AB](\d+)\b/g, (t, n) => (t[0] === miroir.attaque ? 'N' : 'M') + n);
+      return Object.assign(r, { cle: sansEquipe(r.issue + ' ' + r.porteurs.join('>')), cleMiroir: sansEquipeM(miroir.issue + ' ' + miroir.porteurs.join('>')) });
+    },
+    verifier: (r) => [[r.cle === r.cleMiroir, `${r.cle} dans ce sens, ${r.cleMiroir} dans l'autre`]] },
+  { id: 'TOUCHE-MAUL-PRES-LIGNE', niveau: 'GOAP', lot: 2, injecte: 'scène de TOUCHE-SORTIE avancée de 40 m (touche à 10 m de la ligne adverse)',
+    titre: 'Touche à 10 m de la ligne : le 9 choisit d\'appeler le maul ; ballon capté, le maul naît de la demande du sauteur (ou ballon perdu au saut)',
+    jouer: (attaque, graine) => jouerFixe('TOUCHE', attaque, graine, { avance: 40 }),
+    verifier(r) {
+      const appel = dit(r, 'LINEOUT_CALLED', 9);
+      const gagne = r.evenements.some((e) => /TOUCHE_BALLON_GAGNE/.test(e));
+      return [[!!appel && appel.appel === 'LINEOUT_MAUL', `appel du 9 : ${appel && appel.appel}`],
+        [!gagne || r.evenements.some((e) => / MAUL$/.test(e)), `ballon gagné sans maul : ${r.evenements.slice(-4).join(', ')}`]];
+    } },
+  { id: 'COMBINAISON-GOAP', niveau: 'MOTEUR', lot: 2, injecte: 'appel direct à _lancerCombinaison, tirage forcé (rng = 0) ; contrôle LEGACY au même tirage',
+    titre: 'GOAP : aucune combinaison tirée au sort n\'est imposée aux joueurs après mêlée, touche ou maul (LEGACY, lui, en arme une)',
+    jouer(attaque, graine) {
+      const essai = (mode) => {
+        const m = mode === 'GOAP' ? construire({ id: 'COMBO', phase: 'PORTE', porteur: 9, ballon: { dx: 0, y: 35 }, joueurs: { A9: { dx: 0, y: 35 } } }, attaque, graine).m
+          : new MatchEngine(graine, 4800, { blessures: false, personnalites: 'NEUTRE' });
+        const eq = (attaque === 'A' ? m.equipeA : m.equipeB);
+        m.possession = attaque; m.porteur = eq.find((j) => j.numero === 9); m.phase = 'PORTE';
+        const armes = [];
+        for (const type of ['melee', 'touche', 'maul']) { m.combinaison = null; m.rng = () => 0; m._lancerCombinaison(type); if (m.combinaison) armes.push(type); }
+        return armes;
+      };
+      return { goap: essai('GOAP'), legacy: essai('LEGACY') };
+    },
+    verifier: (r) => [[r.goap.length === 0, `GOAP : combinaison armée sur ${r.goap.join(', ')}`],
+      [r.legacy.length > 0, 'contrôle LEGACY : aucune combinaison armée au tirage forcé (le test ne prouverait rien)']] },
+  // ===== LOT 3 — RÉCEPTION D'UN COUP DE PIED =====
+  { id: 'RECEPTION-BALLON-ARRETE', niveau: 'GOAP', lot: 3, injecte: 'coup de pied d\'occupation du 10 (vol calculé par le moteur), défense posée',
+    titre: 'Coup de pied retombé au sol : le receveur le plus proche à l\'instant de la chute va au ballon (il ne s\'en éloigne pas pour « couvrir le fond » derrière lui)',
+    jouer: (attaque, graine) => jouerPied('OCCUPATION', attaque, graine),
+    verifier: (r) => [
+      [!!r.immobile, `le ballon n'a jamais touché le sol (issue ${r.issue})`],
+      [!r.immobile || !r.approche || r.approche.d1 < r.immobile.d0, r.immobile && r.approche
+        ? `${r.immobile.plusProche} à ${r.immobile.d0} m du ballon à sa chute (${r.immobile.t} s), ${r.approche.d1} m une seconde plus tard (but : ${r.approche.but}) ; ballon ramassé par ${r.premier && r.premier.qui}`
+        : 'pas de mesure à 1 s'],
+    ] },
+  { id: 'RECEPTION-CHANDELLE', niveau: 'GOAP', lot: 3, injecte: 'chandelle du 10 (vol calculé par le moteur), défense posée',
+    titre: 'Chandelle : sous le ballon, au plus deux receveurs y vont (le premier et sa doublure), au moins un le dispute',
+    jouer: (attaque, graine) => jouerPied('CHANDELLE', attaque, graine),
+    verifier: (r) => [[r.contesteurs >= 1 && r.contesteurs <= 2, `${r.contesteurs} receveur(s) sous le ballon en même temps (issue ${r.issue})`]] },
+  { id: 'RECEPTION-MIROIR', niveau: 'GOAP', lot: 3, injecte: 'coups de pied d\'occupation et chandelle joués dans les deux sens',
+    dette: 'chandelle, graine 5 : le chasseur qui dispute le ballon est le 10 dans un sens, le 9 dans l\'autre (cause non établie ; piste : placement de repli du moteur qui dérive vers la même touche absolue, cf. MELEE-MIROIR)',
+    titre: 'Même coup de pied dans les deux sens : même premier joueur au ballon, même issue',
+    jouer(attaque, graine) {
+      const cle = (r) => (r.premier ? (r.premier.qui[0] === r.attaque ? 'ATT' : 'DEF') + r.premier.qui.slice(1) : '-') + ' ' + r.issue.replace(/\b[AB](\d+)\b/g, '#$1');
+      const res = ['OCCUPATION', 'CHANDELLE'].map((t) => [t, cle(jouerPied(t, attaque, graine)), cle(jouerPied(t, attaque === 'A' ? 'B' : 'A', graine))]);
+      return { issue: res.map((x) => x.join(':')).join(' ; '), res };
+    },
+    verifier: (r) => r.res.map(([t, a, b]) => [a === b, `${t} : ${a} dans ce sens, ${b} dans l'autre`]) },
+  // ===== LOT 4 — AUTRES MOMENTS =====
+  { id: 'DEUX-CONTRE-UN-SOUTIEN', niveau: 'GOAP', lot: 4, injecte: '12 porteur, 13 en soutien à 7 m à l\'extérieur, un seul défenseur à 10 m',
+    dette: 'le soutien vise sa place de POSTE (referenceAttaque, but BE_PASS_OPTION) au lieu d\'une course à portée de passe : il reste sur place puis s\'écarte, le porteur fuit vers l\'intérieur et va au contact sans passe',
+    titre: '2 contre 1 : jusqu\'au contact, le soutien reste à portée de passe (moins de 9 m de côté) et en retrait recevable (0 à 4 m derrière)',
+    jouer: (attaque, graine) => jouerDeuxContreUn(attaque, graine),
+    verifier(r) {
+      const dernier = r.soutien[r.soutien.length - 1] || {};
+      return [[r.soutien.every((x) => x.ecart <= 9 && x.retrait >= 0 && x.retrait <= 4),
+        `soutien au dernier instant : ${dernier.retrait} m derrière, ${dernier.ecart} m de côté (défenseur à ${dernier.dDef} m) ; issue ${r.issue}`]];
+    } },
+  { id: 'PENALITE-SELON-LE-SCORE', niveau: 'GOAP', lot: 4, injecte: 'pénalité sifflée à 22 m face aux poteaux ; tableau posé avant le sifflet',
+    titre: 'Pénalité à 22 m face aux poteaux : à égalité le capitaine prend les points ; mené de 6 en fin de match, il joue la touche',
+    jouer(attaque, graine) {
+      const egal = jouerPenalite(22, 35, { t: 1200, ecart: 0 }, attaque, graine), mene = jouerPenalite(22, 35, { t: 4500, ecart: -6 }, attaque, graine);
+      return { issue: egal.choix + ' / ' + mene.choix, egal: egal.choix, mene: mene.choix };
+    },
+    verifier: (r) => [[r.egal === 'les poteaux', `à égalité (20:00) : ${r.egal}`], [r.mene && r.mene !== 'les poteaux', `mené de 6 (75:00) : ${r.mene}`]] },
+  { id: 'PENALITE-MIROIR', niveau: 'GOAP', lot: 4, injecte: 'pénalité à 45 m, à 20 m de la touche, 20:00, 0-0, jouée dans les deux sens',
+    dette: 'penalty-choice.js : « bruit » de décision fabriqué à partir du NUMÉRO du capitaine et des coordonnées ABSOLUES de la marque (jeu rapide dans un sens, touche dans l\'autre) ; valeurs forfaitaires (touche = 35 % d\'essai à 5 m, réussite du tir sans l\'adresse du buteur, fin de match à 4800 × 0,75)',
+    titre: 'Même pénalité dans les deux sens : même choix du capitaine',
+    jouer(attaque, graine) {
+      const a = jouerPenalite(45, 20, { t: 1200, ecart: 0 }, attaque, graine), b = jouerPenalite(45, 20, { t: 1200, ecart: 0 }, attaque === 'A' ? 'B' : 'A', graine);
+      return { issue: a.choix + ' / ' + b.choix, a: a.choix, b: b.choix };
+    },
+    verifier: (r) => [[r.a === r.b, `${r.a} dans ce sens, ${r.b} dans l'autre`]] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -616,7 +927,7 @@ function lancer(ids, opts = {}) {
   return bilan;
 }
 
-module.exports = { CAS, construire, derouler, espionnerDecisions, espionnerMethode, lancer, jouerGrattage, jouerRelais, GRAINES };
+module.exports = { CAS, construire, derouler, espionnerDecisions, espionnerMethode, lancer, jouerGrattage, jouerRelais, jouerFixe, GRAINES };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

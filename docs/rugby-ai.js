@@ -1911,7 +1911,14 @@ const GOALS = Object.freeze([
   G('COVER_BACKFIELD', 'COMMIT', (s, p) => s.available && s.onside && s.danger < 0.35 && (s.advPoss || s.enVol || (s.maPoss && p.cover >= 0.9)),
     // Quand personne d'autre ne tient le fond et que je suis le mieux placé, je le couvre quel que soit mon poste.
     // `p.ingrat` : esprit d'équipe du joueur (tâche ingrate ; absent = 1, cf. personality.personnaliserProfil).
-    (s, p) => ((s.advPoss || s.enVol ? 60 : 38) * p.cover + (s.fondVide && s.moiPlusPresDuFond && (s.advPoss || s.enVol) ? 34 : 0)) * (p.ingrat ?? 1)),
+    // Ballon perçu AU SOL (coup de pied retombé, LOOSE) : personne ne le tient (la « possession » du moteur reste au botteur
+    // pendant le coup de pied) et plus aucun ballon ne peut tomber derrière moi : la menace de pied est jouée, le fond ne
+    // vaut plus que sa valeur de jeu ordinaire, le ballon libre se dispute (CONTEST_AERIAL_BALL).
+    // Avant (banc, 12 décembre 2026) : l'arrière reculait vers sa ligne à 8 m d'un ballon arrêté devant lui.
+    (s, p) => {
+      const menace = !(s.ball && s.ball.state === 'LOOSE') && (s.advPoss || s.enVol);
+      return ((menace ? 60 : 38) * p.cover + (s.fondVide && s.moiPlusPresDuFond && menace ? 34 : 0)) * (p.ingrat ?? 1);
+    }),
   G('DEFEND', 'COMMIT', (s) => s.available && s.onside && s.advPoss && (!REGROUPEMENTS.has(s.phase) || s.phase === 'RUCK'), (s, p) => (s.phase === 'RUCK' ? 34 : 50) + 10 * clamp01(1 - s.distBalle / 40) - 25 * p.fatigue),
   // CONTESTER AU SOL (jackal avant la formation, contre-ruck en poussant ensuite : tous deux légaux, loi 15 ; c'est le moteur
   // qui tranche) : le risque grandit avec le nombre d'attaquants que JE vois autour du ballon sans partenaire pour les
