@@ -50,7 +50,15 @@
   }
 
   function lancer(scene, seed = 1, variante = 'base') {
-    const m = createScenarioEngine(fixture(scene, seed, variante), {strict:true, enCoursDeJeu:true, config:configGOAP(undefined, {voix: variante !== "silence"})});
+    const tactique = variante === 'occupation' ? {attaqueA:{tauxJeuAuPied:2.5}} : {};
+    const config = configGOAP(tactique, {voix: variante !== 'silence'});
+    const m = createScenarioEngine(fixture(scene, seed, variante), {strict:true, enCoursDeJeu:true, config});
+    // Modifier une seule dimension avant la première perception des agents.
+    for (const j of m.equipeA) {
+      if (variante === 'audace') j.car.priseDeRisque = 90;
+      if (variante === 'lecture') j.car.lectureJeu = 35;
+      if (variante === 'fatigue') j.fatigue = j._fatAigue = j._fatFond = 0.75;
+    }
     const journal = [];
     const log = m.log.bind(m);
     m.log = (type, team, msg, extra) => {

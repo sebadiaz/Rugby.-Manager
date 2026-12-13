@@ -86,7 +86,7 @@ La médiane simulée de 39,5 touches dépasse le troisième quartile réel (28).
 
 ## Rejouer les situations
 
-Sur l’accueil, ouvrir [Rejouer les situations réelles](../situations/index.html). Choisir un type et un match, puis jouer 20 secondes, faire une pause, avancer de 0,1 s ou revenir à un instant calculé. « Repartir » reprend la même graine. Comparer à graine fixe en coupant les annonces, ou en jeu courant et au contact en éloignant les soutiens 6 et 7 ou en rapprochant la défense. Les agents conservent leurs décisions individuelles.
+Sur l’accueil, ouvrir [Rejouer les situations réelles](../situations/index.html). Choisir un type et un match, puis jouer en mode auto (75 secondes pour les mêlées et touches, 20 pour les autres situations), faire une pause, avancer de 0,1 s ou revenir à un instant calculé. « Repartir » reprend la même graine. Comparer à graine fixe en coupant les annonces, ou en jeu courant et au contact en éloignant les soutiens 6 et 7 ou en rapprochant la défense. Les agents conservent leurs décisions individuelles.
 
 Exemple vérifiable : Worcester – Saracens du 29 septembre 2017, action 14685556 du match 118052 à 60′00. Worcester lance, Saracens prend la balle, puis une course, un plaquage et un ruck sont codés. Filtrer « Touche volée ». La simulation peut rendre la balle au lanceur. Aucun test ne lui impose un vol.
 
@@ -112,3 +112,34 @@ Chaque identifiant associe FXID et ActionRow.ID. On conserve les deux équipes, 
 La largeur du terrain est adaptée de 68 à 70 m. L’attaque va vers la droite. Le lancer est ramené sur la ligne de touche. Les regroupements utilisent un n°8 et un adversaire hypothétiques au contact. En jeu courant seul le numéro du porteur est repris. Les autres placements sont des hypothèses, sans tracking vidéo, score, fatigue, effectifs réels ni historique des décisions. Les personnalités sont neutres. La graine détermine les caractéristiques synthétiques et les tirages. Le coup de pied observé n’est pas déclenché automatiquement. Les séquences sans suite exploitable montrent seulement le fait initial.
 
 Les tests démarrent les 242 cas dans un contexte JavaScript avec les scripts navigateur. Ils rejouent un cas par catégorie pendant 200 pas et vérifient que changer le résultat historique ne change pas la simulation. Les 82 207 occurrences ne sont pas toutes exécutées par cette suite.
+
+## Campagnes de décisions individuelles
+
+Dans le laboratoire, sélectionner une variante et un joueur. Le moteur joue la référence en parallèle à graine identique. Le terrain affiche la variante. Le panneau compare les décisions du porteur, les annonces et les premiers écarts du journal. Le curseur masque les informations postérieures. Les changements de réglage redémarrent les deux essais.
+
+Depuis la racine, avec Node uniquement
+
+```sh
+node server/test-campagne-reelle.js
+node server/chronologies/campagne.js types 0 35 7 > serie.jsonl
+node server/chronologies/bilan.js < serie.jsonl > bilan.csv
+node server/chronologies/campagne.js lot 0 10 7,11 situations.jsonl > lot-0.jsonl
+```
+
+Le mode types conserve le premier exemple de chaque libellé dans l’ordre du fichier. Le mode lot prend les lignes à partir de l’index indiqué (base zéro), dans la limite de la taille demandée. Sans fichier, les 242 cas embarqués servent de source. Pour le catalogue complet, avancer l’index de la taille de chaque lot. Chaque ligne produite contient un identifiant, une graine et les cinq essais avec leurs traces par joueur. Le fichier est lu en flux. La variable RM_DUREE_SCENE force une fenêtre de 1 à 90 secondes. Tous les essais avancent par pas de 0,1 s.
+
+### Résultats de la graine 7
+
+[175 essais détaillés](../../server/chronologies/campagne-35.csv) sur 35 scènes. La première campagne à 20 secondes a été complétée par 70 essais à 75 secondes pour les touches et mêlées. Le tableau retient uniquement la fenêtre auto. Seul le camp A change. Les valeurs sont des hypothèses expérimentales.
+
+| Réglage initial A | Scènes avec choix ou annonces différents | Scènes avec journal différent | Passes réussies A | Coups de pied A |
+|---|---:|---:|---:|---:|
+| Référence | — | — | 49 | 14 |
+| Prise de risque à 90 sur 100 | 2 | 2 | 55 | 14 |
+| Lecture du jeu à 35 sur 100 | 33 | 16 | 42 | 11 |
+| Fatigue aiguë et de fond à 75 % | 33 | 29 | 36 | 10 |
+| Fréquence du jeu au pied à 2,5 | 14 | 13 | 44 | 26 |
+
+Le comparateur suit, par agent des deux camps, la liste ordonnée des choix de porteur et annonces, répétitions comprises. Le journal compare les couples équipe et type dans l’ordre. Les deux comparaisons ignorent le seul décalage temporel. Un changement de trajectoire ou de destinataire peut donc laisser le journal identique. Les compteurs de passes et pieds sont cumulés sur les fenêtres, sans extrapolation à 80 minutes.
+
+La colonne erreurs relève les erreurs de décision, effectifs invalides ou positions non finies. Les événements NO_PLAN et ACTION_FAILED sont des indices à analyser en contexte. Un événement peut être légitime si la cible disparaît. Ces cas ont été sélectionnés pour leur diversité et partagent une seule graine. Aucune fréquence ne sert de probabilité de décision.

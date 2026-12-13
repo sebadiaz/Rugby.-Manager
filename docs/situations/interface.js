@@ -3,7 +3,57 @@
   const ui = id => document.getElementById(id);
   const ctx = ui('terrain').getContext('2d');
   const chrono = t => Math.floor(t/60) + '′' + String(t%60).padStart(2,'0');
-  let corpus, selection, index, session, images, curseur, timer;
+  let corpus, selection, index, session, reference, images, curseur, timer, fin;
+  const joueurs = ['A','B'].flatMap(c => Array.from({length:15}, (_,i) => c + (i+1)));
+  ui('joueur').replaceChildren(...joueurs.map(id => new Option(id,id)));
+  ui('joueur').value = 'A9';
+
+  // Les événements du pilote s’accumulent. Garder leur limite à chaque image
+  // pour que le retour en arrière ne révèle aucune intention future.
+  function capturer(partie) {
+    const {m,journal} = partie;
+    const limites = (m._pilote?.agents || []).map(a => a.events.length);
+    const a = m.stats.A;
+    return {limites, nb:journal.length, bilan:'A · ' + a.passes + ' passes · ' + a.kicks + ' coups de pied'};
+  }
+  function image() {
+    const {phase,ballon,equipeA,equipeB} = session.m.getState();
+    const positions = joueurs => joueurs.map(({x,y,team,numero}) => ({x,y,team,numero}));
+    const etat = {phase,ballon,equipeA:positions(equipeA),equipeB:positions(equipeB)};
+    return {etat, ...capturer(session), base:reference && capturer(reference)};
+  }
+  function decisions(partie, vue, suffixe) {
+    const i = joueurs.indexOf(ui('joueur').value);
+    const evenements = partie.m._pilote?.agents[i]?.events.slice(0,vue.limites[i] || 0) || [];
+    const lignes = [];
+    for (const e of evenements) {
+      const t = '+' + e.t.toFixed(1) + ' s · ';
+      if (e.type === 'SPOKE') lignes.push(t + 'Annonce « ' + e.kind + ' »');
+      if (e.type === 'OPEN_PLAY_CHOSEN') {
+        const geste = {PASS:'Passe vers le n°' + e.vers, RUN:'Course', KICK:'Pied · ' + e.kick};
+        lignes.push(t + (geste[e.action] || e.action));
+      }
+    }
+    liste('intentions'+suffixe, lignes.length ? lignes : ['Aucun choix de porteur ou appel enregistré.']);
+    const sansPlan = evenements.filter(e => e.type === 'NO_PLAN').length;
+    const echecs = evenements.filter(e => e.type === 'ACTION_FAILED').length;
+    ui('bilan'+suffixe).textContent = vue.bilan + ' · ' + joueurs[i] + ' · plans introuvables ' + sansPlan + ' · actions refusées ou échouées ' + echecs;
+  }
+  function afficherDecisions() {
+    const vue = images[curseur];
+    decisions(session,vue,'');
+    ui('temoin').hidden = !reference;
+    ui('ecart').textContent = '';
+    if (!reference) return;
+    decisions(reference,vue.base,'Base');
+    const a = session.journal.slice(0,vue.nb), b = reference.journal.slice(0,vue.base.nb);
+    let i = 0;
+    while (i<a.length && i<b.length && a[i].type===b[i].type && a[i].team===b[i].team) i++;
+    const decrire = e => e ? '+' + e.t + ' s · ' + e.msg : 'en attente';
+    ui('ecart').textContent = i===a.length && i===b.length
+      ? 'Même suite d’événements par équipe jusqu’ici, hors écarts de temps.'
+      : 'Premier écart dans le journal — variante (' + decrire(a[i]) + '), référence (' + decrire(b[i]) + ').';
+  }
   function peindre(etat) {
     ctx.fillStyle = '#091921';
     ctx.fillRect(0,0,1320,888);
@@ -50,25 +100,27 @@
   function pause() {
     clearInterval(timer);
     timer = null;
-    ui('play').textContent = curseur === 200 ? 'Rejouer' : 'Jouer';
+    ui('play').textContent = curseur === fin ? 'Rejouer' : 'Jouer';
   }
 
   function afficher() {
     const {etat, nb} = images[curseur];
     peindre(etat);
-    ui('temps').textContent = (curseur/10).toFixed(1) + ' s · ' + etat.phase.replaceAll('_',' ');
+    afficherDecisions();
+    ui('temps').textContent = (curseur/10).toFixed(1) + ' / ' + fin/10 + ' s · ' + etat.phase.replaceAll('_',' ');
     ui('curseur').max = images.length-1;
     ui('curseur').value = curseur;
-    ui('pas').disabled = curseur === 200;
+    ui('pas').disabled = curseur === fin;
     liste('journal',session.journal.slice(0,nb).map(e => '+' + e.t + ' s · ' + e.msg));
-    if (curseur === 200) pause();
+    if (curseur === fin) pause();
   }
 
   function avancer() {
-    if (curseur >= 200) return;
+    if (curseur >= fin) return;
     if (++curseur === images.length) {
       session.m.tick(0.1);
-      images.push({etat:session.m.getState(), nb:session.journal.length});
+      if (reference) reference.m.tick(0.1);
+      images.push(image());
     }
     afficher();
   }
@@ -77,6 +129,8 @@
     curseur = 0;
     pause();
     const s = selection[index];
+    const duree = Number(ui('duree').value) || (['MELEE','TOUCHE'].includes(s.phase) ? 75 : 20);
+    fin = duree * 10;
     const variante = ui('variante');
     for (const opt of variante.options) {
       opt.disabled = (opt.value === 'retard' && ['MELEE','TOUCHE'].includes(s.phase))
@@ -85,7 +139,9 @@
     if (variante.selectedOptions[0].disabled) variante.value = 'base';
     if (!ui('seed').value || !ui('seed').checkValidity()) ui('seed').value = 1;
     session = RugbyRejeu.lancer(s, Number(ui('seed').value), variante.value);
-    images = [{etat:session.m.getState(),nb:0}];
+    reference = variante.value === 'base' ? null : RugbyRejeu.lancer(s, Number(ui('seed').value));
+    ui('profil').textContent = variante.selectedOptions[0].text;
+    images = [image()];
     ui('a').textContent = 'A · ' + s.equipes[0] + ' →';
     ui('b').textContent = 'B · ' + s.equipes[1];
     ui('source').textContent = s.date + ' · période ' + s.periode + ' · ' + chrono(s.t)
@@ -120,16 +176,17 @@
     ui('type').replaceChildren(new Option('Toutes les situations',''), ...types.map(t => new Option(t,t)));
     filtrer();
   }
+  ui('joueur').onchange = afficherDecisions;
   ui('type').onchange = filtrer;
   ui('cas').onchange = e => choisir(Number(e.target.value));
   ui('page').onchange = e => choisir(e.target.value && e.target.checkValidity() ? (e.target.value-1)*100 : 0);
   ui('next').onclick = () => choisir((index+1)%selection.length);
-  ui('seed').onchange = ui('variante').onchange = ui('reset').onclick = repartir;
+  ui('duree').onchange = ui('seed').onchange = ui('variante').onchange = ui('reset').onclick = repartir;
   ui('pas').onclick = () => { pause(); avancer(); };
   ui('curseur').oninput = e => { curseur = Number(e.target.value); pause(); afficher(); };
   ui('play').onclick = () => {
     if (timer) return pause();
-    if (curseur === 200) repartir();
+    if (curseur === fin) repartir();
     ui('play').textContent = 'Pause';
     timer = setInterval(avancer,100);
   };

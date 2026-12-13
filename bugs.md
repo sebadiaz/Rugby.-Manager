@@ -4,6 +4,12 @@ Audit initial du **23 octobre 2026**. Sources examinées sur `main` au commit `4
 
 Ce fichier donne une liste opérationnelle à partir du code, de reproductions isolées, de simulations et d'un parcours de la démo. Il complète [TODO_AUDIT.md](TODO_AUDIT.md), qui conserve les preuves et l'historique détaillés, et [ROADMAP_FOOTBALL_MANAGER.md](ROADMAP_FOOTBALL_MANAGER.md), qui suit la profondeur de gestion. Ne pas supprimer leurs historiques, recréer une fonction déjà livrée ou interpréter une ancienne mesure comme l'état actuel.
 
+## Laboratoire GOAP — observations du 13 décembre 2026
+
+- **Fenêtre de rejeu corrigée.** Sur 35 références de graine 7, les 8 mêlées et 6 touches n’avaient encore aucun événement journalisé à 20 s. À 75 s, toutes ont produit des événements. Le mode auto prolonge ces deux phases sans accélérer le moteur.
+- **À diagnostiquer — A10 et la disponibilité pour la passe.** Sur la scène `118053-14687004` (« Au-delà des 15 m »), référence, graine 7, 75 s, A10 produit 90 événements `NO_PLAN` pour `BE_PASS_OPTION`, le premier à 44,9 s. Reproduit séparément dans les événements de l’agent. Vérifier les préconditions de placement, les replanifications et le déplacement réel avant de conclure à un blocage. Ce compteur ne mesure pas des passes ratées.
+- **À vérifier sur plusieurs graines.** Dans les 6 touches et 8 mêlées de référence, les premiers événements arrivent systématiquement à 30 s (lancer) et 44 s (flexion). Isoler l’effet des placements reconstruits, des temporisations et de la graine avant tout réglage. [Données de la campagne](server/chronologies/campagne-35.csv).
+
 ## GOAP — excès de touches à expliquer (13 décembre 2026, ouvert)
 
 Sur le moteur de `3ebfb57`, `node server/chronologies/comparer.js 10 1` donne 38,4 lancers par match en moyenne. La médiane de 39,5 dépasse celle des 242 matchs anglais (25). Dix simulations sur dix dépassent le troisième quartile réel (28) et cinq le maximum observé (39). [Mesures par graine et limites de comparaison](docs/SIMULATION_V4/23_CHRONOLOGIES_REELLES.md#mesure-goap).
