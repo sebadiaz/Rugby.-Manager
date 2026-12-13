@@ -15,6 +15,8 @@ Ce fichier donne une liste opérationnelle à partir du code, de reproductions i
 
 Sur le moteur de `3ebfb57`, `node server/chronologies/comparer.js 10 1` donne 38,4 lancers par match en moyenne. La médiane de 39,5 dépasse celle des 242 matchs anglais (25). Dix simulations sur dix dépassent le troisième quartile réel (28) et cinq le maximum observé (39). [Mesures par graine et limites de comparaison](docs/SIMULATION_V4/23_CHRONOLOGIES_REELLES.md#mesure-goap).
 
+**Mesure en branche.** 416 incréments et 416 lancers sur dix rencontres, dont 212 sorties au pied en jeu courant, 148 pénaltouches et 56 plaquages en touche. Six remises rapides et six attributions sans remise enregistrée. Examiner ces six interruptions, les choix de pied de type TOUCHE et les sept cartons jaunes de la graine 3. [Relevé par graine](server/chronologies/touches-10-matchs.csv).
+
 À vérifier avant correction : distinguer sorties en jeu courant, pénaltouches, porteurs poussés dehors, remises rapides et lancers rejoués. Contrôler chaque incrément de `lineouts` contre le fil du match et la définition Opta 6. Les données ne prouvent pas que les agents bottent trop. Rejouer sur d’autres graines et profils, sans plafonner les actions.
 
 ## Constat d'arbitrage du 5 décembre 2026 — décisions de porteur encore prises par le moteur

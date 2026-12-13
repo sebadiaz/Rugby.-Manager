@@ -242,3 +242,28 @@ python3 server/chronologies/exemples.py export/complet.jsonl export/exemples.js
 python3 server/chronologies/test_profils.py
 node server/test-profils-reels.js
 ```
+
+[Table des 1 395 fiches pour 682 joueurs](../../server/chronologies/profils-682.csv), encodage UTF-8 et séparateur point-virgule. Utiliser PLID et PosID ensemble pour la jointure. Les colonnes rp, rk et rc correspondent aux nombres de passes, pieds et courses après ruck. Le suffixe indique la bande d’abscisse, le champ sans suffixe couvre tout le terrain. Le champ matchs compte les apparitions avec minutes positives. Les valeurs sont des comptages. Pour recalculer la part au pied d’une zone, diviser rk par la somme rp + rk + rc de la même zone. Si la somme vaut zéro, laisser le taux vide.
+
+```sh
+node server/chronologies/export-profils.js > profils-682.csv
+```
+
+## Contrôle après séparation du passeur et du receveur
+
+[Dix rencontres complètes et origine des lancers](../../server/chronologies/touches-10-matchs.csv). Graines 1 à 10, pas de 0,1 s, configuration GOAP standard avec placement actif. La campagne a été lancée après séparation des faits, avant le changement de version du schéma et le retrait du plan symbolique pour le mode sans placement. Comparaison avec le moteur de main et la première correction du 10.
+
+| Moyenne par match | main | Correction du 10 | Avec correction du 9 |
+|---|---:|---:|---:|
+| Points | 45 | 49,3 | 49,4 |
+| Essais | 5 | 6,3 | 6,3 |
+| Passes réussies | 264 | 241 | 240,2 |
+| Rucks | 215,8 | 198,2 | 197,8 |
+| Mêlées | 18,2 | 19,7 | 19,8 |
+| Touches | 38,4 | 41,2 | 41,6 |
+| Coups de pied | 41,3 | 42,8 | 42,6 |
+| Pénalités | 22,5 | 21,1 | 21,5 |
+
+Score moyen 25,9 à 23,5. Les graines 3 et 4 changent de score depuis la correction du 10. La graine 3 présente sept cartons jaunes, à examiner. Sur 428 attributions, 416 lancers comptés et journalisés, six remises rapides et six attributions sans lancer ni remise rapide. Les 416 comprennent 148 pénaltouches, 56 plaquages en touche et 212 sorties sur pied de type TOUCHE (102 directes, 108 après rebond et deux 50:22). Les 212 sorties ne représentent pas tous les coups de pied tentés. Le relevé n’établit pas le taux de réussite des tentatives de touche.
+
+**Verdict à corriger.** Médiane simulée de 41 lancers, médiane réelle de 25. Vérifier la préférence pour la touche dans les choix au pied et le poids des pénaltouches selon zone, score et pression. Comparer les tentatives et leurs issues à définition égale, sur d’autres graines. Les fiches nominatives n’interviennent pas dans ces simulations.
