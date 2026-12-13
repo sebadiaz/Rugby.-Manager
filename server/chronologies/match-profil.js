@@ -14,7 +14,7 @@ const config = configGOAP(null,{agent:{profilsRuck:{A9:cle},zonesRuck:window.sor
 const m = new MatchEngine(graine,4800,config);
 m.jouerJusquAuSifflet(0.1);
 const {score,stats} = m.getState();
-const choix = m._pilote.agents.find(a=>a.id==='A9').events.filter(e=>e.sortie);
+const choix = m._pilote.agents.find(a=>a.id==='A9').events.filter(e=>e.type==='OPEN_PLAY_CHOSEN' && e.sortie);
 const modifie = choix.filter(e=>{
   const premier = e.options.reduce((a,b)=>a.valeur-(a.bonusRuck||0) >= b.valeur-(b.bonusRuck||0) ? a : b);
   return premier.action !== e.action;

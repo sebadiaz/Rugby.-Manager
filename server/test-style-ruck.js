@@ -29,7 +29,7 @@ function rejouer(id,cle) {
   const scene = window.scenesReelles.find(s => s.id === id);
   const {m,journal} = lancer(scene,7,'base',cle ? {cle,zones} : null);
   for (let i=0;i<70;i++) m.tick(.1);
-  const faits = m._pilote.agents.flatMap(a=>a.events.filter(e=>e.sortie));
+  const faits = m._pilote.agents.flatMap(a=>a.events.filter(e=>e.type==='OPEN_PLAY_CHOSEN' && e.sortie));
   assert.equal(faits.length,cle ? 1 : 0);
   assert.ok(faits.every(e=>e.agent==='A9' && e.sortie.cle===cle));
   const e = m._pilote.agents.find(a=>a.id==='A9').events.find(e=>e.type==='OPEN_PLAY_CHOSEN');

@@ -56,7 +56,7 @@
     if (cle) {
       // Même borne temporelle que le journal lorsque le curseur recule.
       const neuf = session.m._pilote?.agents.findIndex(a => a.id === 'A9');
-      const e = session.m._pilote?.agents[neuf]?.events.slice(0,vue.limites[neuf] || 0).reverse().find(e => e.sortie);
+      const e = session.m._pilote?.agents[neuf]?.events.slice(0,vue.limites[neuf] || 0).reverse().find(e => e.type === 'OPEN_PLAY_CHOSEN' && e.sortie);
       ui('effet').textContent = profils[cle].nom + ' · en attente d’une sortie directe de ruck par A9 dans une zone renseignée.';
       if (e) {
         const {zone,n,bonus} = e.sortie;

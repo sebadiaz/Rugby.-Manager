@@ -35,3 +35,22 @@ els.variante.onchange();
 assert.equal(els.demi.value,'');
 assert.equal(els.effet.hidden,true);
 console.log('OK style et témoin, retour en arrière, séparation des variantes');
+// Le 9 peut aussi annoncer une touche. Son champ numérique « sortie » ne
+// contient aucun ajustement du profil et ne doit pas masquer la lecture.
+els.demi.value='21626-9';
+els.demi.onchange();
+const lancer = w.RugbyRejeu.lancer;
+w.RugbyRejeu.lancer = (...args) => {
+  const partie = lancer(...args);
+  const tick = partie.m.tick.bind(partie.m);
+  partie.m.tick = dt => {
+    const resultat = tick(dt);
+    partie.m._pilote.agents.find(a=>a.id==='A9').events.push({type:'LINEOUT_CALLED',sortie:0.5,t:partie.m.tempsMatch});
+    return resultat;
+  };
+  return partie;
+};
+els.reset.onclick();
+els.pas.onclick();
+assert.match(els.effet.textContent,/en attente/);
+console.log('OK annonce de touche ignorée par la comparaison des rucks');
