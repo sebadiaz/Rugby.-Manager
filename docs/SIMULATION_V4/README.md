@@ -151,3 +151,5 @@ Un **test de fixture** valide uniquement la forme des données. Un **test moteur
 - Référence visuelle : https://store.steampowered.com/app/3600800/Retro_Rugby/
 
 **Vérifier la date de début de compétition avant d'activer une règle nouvelle**. Le contenu du dépôt `rules/world-rugby-laws-2025.pdf` ne suffit pas comme source normative 2026.
+
+- [23 — Chronologies réelles, marquage vidéo et comparaison GOAP](23_CHRONOLOGIES_REELLES.md)
