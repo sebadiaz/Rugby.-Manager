@@ -63,3 +63,23 @@ Les variantes sont des hypothèses. Aucun appel entre joueurs n’est établi. P
 - [CEA R7](https://kalisteo.cea.fr/wp-content/uploads/2022/04/README_R7.html) propose sur demande trois séquences de 40 s à 50 images/s. Le suivi à VII sert à étudier les trajectoires. Les choix tactiques à XV nécessitent une validation distincte.
 
 Poursuivre les essais par paires de situations : mêlée stable ou tournée avec départ du 8, touche courte ou fond avec maul, passe sous pression ou en-avant, perte au contact ou soutien à temps, pénaltouche réussie ou manquée, transition sur turnover, franchissement et couverture, sortie de camp et poursuite. Les CSV agrégés ne permettent pas de reconstituer ces séquences à eux seuls.
+
+## Mesure GOAP
+
+Moteur `3ebfb57`, configuration GOAP standard, 80 minutes jusqu’au sifflet, pas de 0,1 s. Chaque ligne est un match simulé. Les passes sont les passes réussies du moteur.
+
+| Graine | Score | Essais | Passes | Rucks | Mêlées | Touches | Pied | Pénalités |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 31–34 | 6 | 251 | 203 | 14 | 34 | 50 | 27 |
+| 2 | 12–17 | 3 | 258 | 214 | 23 | 37 | 41 | 23 |
+| 3 | 24–28 | 6 | 264 | 216 | 18 | 40 | 44 | 21 |
+| 4 | 8–18 | 3 | 310 | 219 | 21 | 40 | 42 | 17 |
+| 5 | 5–13 | 2 | 289 | 249 | 23 | 39 | 31 | 24 |
+| 6 | 15–26 | 5 | 295 | 210 | 22 | 40 | 39 | 17 |
+| 7 | 32–29 | 8 | 217 | 228 | 17 | 32 | 25 | 25 |
+| 8 | 36–11 | 5 | 259 | 210 | 15 | 42 | 48 | 25 |
+| 9 | 36–32 | 9 | 272 | 205 | 13 | 43 | 52 | 22 |
+| 10 | 20–23 | 3 | 225 | 204 | 16 | 37 | 41 | 24 |
+| Moyenne | 45 pts | 5 | 264 | 215,8 | 18,2 | 38,4 | 41,3 | 22,5 |
+
+La médiane simulée de 39,5 touches dépasse le troisième quartile réel (28). Écart à étudier en priorité. Les médianes de courses (247,5), rucks (212), mêlées (17,5), mauls (10) et essais (5) restent dans les intervalles interquartiles réels. Les pénalités (23,5) dépassent légèrement le troisième quartile (23). Dix matchs ne suffisent pas à valider le moteur.

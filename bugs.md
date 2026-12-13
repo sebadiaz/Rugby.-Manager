@@ -4,6 +4,12 @@ Audit initial du **23 octobre 2026**. Sources examinées sur `main` au commit `4
 
 Ce fichier donne une liste opérationnelle à partir du code, de reproductions isolées, de simulations et d'un parcours de la démo. Il complète [TODO_AUDIT.md](TODO_AUDIT.md), qui conserve les preuves et l'historique détaillés, et [ROADMAP_FOOTBALL_MANAGER.md](ROADMAP_FOOTBALL_MANAGER.md), qui suit la profondeur de gestion. Ne pas supprimer leurs historiques, recréer une fonction déjà livrée ou interpréter une ancienne mesure comme l'état actuel.
 
+## GOAP — excès de touches à expliquer (13 décembre 2026, ouvert)
+
+Sur le moteur de `3ebfb57`, `node server/chronologies/comparer.js 10 1` donne 38,4 lancers par match en moyenne. La médiane de 39,5 dépasse celle des 242 matchs anglais (25). Dix simulations sur dix dépassent le troisième quartile réel (28) et cinq le maximum observé (39). [Mesures par graine et limites de comparaison](docs/SIMULATION_V4/23_CHRONOLOGIES_REELLES.md#mesure-goap).
+
+À vérifier avant correction : distinguer sorties en jeu courant, pénaltouches, porteurs poussés dehors, remises rapides et lancers rejoués. Contrôler chaque incrément de `lineouts` contre le fil du match et la définition Opta 6. Les données ne prouvent pas que les agents bottent trop. Rejouer sur d’autres graines et profils, sans plafonner les actions.
+
 ## Constat d'arbitrage du 5 décembre 2026 — décisions de porteur encore prises par le moteur
 
 ### [x] FUNC-RM-032 — Sans intention `jeu` de l'agent, le porteur GOAP retombe dans l'arbre de décision LEGACY — P1
