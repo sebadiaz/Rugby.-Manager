@@ -13,7 +13,10 @@
  */
 'use strict';
 
+const { voix } = require('./personality.js');
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// Voix du joueur, lue dans ses caractéristiques (communication) : portée et rythme de ses paroles.
+const voixDe = (me) => voix(me && me.car ? me.car.communication : null);
 
 // Les rôles du dialogue se LISENT dans la situation, pas dans le numéro du maillot :
 //  - le « demi » est le joueur libre (hors du bloc) le plus proche de la base de la mêlée, tel que je le vois et que je me vois ;
@@ -134,7 +137,7 @@ class ScrumMind {
   receveurMoteur() { return this.demandeMoteur() === 'PASSE' ? this.receveur : null; }
 
   _emet(comm, me, t, kind, extra) {
-    const msg = Object.assign({ speakerId: this.id, team: this.agent.team, kind, x: me.x, y: me.y, time: t, phaseId: this.phaseId }, extra);
+    const msg = Object.assign({ speakerId: this.id, team: this.agent.team, kind, x: me.x, y: me.y, time: t, phaseId: this.phaseId, volume: voixDe(me) }, extra);
     const r = extra && extra.replyTo ? comm.emitReponse(msg) : comm.emit(msg);
     if (r.accepted) this.dernierEmis = t;
     return r;
@@ -189,7 +192,7 @@ class ScrumMind {
     }
 
     if (demi) {
-      const pasPlus = t - this.dernierEmis >= 0.75;
+      const pasPlus = t - this.dernierEmis >= 0.75 / voixDe(me); // un joueur peu bavard enchaîne plus lentement
       const relais = relaisDuDemi(b, me);
       if (this.askDix === null && pasPlus && relais != null) {
         const r = this._emet(comm, me, t, 'SCRUM_OPTIONS_ASK', { toId: equipe + relais });

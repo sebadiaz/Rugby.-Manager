@@ -752,6 +752,7 @@ const { lirePorteur, lirePorteurParProjection, receveurPrefere } = require('./op
 const { LineoutMind } = require('./lineout-call.js');
 const { choixPenalite } = require('./penalty-choice.js');
 const { ScrumMind } = require('./scrum-call.js');
+const { voix } = require('./personality.js');
 
 // Condition de succès (faits désirés) de chaque but planifiable. Les autres
 // buts (DEFEND, COVER_BACKFIELD...) n'ont pas encore d'actions A16+ : le but est
@@ -1092,7 +1093,7 @@ class GoalBasedRugbyAgent {
     if (this.spoke.has(cle)) return null;
     const me = (this.agent.team === 'A' ? state.equipeA : state.equipeB).find((j) => j.numero === this.agent.numero);
     if (!me || me.auSol > 0) return null;
-    const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind, x: me.x, y: me.y, time: state.tempsMatch });
+    const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind, x: me.x, y: me.y, time: state.tempsMatch, volume: voix(me.car ? me.car.communication : null) });
     if (r.accepted) { this.spoke.add(cle); this._push('SPOKE', state.tempsMatch, { kind }); return kind; }
     return null;
   }
@@ -2546,6 +2547,7 @@ module.exports = { candidatsGardeRuck, individualPlacement, candidatPresse, cand
  * Les poids sont des hypothèses d'ingénierie, à calibrer (G36/G41).
  */
 'use strict';
+const { voix } = require('./personality.js');
 
 const LARGEUR = 70;
 const OPTIONS_SORTIE = Object.freeze(['LINEOUT_FRONT', 'LINEOUT_MIDDLE', 'LINEOUT_BACK', 'LINEOUT_WIDE']);
@@ -2638,7 +2640,7 @@ class LineoutMind {
       const du9 = h.from === this.agent.team + '9';
       if (this.agent.numero === 10 && h.kind === 'LINEOUT_ASK' && du9 && h.toId === this.id && !this.repondu.has(h.id) && comm && me) {
         const avis = avisDuDix(b);
-        const r = comm.emitReponse({ speakerId: this.id, team: this.agent.team, kind: avis, x: me.x, y: me.y, time: t, toId: h.from, replyTo: h.id });
+        const r = comm.emitReponse({ speakerId: this.id, team: this.agent.team, kind: avis, x: me.x, y: me.y, time: t, volume: voix(me.car ? me.car.communication : null), toId: h.from, replyTo: h.id });
         if (r.accepted) { this.repondu.add(h.id); out.push({ type: 'LINEOUT_ADVICE', avis, to: h.from }); }
       } else if (this.agent.numero === 9 && h.from === this.agent.team + '10' && h.replyTo && h.replyTo === this.question) {
         this.avis = h.kind;
@@ -2654,12 +2656,12 @@ class LineoutMind {
       const p = b.ball && b.ball.lastSeen;
       const pret = p && b.ball.state !== 'AIR' && Math.hypot(me.x - p.x, me.y - p.y) <= 18;
       if (pret && this.question === null) {
-        const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind: 'LINEOUT_ASK', x: me.x, y: me.y, time: t, toId: this.agent.team + '10' });
+        const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind: 'LINEOUT_ASK', x: me.x, y: me.y, time: t, volume: voix(me.car ? me.car.communication : null), toId: this.agent.team + '10' });
         if (r.accepted) { this.question = r.id; this.questionT = t; out.push({ type: 'LINEOUT_ASKED', to: this.agent.team + '10' }); }
       } else if (this.question !== null && (this.avis || t - this.questionT >= 3)) {
         // Le 9 tranche, avec ou sans avis (un 10 trop loin ne répond pas).
         const c = choixDuNeuf(b, this.avis, playbook, t);
-        const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind: c.appel, x: me.x, y: me.y, time: t });
+        const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind: c.appel, x: me.x, y: me.y, time: t, volume: voix(me.car ? me.car.communication : null) });
         if (r.accepted) {
           this.appel = c.appel;
           out.push({ type: 'LINEOUT_CALLED', appel: c.appel, avis: this.avis, maul: +c.maul.toFixed(2), sortie: +c.sortie.toFixed(2) });
@@ -2780,7 +2782,9 @@ class LocalCommunication {
   }
 
   emit({ speakerId, team, kind, x, y, time, available = true,
-         toId = null, replyTo = null, phaseId = null }) {
+         toId = null, replyTo = null, phaseId = null, volume = 1 }) {
+    validNumber(volume, 'volume');
+    if (volume <= 0 || volume > 1) throw new RangeError('volume hors ]0,1]');
     checkActor(speakerId, team, x, y, time);
     if (!Object.prototype.hasOwnProperty.call(CALLS, kind)) {
       throw new TypeError('appel inconnu : ' + kind);
@@ -2856,7 +2860,7 @@ class LocalCommunication {
     const id = 'CALL-' + (++this.sequence);
     const spec = CALLS[kind];
     this.messages.push({
-      id, speakerId, team, kind, x, y, toId, replyTo, phaseId, emittedAt: time,
+      id, speakerId, team, kind, x, y, toId, replyTo, phaseId, emittedAt: time, volume, // volume : voix du locuteur (portée = rayon × volume)
       expiresAt: time + spec.ttlSeconds, receivedBy: new Set(),
     });
     this.lastBySpeaker.set(speakerId, time);
@@ -2881,7 +2885,7 @@ class LocalCommunication {
           msg.receivedBy.has(listenerId)) continue;
       const spec = CALLS[msg.kind];
       const meters = distance(x, y, msg.x, msg.y);
-      if (meters > spec.radiusM * hearing) continue;
+      if (meters > spec.radiusM * msg.volume * hearing) continue;
       const arrival = msg.emittedAt + this.baseLatencySeconds +
         meters / this.soundSpeedMps;
       if (time + 1e-9 < arrival || time > msg.expiresAt + 1e-9) continue;
@@ -2891,7 +2895,7 @@ class LocalCommunication {
         toId: msg.toId, replyTo: msg.replyTo, phaseId: msg.phaseId,
         spokenAt: msg.emittedAt, heardAt: time,
         // Confiance de compréhension uniquement, ni ordre ni fait certain.
-        confidence: Math.max(0.1, Math.min(1, hearing * (1 - 0.55 * meters / spec.radiusM))),
+        confidence: Math.max(0.1, Math.min(1, hearing * (1 - 0.55 * meters / (spec.radiusM * msg.volume)))),
       }));
     }
     return result;
@@ -3633,7 +3637,16 @@ function ecoute(valeur) {
   return 1 - C_ECOUTE * Math.max(0, -ecart(valeur));
 }
 
-module.exports = { ecoute, C_ECOUTE, personnaliserProfil, FAMILLES_COURAGE, C_COURAGE, C_ESPRIT_EQUIPE, TRAITS, NEUTRE, K_MAX, C_MAX, POIDS_MIN, POIDS_MAX, AMPLITUDE_BRUIT_MAX, lireTraits, ecart, decalage, multiplicateur, ponderer, amplitudeBruit, bruit };
+// COMMUNICATION : la VOIX d'un joueur (pendant de l'écoute, qui vient de la concentration). Un joueur peu bavard parle moins fort
+// (sa portée de voix est `rayon × voix`) et, pour le demi à la mêlée, plus lentement (l'intervalle entre ses paroles est divisé par `voix` ; la touche et le jeu courant n'ont que la portée) : ses partenaires
+// l'entendent moins loin et plus tard, et tout ce qui s'organise autour de lui s'en ressent. À 50 ou plus la voix vaut 1
+// (comportement inchangé), elle descend jusqu'à 1 − C_VOIX pour un trait à 0. HYPOTHÈSE d'ingénierie à calibrer.
+const C_VOIX = 0.5;
+function voix(valeur) {
+  return 1 - C_VOIX * Math.max(0, -ecart(valeur));
+}
+
+module.exports = { voix, C_VOIX, ecoute, C_ECOUTE, personnaliserProfil, FAMILLES_COURAGE, C_COURAGE, C_ESPRIT_EQUIPE, TRAITS, NEUTRE, K_MAX, C_MAX, POIDS_MIN, POIDS_MAX, AMPLITUDE_BRUIT_MAX, lireTraits, ecart, decalage, multiplicateur, ponderer, amplitudeBruit, bruit };
 
   };
   defs["position-goals.js"] = function (module, exports, require) {
@@ -3994,7 +4007,10 @@ module.exports = { DT, vitesseMs, evaluerOptionsPorteur, evaluerCoupsDePied, eva
  */
 'use strict';
 
+const { voix } = require('./personality.js');
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// Voix du joueur, lue dans ses caractéristiques (communication) : portée et rythme de ses paroles.
+const voixDe = (me) => voix(me && me.car ? me.car.communication : null);
 
 // Les rôles du dialogue se LISENT dans la situation, pas dans le numéro du maillot :
 //  - le « demi » est le joueur libre (hors du bloc) le plus proche de la base de la mêlée, tel que je le vois et que je me vois ;
@@ -4115,7 +4131,7 @@ class ScrumMind {
   receveurMoteur() { return this.demandeMoteur() === 'PASSE' ? this.receveur : null; }
 
   _emet(comm, me, t, kind, extra) {
-    const msg = Object.assign({ speakerId: this.id, team: this.agent.team, kind, x: me.x, y: me.y, time: t, phaseId: this.phaseId }, extra);
+    const msg = Object.assign({ speakerId: this.id, team: this.agent.team, kind, x: me.x, y: me.y, time: t, phaseId: this.phaseId, volume: voixDe(me) }, extra);
     const r = extra && extra.replyTo ? comm.emitReponse(msg) : comm.emit(msg);
     if (r.accepted) this.dernierEmis = t;
     return r;
@@ -4170,7 +4186,7 @@ class ScrumMind {
     }
 
     if (demi) {
-      const pasPlus = t - this.dernierEmis >= 0.75;
+      const pasPlus = t - this.dernierEmis >= 0.75 / voixDe(me); // un joueur peu bavard enchaîne plus lentement
       const relais = relaisDuDemi(b, me);
       if (this.askDix === null && pasPlus && relais != null) {
         const r = this._emet(comm, me, t, 'SCRUM_OPTIONS_ASK', { toId: equipe + relais });

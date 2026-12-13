@@ -130,10 +130,10 @@ test('le 8 ne part que sur l\'appel de CELUI qui l\'a interrogé (pas sur un ord
   assert.ok(pas(102.6).some((e) => e.type === 'SCRUM_BREAK_HEARD'), 'l\'appel de celui qui m\'a interrogé est entendu');
 });
 // Dialogue complet entre les trois esprits, à travers le vrai transport de voix.
-function jouerDialogue({ qualite = 'DOMINANT', puissance8 = 90, largeOuvert = false } = {}) {
+function jouerDialogue({ qualite = 'DOMINANT', puissance8 = 90, largeOuvert = false, communication9 } = {}) {
   const comm = new LocalCommunication();
   const pos = { A9: { x: 48, y: 36 }, A10: { x: 42, y: 45 }, A8: { x: 51, y: 35 } };
-  const joueurs = { A9: { numero: 9, auSol: 0, puissance: 40, x: 48, y: 36 }, A10: { numero: 10, auSol: 0, puissance: 40, x: 42, y: 45 },
+  const joueurs = { A9: { numero: 9, auSol: 0, puissance: 40, x: 48, y: 36, car: communication9 == null ? undefined : { communication: communication9 } }, A10: { numero: 10, auSol: 0, puissance: 40, x: 42, y: 45 },
     A8: { numero: 8, auSol: 0, puissance: puissance8, x: 51, y: 35, sensAttaque: 1, car: { passeApresContact: 40 } } };
   const esprits = Object.fromEntries(Object.keys(pos).map((id) => [id, new ScrumMind({ team: 'A', numero: +id.slice(1) })]));
   const heard = Object.fromEntries(Object.keys(pos).map((id) => [id, []]));
@@ -154,6 +154,14 @@ function jouerDialogue({ qualite = 'DOMINANT', puissance8 = 90, largeOuvert = fa
   }
   return { ev, esprits };
 }
+
+test('un demi peu bavard (caractéristique communication) enchaîne plus lentement : la mêlée s\'organise plus tard autour de lui', () => {
+  const tAppel = (c) => { const { ev } = jouerDialogue({ communication9: c }); const e = ev.find((x) => x.type === 'SCRUM_CALLED'); return e ? e.t : Infinity; };
+  const normal = tAppel(70), muet = tAppel(0);
+  assert.ok(Number.isFinite(normal), 'le demi bavard appelle');
+  assert.ok(muet > normal + 0.5, `le demi peu bavard appelle plus tard (${muet} s contre ${normal} s)`);
+  assert.strictEqual(tAppel(50), normal, 'à 50 ou plus la voix est inchangée');
+});
 
 test('dialogue : le 9 questionne le 10 puis le 8, tranche ; le 8 annonce « j\'y vais » AVANT de partir ; le 9 accuse et se retire', () => {
   const { ev, esprits } = jouerDialogue();

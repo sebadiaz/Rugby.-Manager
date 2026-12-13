@@ -42,7 +42,7 @@
 | `resilience` | vitesse de retour à la normale après une erreur ou un essai encaissé | décroissance de l'état `confianceSoi` |
 | `regularite` | écart de forme d'un match à l'autre (le même joueur n'est pas identique chaque semaine) | tirage au début du match, avec la graine |
 | `espritEquipe` | accepte les tâches ingrates : déblayage, course leurre, soutien profond | poids des buts `SUPPORT_CARRIER`, `CROSS_RUN`, leurre (`profilePour`) |
-| `leadership` / `communication` | parle plus, plus tôt, plus fort ; son appel pèse davantage chez ceux qui l'entendent | `LocalCommunication`, `maybeSpeak` (portée et fréquence) |
+| `leadership` / `communication` | **`communication` (13 déc. 2026, `voix()`)** : peu bavard = parle moins fort (portée × voix, de 1 à 0,5) et, pour le demi à la mêlée, plus lentement ; à 50 ou plus, inchangé (sens unique comme l'écoute). Rien de plus pour un grand bavard à ce jour. `leadership` : son appel pèse davantage chez ceux qui l'entendent (à faire) | `LocalCommunication` (`volume`), `scrum-call.js`, `lineout-call.js`, `maybeSpeak` |
 | `constance` (ou `experience`) | s'accroche à son plan ou en change vite | `GoalSelector.margin` et `minCommit` |
 
 Les poids de poste de `profilePour(numero, extra)` (`engine/ai/goals.js`) **restent** : ce sont des préférences de départ

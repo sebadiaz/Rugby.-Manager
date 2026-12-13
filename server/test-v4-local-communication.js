@@ -353,6 +353,14 @@ test('le signal de départ du 8 exige une phase actuelle',()=>{
     {toId:'A9'})),/phaseId obligatoire/);
 });
 
+test('la voix (volume) réduit la portée : un joueur peu bavard est entendu moins loin que celui qui parle fort',()=>{
+  const com=new LocalCommunication({cooldownSeconds:0});
+  com.emit({...speaker('A9','SCRUM_NEAR',50,35,1,{phaseId:'S1'}),volume:0.5});
+  com.emit({...speaker('A10','SCRUM_NEAR',50,35,1,{phaseId:'S1'}),volume:1});
+  const a=com.hear(actor('A12',50,35+16,1.5,{phaseId:'S1'})); // 16 m : portée 24 m × 0,5 = 12 m, contre 24 m
+  assert.deepStrictEqual(a.map(x=>x.from),['A10']);
+  assert.throws(()=>com.emit({...speaker('A9','SCRUM_NEAR',50,35,3,{phaseId:'S1'}),volume:0}),/volume/);
+});
 test('le 8 doit prévenir un partenaire nommé (celui qui l\'a appelé), pas crier pour tout le monde',()=>{
   const com=new LocalCommunication({cooldownSeconds:0});
   assert.throws(()=>com.emit(speaker('A8','SCRUM_8_GOING',50,35,0,

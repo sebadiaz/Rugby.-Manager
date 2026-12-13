@@ -107,4 +107,13 @@ function ecoute(valeur) {
   return 1 - C_ECOUTE * Math.max(0, -ecart(valeur));
 }
 
-module.exports = { ecoute, C_ECOUTE, personnaliserProfil, FAMILLES_COURAGE, C_COURAGE, C_ESPRIT_EQUIPE, TRAITS, NEUTRE, K_MAX, C_MAX, POIDS_MIN, POIDS_MAX, AMPLITUDE_BRUIT_MAX, lireTraits, ecart, decalage, multiplicateur, ponderer, amplitudeBruit, bruit };
+// COMMUNICATION : la VOIX d'un joueur (pendant de l'écoute, qui vient de la concentration). Un joueur peu bavard parle moins fort
+// (sa portée de voix est `rayon × voix`) et, pour le demi à la mêlée, plus lentement (l'intervalle entre ses paroles est divisé par `voix` ; la touche et le jeu courant n'ont que la portée) : ses partenaires
+// l'entendent moins loin et plus tard, et tout ce qui s'organise autour de lui s'en ressent. À 50 ou plus la voix vaut 1
+// (comportement inchangé), elle descend jusqu'à 1 − C_VOIX pour un trait à 0. HYPOTHÈSE d'ingénierie à calibrer.
+const C_VOIX = 0.5;
+function voix(valeur) {
+  return 1 - C_VOIX * Math.max(0, -ecart(valeur));
+}
+
+module.exports = { voix, C_VOIX, ecoute, C_ECOUTE, personnaliserProfil, FAMILLES_COURAGE, C_COURAGE, C_ESPRIT_EQUIPE, TRAITS, NEUTRE, K_MAX, C_MAX, POIDS_MIN, POIDS_MAX, AMPLITUDE_BRUIT_MAX, lireTraits, ecart, decalage, multiplicateur, ponderer, amplitudeBruit, bruit };

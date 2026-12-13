@@ -104,7 +104,9 @@ class LocalCommunication {
   }
 
   emit({ speakerId, team, kind, x, y, time, available = true,
-         toId = null, replyTo = null, phaseId = null }) {
+         toId = null, replyTo = null, phaseId = null, volume = 1 }) {
+    validNumber(volume, 'volume');
+    if (volume <= 0 || volume > 1) throw new RangeError('volume hors ]0,1]');
     checkActor(speakerId, team, x, y, time);
     if (!Object.prototype.hasOwnProperty.call(CALLS, kind)) {
       throw new TypeError('appel inconnu : ' + kind);
@@ -180,7 +182,7 @@ class LocalCommunication {
     const id = 'CALL-' + (++this.sequence);
     const spec = CALLS[kind];
     this.messages.push({
-      id, speakerId, team, kind, x, y, toId, replyTo, phaseId, emittedAt: time,
+      id, speakerId, team, kind, x, y, toId, replyTo, phaseId, emittedAt: time, volume, // volume : voix du locuteur (portée = rayon × volume)
       expiresAt: time + spec.ttlSeconds, receivedBy: new Set(),
     });
     this.lastBySpeaker.set(speakerId, time);
@@ -205,7 +207,7 @@ class LocalCommunication {
           msg.receivedBy.has(listenerId)) continue;
       const spec = CALLS[msg.kind];
       const meters = distance(x, y, msg.x, msg.y);
-      if (meters > spec.radiusM * hearing) continue;
+      if (meters > spec.radiusM * msg.volume * hearing) continue;
       const arrival = msg.emittedAt + this.baseLatencySeconds +
         meters / this.soundSpeedMps;
       if (time + 1e-9 < arrival || time > msg.expiresAt + 1e-9) continue;
@@ -215,7 +217,7 @@ class LocalCommunication {
         toId: msg.toId, replyTo: msg.replyTo, phaseId: msg.phaseId,
         spokenAt: msg.emittedAt, heardAt: time,
         // Confiance de compréhension uniquement, ni ordre ni fait certain.
-        confidence: Math.max(0.1, Math.min(1, hearing * (1 - 0.55 * meters / spec.radiusM))),
+        confidence: Math.max(0.1, Math.min(1, hearing * (1 - 0.55 * meters / (spec.radiusM * msg.volume)))),
       }));
     }
     return result;

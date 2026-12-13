@@ -46,7 +46,10 @@ for (const seed of [1, 2, 3, 4]) {
         && !m.events.some((e) => !vus.has(e.id) && /^PENALITE/.test(e.type));
       if (avant === 'RUCK' && m.phase === 'PORTE' && m.porteur && sortieReelle) {
         obs.sorties++;
-        if (liesAvant.has(m.porteur)) obs.sortiesParLie++;
+        // Contre-ruck réussi (loi 15) : les défenseurs liés ont repoussé le ballon, le ruck est FINI et celui qui le ramasse de leur
+        // côté n'est plus lié à rien : ce n'est pas un joueur lié qui sort le ballon d'un ruck vivant. Compté à part, pour rester visible.
+        const parContreRuck = m.events.some((e) => !vus.has(e.id) && e.type === 'TURNOVER' && /Contre-ruck/.test(e.message || ''));
+        if (liesAvant.has(m.porteur)) { if (parContreRuck) obs.sortiesContreRuck = (obs.sortiesContreRuck || 0) + 1; else obs.sortiesParLie++; }
       }
     }
   }

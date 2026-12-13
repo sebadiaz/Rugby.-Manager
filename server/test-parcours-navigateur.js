@@ -94,7 +94,7 @@ function optionsLancement() {
   const browser = await chromium.launch(optionsLancement());
   // Le parcours teste le mode Club, pas l'IA : le mode agents (GOAP, défaut du jeu) met ~2 min à générer un match, donc on force
   // l'ancien moteur (rapide) dans chaque contexte de ce parcours. Le mode agents est couvert par les tests V4.
-  const initLegacy = () => { try { localStorage.setItem('rugbyManager.aiMode', 'LEGACY'); } catch (e) { /* stockage indisponible */ } };
+  const initLegacy = () => { try { localStorage.setItem('rugbyManager.aiModeTest', 'LEGACY'); } catch (e) { /* stockage indisponible */ } };
   const newContextOrig = browser.newContext.bind(browser);
   browser.newContext = async (...a) => { const c = await newContextOrig(...a); await c.addInitScript(initLegacy); return c; };
   const newPageOrig = browser.newPage.bind(browser);

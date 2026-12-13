@@ -14,6 +14,7 @@
  * Les poids sont des hypothèses d'ingénierie, à calibrer (G36/G41).
  */
 'use strict';
+const { voix } = require('./personality.js');
 
 const LARGEUR = 70;
 const OPTIONS_SORTIE = Object.freeze(['LINEOUT_FRONT', 'LINEOUT_MIDDLE', 'LINEOUT_BACK', 'LINEOUT_WIDE']);
@@ -106,7 +107,7 @@ class LineoutMind {
       const du9 = h.from === this.agent.team + '9';
       if (this.agent.numero === 10 && h.kind === 'LINEOUT_ASK' && du9 && h.toId === this.id && !this.repondu.has(h.id) && comm && me) {
         const avis = avisDuDix(b);
-        const r = comm.emitReponse({ speakerId: this.id, team: this.agent.team, kind: avis, x: me.x, y: me.y, time: t, toId: h.from, replyTo: h.id });
+        const r = comm.emitReponse({ speakerId: this.id, team: this.agent.team, kind: avis, x: me.x, y: me.y, time: t, volume: voix(me.car ? me.car.communication : null), toId: h.from, replyTo: h.id });
         if (r.accepted) { this.repondu.add(h.id); out.push({ type: 'LINEOUT_ADVICE', avis, to: h.from }); }
       } else if (this.agent.numero === 9 && h.from === this.agent.team + '10' && h.replyTo && h.replyTo === this.question) {
         this.avis = h.kind;
@@ -122,12 +123,12 @@ class LineoutMind {
       const p = b.ball && b.ball.lastSeen;
       const pret = p && b.ball.state !== 'AIR' && Math.hypot(me.x - p.x, me.y - p.y) <= 18;
       if (pret && this.question === null) {
-        const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind: 'LINEOUT_ASK', x: me.x, y: me.y, time: t, toId: this.agent.team + '10' });
+        const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind: 'LINEOUT_ASK', x: me.x, y: me.y, time: t, volume: voix(me.car ? me.car.communication : null), toId: this.agent.team + '10' });
         if (r.accepted) { this.question = r.id; this.questionT = t; out.push({ type: 'LINEOUT_ASKED', to: this.agent.team + '10' }); }
       } else if (this.question !== null && (this.avis || t - this.questionT >= 3)) {
         // Le 9 tranche, avec ou sans avis (un 10 trop loin ne répond pas).
         const c = choixDuNeuf(b, this.avis, playbook, t);
-        const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind: c.appel, x: me.x, y: me.y, time: t });
+        const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind: c.appel, x: me.x, y: me.y, time: t, volume: voix(me.car ? me.car.communication : null) });
         if (r.accepted) {
           this.appel = c.appel;
           out.push({ type: 'LINEOUT_CALLED', appel: c.appel, avis: this.avis, maul: +c.maul.toFixed(2), sortie: +c.sortie.toFixed(2) });
