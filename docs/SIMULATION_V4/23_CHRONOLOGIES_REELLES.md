@@ -206,3 +206,39 @@ node server/chronologies/bilan-touches.js < traces.jsonl
 ```
 
 Le relevé sépare attribution, remise rapide, incrément du compteur lineouts et événement TOUCHE_LANCER. Les six dernières colonnes répartissent uniquement les incréments. Une sortie directe est détectée en vol, un rebond pendant la course au ballon au sol. Les 50:22 et plaquages en touche sont isolés grâce au journal. Le champ type de chaque trace conserve la nature du ballon en vol, y compris les ballons échappés. Le contrôle échoue si le total ne correspond pas au compteur des deux camps.
+
+## Profils individuels sur 242 matchs
+
+Dans le laboratoire, « Profils observés » relie une fiche à ses scènes. Le sélecteur « Une scène par joueur » donne accès à 616 joueurs. Le catalogue général, les paires et ces exemples représentent ensemble 2 625 points de départ distincts. Ces exemples privilégient les porteurs et les suites renseignées. Les statistiques sont calculées sur les 242 XML entiers, sans se limiter aux scènes choisies.
+
+Le regroupement par identifiant PLID puis PosID donne **682 joueurs et 1 395 fiches joueur–poste**. Les homonymes restent distincts et les changements de club sont conservés. Le numéro de maillot sert au placement. Le poste déclaré dans la feuille sert à la comparaison, même si le joueur change de rôle en cours de jeu. Les codes 16 à 23 sont présentés séparément. Cinq fiches contiennent des actions sans minutes positives, avec des taux par 80 minutes indisponibles.
+
+### Attribuer une décision
+
+Le code collectif du ruck ne désigne pas le 9. On part des rucks gagnés (23, résultat 401), puis on cherche le premier geste 1, 3 ou 4 en ordre du flux. Le camp, la période, le SetNum et la séquence doivent rester identiques. Seuls les codes 2 et 12 du même camp peuvent s’intercaler. On vérifie le PLID et le club du participant avant d’attribuer ce geste. Il peut s’agir d’un autre joueur que le demi de mêlée. Une course identifiée après ruck ne prouve pas un départ au ras.
+
+**41 797 gestes attribués** dont 41 794 avec une abscisse du ruck dans [0,100]. Les quatre bandes utilisent la coordonnée source. Les autres au poste sont tous les autres PLID au même PosID, pondérés par leurs occasions. L’abscisse n’est pas transformée en distance à sa propre ligne faute de validation de l’orientation de chaque rencontre.
+
+| Exemple à rejouer | Passes après ruck, x 23–50 | Pieds | Courses | Part au pied | Autres 9 au pied |
+|---|---:|---:|---:|---:|---:|
+| [Faf de Klerk](../situations/index.html?scene=118014-14423024&joueur=A9) | 326 | 118 | 14 | 25,8 % | 20,2 % |
+| [Nic White](../situations/index.html?scene=118011-14394694&joueur=A9) | 378 | 121 | 8 | 23,9 % | 20,2 % |
+| [Willi Heinz](../situations/index.html?scene=118011-14394852&joueur=A9) | 391 | 85 | 4 | 17,7 % | 20,6 % |
+| [Danny Care](../situations/index.html?scene=118015-14420495&joueur=A9) | 453 | 99 | 10 | 17,6 % | 20,6 % |
+
+Les liens montrent une scène du joueur, toutes zones confondues. Pour retrouver les chiffres du tableau, sélectionner 23-50 dans la fiche. Le taux de pieds après ruck inclut le premier geste de code 4. Le volume de pieds de jeu par 80 minutes et les types de pieds utilisent les qualifiants 185 et 186. Les plaquages (2) et manqués (12) peuvent se recouvrir. Ils restent séparés. Les taux décrivent l’utilisation du joueur dans son équipe, avec les adversaires et le contexte de ces saisons. Ils ne mesurent directement ni son agilité ni sa personnalité. Le profil ne pilote pas le moteur et le rejeu ne lit pas la suite pour décider.
+
+### Reconstruction
+
+Depuis la racine, écrire dans un répertoire vide et conserver les fichiers JS ensemble dans docs/situations pour le navigateur. Les anciens JSONL sans acteur restent lisibles. Régénérer le fichier pour accéder aux noms.
+
+```sh
+mkdir export
+python3 server/chronologies/profils.py dossier_XML export/profils.js export/zones.js
+python3 server/chronologies/situations.py dossier_XML export/catalogue.js
+python3 server/chronologies/situations.py dossier_XML export/complet.jsonl --toutes
+python3 server/chronologies/duos.py export/complet.jsonl export
+python3 server/chronologies/exemples.py export/complet.jsonl export/exemples.js
+python3 server/chronologies/test_profils.py
+node server/test-profils-reels.js
+```

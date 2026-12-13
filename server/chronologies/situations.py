@@ -1,5 +1,9 @@
 """Extraction de scènes dérivées, sans copie des XML. Python 3.9+."""
 import argparse
+if __package__:
+    from .profils import joueur, sortie
+else:
+    from profils import joueur, sortie
 from collections import Counter
 import json
 from pathlib import Path
@@ -90,6 +94,7 @@ def contexte_touche(lignes, i, jouables):
 def extraire(fichier):
     root = ElementTree.parse(fichier)
     match = root.find('.//FixData/Data').attrib
+    effectif = {p.get('PLID'): p.attrib for p in root.iter('Player')}
     joueurs = {p.get('PLID'): int(p.get('ShirtNo')) for p in root.iter('Player')}
     lignes = [e.attrib for e in root.iter('ActionRow')]
     pieds = {}
@@ -129,6 +134,10 @@ def extraire(fichier):
         scene = dict(id=e['FXID'] + '-' + e['ID'], date=match['FxDate'], equipes=equipes,
                    phase=PHASES[code], periode=int(e['period']), t=t, x=x, y=y,
                    porteur=numero if code in (1, 4) else None, observation=label, suite=suite)
+        j = sortie(lignes, i) if code == 23 else i if code in (1, 4, 6) else None
+        acteur = joueur(lignes[j], effectif) if j is not None else None
+        if acteur:
+            scene['acteur'] = acteur
         if code == 4:
             pieds[e['ID']] = scene
         if code == 6:

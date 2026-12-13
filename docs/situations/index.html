@@ -13,6 +13,7 @@ canvas{display:block;width:100%;margin:auto;max-height:62vh;object-fit:contain}#
 #curseur{accent-color:#7ee4bc;border:0;padding:0;min-height:24px}.deux{display:grid;grid-template-columns:1fr 1fr;gap:14px}.deux section{margin:0}
 ol{padding:0;list-style:none;margin:0;max-height:230px;overflow:auto}li{padding:6px 0;border-bottom:1px solid #284751}b{color:#8cdfff}strong{color:#ffb996}
 @media(max-width:640px){main{padding:10px}.deux{grid-template-columns:1fr}section{padding:10px}button{flex:auto}}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:8px 4px;border-bottom:1px solid #284751}th:first-child,td:first-child{text-align:left}td:nth-child(2){color:#8af0bf}#mesures{overflow:auto}#mesures table{min-width:440px}
 </style>
 <main>
 <nav><a href="../index.html">← Rugby Manager</a><span id="nombre"></span></nav>
@@ -27,6 +28,7 @@ ol{padding:0;list-style:none;margin:0;max-height:230px;overflow:auto}li{padding:
 <div class="ligne">
 <label id="duos" hidden>Départ du rejeu<select id="depart">
 <option value="toutes">Catalogue général</option>
+<option id="parJoueur" value="joueurs">Une scène par joueur</option>
 <option value="avant">Pied adverse avant la touche</option>
 <option value="apres">Touche après ce pied</option>
 </select></label>
@@ -62,6 +64,20 @@ ol{padding:0;list-style:none;margin:0;max-height:230px;overflow:auto}li{padding:
 </div>
 <p id="ecart"></p>
 </section>
+<section>
+<h2>Profils observés · 2017–2019</h2>
+<p id="identite"></p>
+<div class="ligne">
+<label class="large">Joueur et poste déclaré<select id="fiche"></select></label>
+<label class="large">Rejouer une scène associée<select id="exemples"></select></label>
+</div>
+<p id="volume"></p>
+<label>Zone du ruck · trois premières lignes<select id="zone"><option value="">Tout le terrain</option>
+<option>0-22</option><option>23-50</option><option>51-77</option><option>78-100</option></select></label>
+<div id="mesures"><table><thead><tr><th>Indicateur</th><th>Joueur</th><th>Actions / base</th><th>Autres au poste</th></tr></thead><tbody id="valeurs"></tbody></table></div>
+<p>Après ruck, on compte le premier geste identifié du joueur. Les autres au poste sont regroupés par nombre d’actions ou de minutes. Les petits échantillons sont fragiles. Les codes 2 et 12 peuvent se recouper et sont comptés séparément. Les codes 16 à 23 correspondent à des remplaçants sans poste précis.</p>
+<p>La fiche décrit le match réel et les autres apparitions au même poste. Elle ne modifie pas les agents.</p>
+</section>
 <section><details><summary>Sources et catalogue complet</summary>
 <p>Opta SuperScout, rugby anglais 2017–2019. Une scène par rencontre, sélection diversifiée. Score, fatigue, annonces et trajectoires historiques ne sont pas reconstruits. Les horloges de la scène et du match sont distinctes.</p>
 <p>Pour explorer toutes les occurrences, ouvre le fichier JSONL produit par situations.py avec l’option --toutes. Lecture locale uniquement.</p>
@@ -71,5 +87,6 @@ ol{padding:0;list-style:none;margin:0;max-height:230px;overflow:auto}li{padding:
 <script src="../rugby-engine.js"></script><script src="../rugby-ai.js"></script>
 <script src="scenario-harness.js"></script><script src="rejouer.js"></script>
 <script src="duos-2017.js"></script><script src="duos-2018.js"></script>
+<script src="exemples.js"></script><script src="profils.js"></script><script src="zones.js"></script><script src="comportements.js"></script>
 <script src="catalogue.js"></script><script src="interface.js"></script>
 </html>

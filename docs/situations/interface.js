@@ -153,6 +153,42 @@
     afficher();
   }
 
+  const profils = window.profilsRugby;
+  const fiches = Object.keys(profils).sort((a,b) => profils[a].nom.localeCompare(profils[b].nom,'fr')
+    || (profils[b].minutes || 0) - (profils[a].minutes || 0));
+  ui('fiche').replaceChildren(...fiches.map(k => new Option(profils[k].nom + ' · n° ' + k.split('-')[1],k)));
+  let exemples;
+  const format = v => v.toLocaleString('fr-FR',{maximumFractionDigits:1});
+  function afficherProfil(cle) {
+    const {fiche,id,poste,lignes} = comparerProfil(profils,cle,window.sortiesRuck[ui('zone').value]);
+    ui('fiche').value = cle;
+    ui('volume').textContent = fiche.nom + ' · ' + fiche.clubs.join(' / ') + ' · ' + (fiche.matchs || 0) +
+      ' matchs avec temps positif · ' + (fiche.minutes || 0) + ' min · poste ' + poste + ' · PLID ' + id;
+    ui('valeurs').replaceChildren(...lignes.map(({label,unite,joueur,poste}) => {
+      const ligne = document.createElement('tr');
+      const taux = v => v.valeur == null ? '—' : format(v.valeur) + unite;
+      const brut = joueur.n ? joueur.compte + ' / ' + joueur.n : '—';
+      ligne.replaceChildren(...[label,taux(joueur),brut,taux(poste)].map(texte => {
+        const td = document.createElement('td');
+        td.textContent = texte;
+        return td;
+      }));
+      return ligne;
+    }));
+    const cas = exemples.get(cle) || [];
+    ui('exemples').replaceChildren(new Option(cas.length ? cas.length + ' scènes disponibles' : 'Aucune scène dans ce catalogue',''),
+      ...cas.map(({s},i) => new Option(s.date + ' · ' + s.equipes.join(' / ') + ' · ' + chrono(s.t) + ' · ' + s.observation,i)));
+    ui('exemples').disabled = !cas.length;
+  }
+  ui('zone').onchange = ui('fiche').onchange = () => afficherProfil(ui('fiche').value);
+  ui('exemples').onchange = () => {
+    if (ui('exemples').value === '') return;
+    const {mode,scene} = exemples.get(ui('fiche').value)[Number(ui('exemples').value)];
+    ui('depart').value = mode;
+    changerDepart(scene);
+    ui('terrain').scrollIntoView({block:'center'});
+  };
+
   function repartir() {
     curseur = 0;
     pause();
@@ -162,6 +198,10 @@
       ? 'Pied de ' + scene.avant.equipes[0] + ' à ' + chrono(scene.avant.t) + ' · lancer de ' +
         scene.equipes[0] + ' à ' + chrono(scene.t) + ' · deux départs indépendants'
       : scene.contexte || '';
+    const nom = Object.hasOwn(profils,s.acteur) && profils[s.acteur].nom;
+    ui('identite').textContent = nom ? (s.phase === 'RUCK' ? 'Premier geste après le ruck · ' : 'Action réelle · ') + nom
+      : 'Joueur non identifié sur cette scène. Fiche libre ci-dessous.';
+    if (nom) afficherProfil(s.acteur);
     const duree = Number(ui('duree').value) || (['MELEE','TOUCHE'].includes(s.phase) ? 75 : 20);
     fin = duree * 10;
     const variante = ui('variante');
@@ -179,7 +219,7 @@
     ui('b').textContent = 'B · ' + s.equipes[1];
     ui('source').textContent = s.date + ' · période ' + s.periode + ' · ' + chrono(s.t)
       + ' · coordonnées source (' + s.x + ', ' + s.y + ') · réf. ' + s.id;
-    ui('fait').textContent = s.observation + (s.porteur ? ' · n° ' + s.porteur : '');
+    ui('fait').textContent = (nom ? nom + ' · ' : '') + s.observation + (s.porteur ? ' · n° ' + s.porteur : '');
     liste('suite',s.suite.map(([t,c,a]) => '+' + t + ' s · ' + c + ' · ' + a));
     afficher();
   }
@@ -198,19 +238,24 @@
     repartir();
   }
 
+  function catalogueActif() {
+    if (ui('depart').value === 'joueurs') return window.exemplesJoueurs;
+    return ui('depart').value === 'toutes' ? corpus : duos;
+  }
+
   function depart(s) {
     return ui('depart').value === 'avant' ? s.avant : s;
   }
 
   function filtrer(courante) {
-    const source = ui('depart').value === 'toutes' ? corpus : duos;
+    const source = catalogueActif();
     const type = ui('type').value;
     selection = source.filter(s => !type || depart(s).observation === type);
     choisir(Math.max(0, selection.findIndex(s => s.id === courante?.id)));
   }
 
   function changerDepart(courante) {
-    const source = ui('depart').value === 'toutes' ? corpus : duos;
+    const source = catalogueActif();
     const types = [...new Set(source.map(s => depart(s).observation))].sort((a,b) => a.localeCompare(b,'fr'));
     ui('type').replaceChildren(new Option('Toutes les situations',''), ...types.map(t => new Option(t,t)));
     ui('type').value = '';
@@ -220,6 +265,24 @@
   function charger(scenes, couples = scenes.filter(s => s.avant)) {
     corpus = scenes;
     duos = couples;
+    exemples = new Map();
+    const vus = new Set();
+    function ajouter(scene,mode,s) {
+      if (!s.acteur || vus.has(s.id)) return;
+      vus.add(s.id);
+      if (!exemples.has(s.acteur)) exemples.set(s.acteur,[]);
+      exemples.get(s.acteur).push({scene,mode,s});
+    }
+    for (const scene of duos) {
+      ajouter(scene,'avant',scene.avant);
+      ajouter(scene,'apres',scene);
+    }
+    for (const scene of corpus) ajouter(scene,'toutes',scene);
+    ui('parJoueur').disabled = corpus !== window.scenesReelles;
+    if (!ui('parJoueur').disabled) {
+      for (const scene of window.exemplesJoueurs) ajouter(scene,'joueurs',scene);
+    }
+    afficherProfil(ui('fiche').value || fiches[0]);
     ui('depart').value = 'toutes';
     ui('duos').hidden = !duos.length;
     changerDepart();
@@ -257,6 +320,7 @@
         if (a) verifier(a);
       }
       function verifier(s) {
+        if (s.acteur !== undefined && (typeof s.acteur !== 'string' || !/^\d+-\d+$/.test(s.acteur))) throw Error();
         if (!['RUCK','MELEE','TOUCHE','MAUL','PORTE'].includes(s.phase) ||
             !Number.isInteger(s.x) || s.x < 1 || s.x > 99 || !Number.isInteger(s.y) || s.y < 0 || s.y > 68 ||
             ![s.observation,s.id,s.date].every(v => typeof v === 'string') || !Number.isInteger(s.t) ||
@@ -274,13 +338,18 @@
   const params = new URLSearchParams(location.search);
   const scene = corpus.findIndex(s => s.id === params.get('scene'));
   const paire = duos.find(s => s.avant.id === params.get('scene') || s.id === params.get('scene'));
-  if (scene >= 0 || paire) {
+  const exemple = window.exemplesJoueurs.find(s => s.id === params.get('scene'));
+  if (scene >= 0 || paire || exemple) {
     if (joueurs.includes(params.get('joueur'))) ui('joueur').value = params.get('joueur');
     const graine = Number(params.get('graine'));
     if (Number.isInteger(graine) && graine > 0 && graine <= 999999) ui('seed').value = graine;
     if (paire) {
       ui('depart').value = paire.avant.id === params.get('scene') ? 'avant' : 'apres';
       changerDepart(paire);
-    } else choisir(scene);
+    } else if (scene >= 0) choisir(scene);
+    else {
+      ui('depart').value = 'joueurs';
+      changerDepart(exemple);
+    }
   }
 })();
