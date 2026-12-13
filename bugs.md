@@ -4,6 +4,12 @@ Audit initial du **23 octobre 2026**. Sources examinées sur `main` au commit `4
 
 Ce fichier donne une liste opérationnelle à partir du code, de reproductions isolées, de simulations et d'un parcours de la démo. Il complète [TODO_AUDIT.md](TODO_AUDIT.md), qui conserve les preuves et l'historique détaillés, et [ROADMAP_FOOTBALL_MANAGER.md](ROADMAP_FOOTBALL_MANAGER.md), qui suit la profondeur de gestion. Ne pas supprimer leurs historiques, recréer une fonction déjà livrée ou interpréter une ancienne mesure comme l'état actuel.
 
+## Banc de phases isolées du 13 décembre 2026
+
+Neuf nouveaux cas testent le maul, l’avantage, l’enchaînement essai–transformation et le coup d’envoi. Ils complètent les scènes déjà présentes (ruck, mêlée, touche, réception au pied). Commande : `node server/v4/banc-scenes.js --phase MAUL`, ou un identifiant exact. [Guide et limites des preuves](docs/replays/labo-situations/PHASES.md).
+
+Aucune correction moteur ici. Priorité suivante côté maul : opposer deux scènes non injectées (pack qui avance / défense qui bloque) et enregistrer qui demande effectivement la sortie, qui joue le ballon et quand. Le test actuel d’arbitrage à l’arrêt ne démontre pas cette décision d’agent.
+
 ## Constat d'arbitrage du 5 décembre 2026 — décisions de porteur encore prises par le moteur
 
 ### [x] FUNC-RM-032 — Sans intention `jeu` de l'agent, le porteur GOAP retombe dans l'arbre de décision LEGACY — P1

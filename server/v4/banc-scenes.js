@@ -11,7 +11,7 @@
 //   GOAP     — pilote et moteur réels ; on instrumente SANS modifier le comportement (enveloppes en lecture) : ce que
 //              l'agent a perçu au moment de décider, ses buts candidats et leurs priorités, le but retenu, l'action,
 //              l'intention, l'acceptation ou le refus par le moteur et l'effet.
-//   SEQUENCE — (lot suivant) de la base du ruck à la première action exécutée du relayeur, autres agents actifs.
+//   SEQUENCE — plusieurs actions/phases enchaînées par le moteur, autres agents actifs.
 //
 // MIROIR : chaque scène se joue dans les deux sens (A attaque, puis B attaque). La scène B est la rotation de 180°
 // de la scène A (x -> 100 - x, y -> 70 - y) et chaque joueur y reçoit les MÊMES caractéristiques que son homologue de
@@ -25,7 +25,7 @@
 //   node server/v4/banc-scenes.js                 tous les cas
 //   node server/v4/banc-scenes.js GRATTAGE-LOIN   un cas (identifiant exact)
 //   node server/v4/banc-scenes.js --liste         liste des cas
-//   options : --graines 3,5,7   --sortie <dossier des traces JSONL>   --trace (écrit aussi les traces des cas verts)
+//   options : --phase MAUL   --graines 3,5,7   --sortie <dossier des traces JSONL>   --trace (écrit aussi les traces des cas verts)
 'use strict';
 
 const fs = require('fs');
@@ -889,6 +889,8 @@ const CAS = [
     verifier: (r) => [[r.a === r.b, `${r.a} dans ce sens, ${r.b} dans l'autre`]] },
 ];
 
+CAS.push(...require('./scenes-phases.js')({ construire, espionnerMethode }));
+
 // ---------------------------------------------------------------------------------------------------------------------
 function executer(cas, graines, opts) {
   const lignes = [], traces = [];
@@ -922,7 +924,7 @@ function ecrireTraces(dossier, cas, traces) {
   const f = path.join(dossier, `${cas.id}-${horo}.jsonl`);
   const out = [];
   for (const t of traces) {
-    out.push(JSON.stringify({ type: 'cas', cas: t.cas, niveau: cas.niveau, graine: t.graine, attaque: t.attaque, echecs: t.echecs, resultat: t.resultat }));
+    out.push(JSON.stringify({ type: 'cas', cas: t.cas, niveau: cas.niveau, injecte: cas.injecte, graine: t.graine, attaque: t.attaque, echecs: t.echecs, resultat: t.resultat }));
     for (const l of t.trace || []) out.push(JSON.stringify(Object.assign({ type: 'tick', cas: t.cas, graine: t.graine, attaque: t.attaque }, l)));
   }
   fs.writeFileSync(f, out.join('\n') + '\n');
@@ -951,10 +953,28 @@ module.exports = { CAS, construire, derouler, espionnerDecisions, espionnerMetho
 if (require.main === module) {
   const args = process.argv.slice(2);
   if (args.includes('--liste')) { for (const c of CAS) console.log(`${c.id.padEnd(26)} ${c.niveau.padEnd(8)} lot ${c.lot}${c.dette ? ' [DETTE]' : ''}  ${c.titre}`); process.exit(0); }
-  const val = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
-  const graines = val('--graines') ? val('--graines').split(',').map(Number) : GRAINES;
-  const ids = args.filter((a, i) => !a.startsWith('--') && !['--graines', '--sortie'].includes(args[i - 1]));
-  const bilan = lancer(ids, { graines, sortie: val('--sortie'), trace: args.includes('--trace') });
+  let ids = [], opts = { trace: false }, phase;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--trace') opts.trace = true;
+    else if (['--phase', '--sortie', '--graines'].includes(arg)) {
+      const v = args[++i];
+      if (!v || v.startsWith('--')) throw new Error('valeur manquante pour ' + arg);
+      if (arg === '--sortie') opts.sortie = v;
+      else if (arg === '--phase') phase = v.toUpperCase();
+      else {
+        opts.graines = v.split(',').map(Number);
+        if (!opts.graines.every((n) => Number.isSafeInteger(n) && n > 0)) throw new Error('graines invalides : ' + v);
+      }
+    } else if (arg.startsWith('-')) throw new Error('option inconnue : ' + arg);
+    else ids.push(arg);
+  }
+  if (phase) {
+    if (ids.length) throw new Error('choisir des identifiants OU --phase');
+    ids = CAS.filter((c) => c.id.startsWith(phase + '-')).map((c) => c.id);
+    if (!ids.length) throw new Error('phase inconnue : ' + phase);
+  }
+  const bilan = lancer(ids, opts);
   let toutConforme = true;
   for (const { cas, r, ms, fichier, conforme } of bilan) {
     const etat = cas.dette ? (conforme ? 'ROUGE ATTENDU (dette)' : 'DETTE LEVÉE : retirer le drapeau') : (conforme ? 'OK' : 'ÉCHEC');

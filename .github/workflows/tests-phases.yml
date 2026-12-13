@@ -1,0 +1,41 @@
+name: Phases de jeu isolées
+
+on:
+  pull_request:
+    paths:
+      - "engine/**"
+      - "server/v4/**"
+      - ".github/workflows/tests-phases.yml"
+  push:
+    branches: [main]
+    paths:
+      - "engine/**"
+      - "server/v4/**"
+      - ".github/workflows/tests-phases.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  phase:
+    name: "${{ matrix.phase }} (3 graines, 2 sens)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [MAUL, AVANTAGE, ESSAI, ENVOI]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node server/v4/banc-scenes.js --phase "${{ matrix.phase }}" --trace --sortie traces
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: traces-${{ matrix.phase }}
+          path: traces/*.jsonl
+          if-no-files-found: ignore
+          retention-days: 7
