@@ -36,6 +36,10 @@
 
   // Statistiques mises face à face. Uniquement des compteurs RÉELS du moteur
   // (cf. state.stats) — aucune valeur dérivée ou estimée.
+  // Médianes des deux équipes cumulées. Vérifiées par test-chronologies.js.
+  const MEDIANES = { essais: 6, carries: 256.5, rucks: 196, mauls: 10,
+    scrums: 16, lineouts: 25, penalitesConcedees: 21 };
+
   const STATS_COMPAREES = [
     ['essais', 'Essais'],
     // Tableau de marque et conservation (P2-63), comptés par le moteur.
@@ -225,6 +229,9 @@
       chronologie,
       marqueurs,
       statistiques,
+      reperes: statistiques.filter(({cle}) => MEDIANES[cle] !== undefined &&
+        Number.isFinite(statsA[cle]) && Number.isFinite(statsB[cle]))
+        .map(({cle, libelle, a, b}) => ({cle, libelle, total: a + b, mediane: MEDIANES[cle]})),
       possession,
       occupation,
       // Les faits vraiment marquants, pour un résumé court.
@@ -297,6 +304,14 @@
       `<span class="libelleStat">${echapperTexte(s.libelle)}</span>` +
       `<span class="valB${s.avantage === 'B' ? ' fort' : ''}">${s.b}</span></div>`).join('');
 
+    const comparaison = (f.reperes || []).map(r =>
+      `<div class="ligneStatMatch"><span class="valA fort">${r.total}</span>` +
+      `<span class="libelleStat">${echapperTexte(r.libelle)}</span>` +
+      `<span class="valB">${r.mediane.toLocaleString('fr-FR')}</span></div>`).join('');
+    const reperes = comparaison ? '<details><summary class="sousTitreFeuille">Comparer à 242 matchs anglais</summary>' +
+      '<p>Les deux équipes cumulées. À gauche, ce match. À droite, la médiane des matchs Opta de 2017 à 2019. Les conventions de comptage peuvent varier.</p>' +
+      comparaison + '</details>' : '';
+
     const lignePct = (x) => x
       ? `<div class="ligneStatMatch"><span class="valA">${x.a} %</span>` +
         `<span class="libelleStat" title="${echapperTexte(x.aide)}">${echapperTexte(x.libelle)}</span>` +
@@ -327,7 +342,7 @@
     return `<h3 class="titreFeuille">Feuille de match</h3>` +
       (marqueurs ? `<h4 class="sousTitreFeuille">Essais marqués</h4>${marqueurs}` : '') +
       `<h4 class="sousTitreFeuille">Le fil du match</h4><div class="chronoFeuille">${lignes}</div>` +
-      `<h4 class="sousTitreFeuille">Statistiques</h4>${possession}${stats}` +
+      `<h4 class="sousTitreFeuille">Statistiques</h4>${possession}${stats}${reperes}` +
       (joueurs ? `<h4 class="sousTitreFeuille" title="Le meilleur de chaque équipe dans chaque action comptée par le moteur (joueurs remplacés compris)">Les joueurs du match</h4>${joueurs}` : '') +
       (lancements ? `<h4 class="sousTitreFeuille" title="Combinaisons jouées sur mêlée, touche ou maul : nombre, terrain moyen gagné jusqu'au prochain arrêt de jeu ou à la perte du ballon, essais au bout">Lancements de jeu</h4>${lancements}` : '');
   }
