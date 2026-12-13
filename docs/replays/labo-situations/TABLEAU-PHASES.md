@@ -1,6 +1,6 @@
 # Rugby Manager : le banc des phases
 
-Le banc permet de rejouer **96 cas**, dont **44 ajoutés après le premier lot de la PR #61**. Les trois graines par défaut (3, 5, 7) sont rejouées dans les deux sens. Aucun match complet n’est lancé par ce banc.
+Le banc permet de rejouer **123 cas**. Ce tableau décrit le palier à 96 ; le [lot des 27 situations de jeu suivantes](SITUATIONS-DE-JEU.md) couvre les choix et la conquête. Les trois graines par défaut (3, 5, 7) sont rejouées dans les deux sens. Aucun match complet n’est lancé par ce banc.
 
 | Famille | Ajouts de cette tranche | Situation comparée | Résultat observé |
 | --- | ---: | --- | --- |
@@ -20,7 +20,7 @@ Le banc permet de rejouer **96 cas**, dont **44 ajoutés après le premier lot d
 Les **52 cas précédents** restent au banc : grattage, contre-ruck, portée du
 plaquage, sorties de ruck, drop, mêlée, touche ordonnée, réception de coups
 de pied, 2 contre 1, choix du capitaine, maul à l’arrêt, avantage,
-transformation et coup d’envoi. Les cinq dettes déjà connues restent explicitement rouges.
+transformation et coup d’envoi. Les cinq dettes de ce palier restent explicitement rouges ; le lot suivant en reproduit trois nouvelles.
 
 ## Lancer et lire les tests
 

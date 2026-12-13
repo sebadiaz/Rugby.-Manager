@@ -9,12 +9,12 @@ const { lancer } = require('./v4/banc-scenes.js');
 const sortie = path.join(os.tmpdir(), 'rugby-banc-scenes-test');
 let echecs = 0;
 for (const { cas, r, ms, fichier, conforme } of lancer([], { sortie })) {
-  const etat = cas.dette ? (conforme ? 'ROUGE ATTENDU (dette)' : 'DETTE LEVÉE') : (conforme ? 'OK' : 'FAIL');
+  const etat = !r.valide ? 'PRÉCONDITION ABSENTE' : cas.dette ? (conforme ? 'ROUGE ATTENDU (dette)' : 'DETTE LEVÉE') : (conforme ? 'OK' : 'FAIL');
   console.log(`${etat.padEnd(22)} ${cas.id} [${cas.niveau}] ${(ms / 1000).toFixed(1)} s`);
   if (!conforme) {
     echecs++;
     for (const l of r.lignes) if (!l.ok) console.log(`    graine ${l.graine} ${l.attaque} : ${l.echecs.join(' ; ')}`);
-    if (cas.dette) console.log('    la dette « ' + cas.dette + ' » semble levée : retirer le drapeau `dette` et le consigner dans bugs.md');
+    if (cas.dette && r.valide) console.log('    la dette « ' + cas.dette + ' » semble levée : retirer le drapeau `dette` et le consigner dans bugs.md');
     if (fichier) console.log('    trace : ' + fichier);
   }
 }

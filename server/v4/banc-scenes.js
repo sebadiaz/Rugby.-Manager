@@ -15,7 +15,7 @@
 //
 // MIROIR : chaque scène se joue dans les deux sens (A attaque, puis B attaque). La scène B est la rotation de 180°
 // de la scène A (x -> 100 - x, y -> 70 - y) et chaque joueur y reçoit les MÊMES caractéristiques que son homologue de
-// la scène A (copiées depuis un moteur de référence de même graine) : seul le sens change.
+// la scène A (copiées depuis un moteur de référence, de même graine sauf fixture explicitement figée) : seul le sens change.
 //
 // DETTES : un cas marqué `dette` décrit un comportement CONNU COMME MAUVAIS. Il doit être rouge ; s'il devient vert, le
 // banc échoue pour qu'on retire le drapeau (la dette a été levée, il faut le dire). On ne verrouille jamais une valeur
@@ -64,9 +64,8 @@ function construire(spec, attaque, graine) {
     setup: { possession: attaque, players: joueurs, ball: { x: X(b.dx), y: Y(b.y), carrier: attaque + (spec.porteur || 8) } } },
   { strict: true, config: configGOAP(), typeCoupDePied: spec.typeCoupDePied });
   if (m.aiMode !== 'GOAP') throw new Error('le banc exige le mode GOAP');
-  // Mêmes caractéristiques dans les deux sens : l'attaquant n reçoit celles de A n, le défenseur n celles de B n, lues
-  // dans un moteur de référence de même graine (dans le sens A, c'est déjà le cas : copie à l'identique).
-  const ref = new MatchEngine(graine, 4800, { blessures: false, personnalites: 'NEUTRE' });
+  // Même profil dans les deux sens. graineProfils sépare, si demandé, le jeu de profils fixe du hasard du match.
+  const ref = new MatchEngine(spec.graineProfils ?? graine, 4800, { blessures: false, personnalites: 'NEUTRE' });
   for (let n = 1; n <= 15; n++) {
     for (const [roleRef, eq] of [[ref.equipeA, attaque], [ref.equipeB, def]]) {
       const src = roleRef.find((j) => j.numero === n), dst = (eq === 'A' ? m.equipeA : m.equipeB).find((j) => j.numero === n);
@@ -893,19 +892,26 @@ CAS.push(...require('./scenes-phases.js')({ construire, espionnerMethode }));
 CAS.push(...require('./scenes-jeu-courant.js')({ construire }));
 CAS.push(...require('./scenes-territoire.js')({ construire }));
 CAS.push(...require('./scenes-reprises.js')({ construire }));
+const tactiques = require('./scenes-tactiques.js')({ construire });
+require('./scenes-mouvements.js')(tactiques);
+require('./scenes-up-under.js')(tactiques);
+CAS.push(...tactiques.cas);
+CAS.push(...require('./scenes-conquete.js')({ construire, formationMelee, formationTouche }));
 
 // ---------------------------------------------------------------------------------------------------------------------
 function executer(cas, graines, opts) {
   const lignes = [], traces = [];
-  let ok = true;
+  let ok = true, valide = true;
   for (const graine of graines) {
     const parSens = {};
     for (const attaque of ['A', 'B']) {
       const r = cas.jouer(attaque, graine);
       parSens[attaque] = r;
       if (cas.paire) continue;
-      const verifs = cas.verifier(r);
-      const echecs = verifs.filter(([v]) => !v).map(([, msg]) => msg);
+      const controles = cas.prerequis ? cas.prerequis(r) : [];
+      const absents = controles.filter(([v]) => !v).map(([, msg]) => 'PRÉCONDITION : ' + msg);
+      if (absents.length) valide = false;
+      const echecs = absents.concat(cas.verifier(r).filter(([v]) => !v).map(([, msg]) => msg));
       lignes.push({ cas: cas.id, graine, attaque, ok: !echecs.length, echecs, issue: r.issue, duree: r.duree });
       if (echecs.length || opts.trace) traces.push({ cas: cas.id, graine, attaque, echecs, resultat: Object.assign({}, r, { trace: undefined }), trace: r.trace });
       if (echecs.length) ok = false;
@@ -917,7 +923,7 @@ function executer(cas, graines, opts) {
       if (echecs.length) ok = false;
     }
   }
-  return { ok, lignes, traces };
+  return { ok, valide, lignes, traces };
 }
 
 function ecrireTraces(dossier, cas, traces) {
@@ -945,7 +951,7 @@ function lancer(ids, opts = {}) {
     const r = executer(cas, graines, opts);
     const ms = Number(process.hrtime.bigint() - t0) / 1e6;
     const fichier = ecrireTraces(sortie, cas, r.traces);
-    const conforme = cas.dette ? !r.ok : r.ok;
+    const conforme = r.valide && (cas.dette ? !r.ok : r.ok);
     bilan.push({ cas, r, ms, fichier, conforme });
   }
   return bilan;
@@ -980,7 +986,7 @@ if (require.main === module) {
   const bilan = lancer(ids, opts);
   let toutConforme = true;
   for (const { cas, r, ms, fichier, conforme } of bilan) {
-    const etat = cas.dette ? (conforme ? 'ROUGE ATTENDU (dette)' : 'DETTE LEVÉE : retirer le drapeau') : (conforme ? 'OK' : 'ÉCHEC');
+    const etat = !r.valide ? 'PRÉCONDITION ABSENTE' : cas.dette ? (conforme ? 'ROUGE ATTENDU (dette)' : 'DETTE LEVÉE : retirer le drapeau') : (conforme ? 'OK' : 'ÉCHEC');
     console.log(`${etat.padEnd(22)} ${cas.id} [${cas.niveau}] ${(ms / 1000).toFixed(1)} s — ${cas.titre}`);
     if (cas.dette) console.log(`    dette : ${cas.dette}`);
     for (const l of r.lignes) if (!l.ok) console.log(`    graine ${l.graine} ${l.attaque} : ${l.echecs.join(' ; ')}${l.issue ? ' (issue ' + l.issue + ')' : ''}`);

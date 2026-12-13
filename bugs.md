@@ -12,6 +12,11 @@ Aucune correction moteur ici. Priorité suivante côté maul : opposer deux scè
 
 **Extension du même banc.** 44 cas supplémentaires : passes, ballons libres, touche rapide, jeu au pied et 50:22, marque, en-but, jeu rapide, sanctions, chrono, poussée du maul et discipline. Voir le [tableau des phases](docs/replays/labo-situations/TABLEAU-PHASES.md) pour les témoins, les limites et les prochains cas. Aucun correctif moteur n'est revendiqué.
 
+**Situations de jeu (27 cas supplémentaires, 123 au total).** [Fixtures, observations et commandes](docs/replays/labo-situations/SITUATIONS-DE-JEU.md). Aucun changement moteur. Trois écarts reproduits :
+- **Touche** (`ALIGNEMENT-APPEL-CHANGE-CIBLE`) : avec les mêmes profils et tirages, `LINEOUT_FRONT` et `LINEOUT_MIDDLE` visent tous deux le n°6 à 11,1 m (6/6). Vérifier que la cible suit l’appel effectif, pas seulement l’annonce.
+- **Chandelle** (`UPUNDER-APPEL-AVANT`) : six chandelles choisies et bottées par le 9, aucune annonce `KICK_HIGH` avant la frappe. Attendu : annonce, audition locale, décision indépendante, ballon frappé seulement si l’option reste valide.
+- **Largeur** (`SOUTIEN-AILE-MIROIR`) : le rôle de l’ailier éloigné du ballon n’est pas invariant lorsque le terrain tourne (3 échecs côté B). Ne pas corriger en permutant les numéros dans le test ; relire le repère de la ligne.
+
 ## Constat d'arbitrage du 5 décembre 2026 — décisions de porteur encore prises par le moteur
 
 ### [x] FUNC-RM-032 — Sans intention `jeu` de l'agent, le porteur GOAP retombe dans l'arbre de décision LEGACY — P1
