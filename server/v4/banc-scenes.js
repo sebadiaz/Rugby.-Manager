@@ -441,8 +441,9 @@ function jouerFixe(type, attaque, graine, opts = {}) {
   const r = derouler(ctx, {
     echeance: 10,
     releve: () => {
-      const dm = m._intentionsAgents?.get(attaque + '8')?.melee;
-      if (dm && o.demandeHuit == null) o.demandeHuit = dm; // ce que le 8 DEMANDE au moteur (départ, passe), tel quel
+      const ia = m._intentionsAgents?.get(attaque + '8');
+      // ce que le 8 DEMANDE au moteur (départ, ou passe avec le receveur qu'il a choisi), tel quel
+      if (ia && ia.melee && o.demandeHuit == null) o.demandeHuit = ia.melee === 'PASSE' ? { action: 'PASSE', vers: ia.meleeVers } : ia.melee;
       return { porteur: id(m.porteur), etat: m.melee ? m.melee.etat : '' };
     },
     fin: (c, ev) => {
@@ -764,10 +765,10 @@ const CAS = [
     verifier: (r) => [[r.porteurs.map((x) => x.slice(1)).join('>') === r.porteursMiroir.map((x) => x.slice(1)).join('>'),
       `porteurs ${r.porteurs.join('>')} dans ce sens, ${r.porteursMiroir.join('>')} dans l'autre`]] },
   { id: 'MELEE-CIBLE-DU-HUIT', niveau: 'GOAP', lot: 2, injecte: 'scène de MELEE-SORTIE-ANNONCE',
-    dette: 'la passe du 8 à la base : l\'agent demande « PASSE » sans receveur, le MOTEUR choisit le n°10, sinon le n°9 (_meleeSortieBallon) — décision prise pour le joueur, par numéro',
+    // Dette levée le 13 déc. 2026 : le 8 choisit lui-même son receveur (scrum-call.js huitReceveur : partenaires libres, hors du paquet, à hauteur ou derrière lui, à portée, non marqués) et le demande (`meleeVers`) ; le moteur ne vérifie que la légalité.
     titre: 'Quand le 8 passe à la base de la mêlée, c\'est LUI qui choisit son receveur (sa demande porte une cible)',
     jouer: (attaque, graine) => jouerFixe('MELEE', attaque, graine),
-    verifier: (r) => [[r.demandeHuit !== 'PASSE' || (typeof r.demandeHuit === 'object' && r.demandeHuit.vers != null),
+    verifier: (r) => [[!(r.demandeHuit && r.demandeHuit.action === 'PASSE') || r.demandeHuit.vers != null,
       `demande du 8 au moteur : ${JSON.stringify(r.demandeHuit)} (ballon donné à ${r.porteurs[0] || 'personne'})`]] },
   { id: 'MELEE-NEUF-EXCLU', niveau: 'GOAP', lot: 2, injecte: 'scène de MELEE-SORTIE-ANNONCE ; le n°9 exclu (sinBin, posé hors du terrain de jeu)',
     dette: 'dialogue de mêlée réservé aux NUMÉROS 9, 10 et 8 (scrum-call.js) et demi de remplacement DÉSIGNÉ par le moteur (_demiDeMeleeDisponible) : sans n°9, personne ne parle et l\'ailier 14 est nommé demi de mêlée',

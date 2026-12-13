@@ -41,16 +41,37 @@ function huitPeutPartir(b, melee, me) {
   return score >= 0 ? { ok: true, colles, score: +score.toFixed(1) } : { ok: false, raison: 'PEU_SUR:' + colles, score: +score.toFixed(1) };
 }
 
-// Pick-and-go ou pick-and-pass. Près de la ligne adverse (≤ 15 m) on PORTE ; ailleurs il passe s'il voit le 10
-// démarqué et s'il passe assez bien (sa qualité de passe après contact) ; un 8 qui passe mal porte.
+// Portée de la passe du 8 à la base : celle que le MOTEUR accepte (_meleeSortieBallon), physique connue de tous.
+const PORTEE_PASSE_BASE = 20;
+// À qui le 8 passerait-il ? Il regarde CHAQUE partenaire qu'il voit : libre (hors du paquet : un joueur lié ne reçoit pas), à
+// hauteur ou derrière lui (loi 11, jamais vers l'avant), à portée du moteur, et qu'aucun adversaire ne marque de trop près. Il
+// retient celui que SA lecture juge le mieux servi : un compromis réduit à deux termes seulement (espace autour du receveur
+// 0,36 par mètre jusqu'à 12 m, longueur de la passe −0,16 par mètre), sur des positions brutes, SANS la projection d'open-play.js :
+// HYPOTHÈSES d'ingénierie à calibrer (cf. bugs.md). Ni le 10 ni aucun numéro n'est désigné.
+// Renvoie le numéro du receveur, ou null s'il n'en voit aucun.
+function huitReceveur(b, melee, me) {
+  const sens = me.sensAttaque || 1;
+  const adv = Object.values(b.opponents).filter((o) => o.age <= 1.5);
+  let meilleur = null;
+  for (const m of Object.values(b.teammates)) {
+    if (m.age > 1.5 || m.lie || m.available === false || m.kickOffside || !Number.isInteger(m.numero)) continue;
+    const p = m.lastSeen, longueur = dist(me, p);
+    if ((me.x - p.x) * sens < 0 || longueur > PORTEE_PASSE_BASE) continue;
+    const libre = adv.reduce((mn, o) => Math.min(mn, dist(o.lastSeen, p)), Infinity);
+    if (libre <= 3) continue; // un adversaire sur lui : je ne le sers pas
+    const valeur = 0.36 * Math.min(12, libre) - 0.16 * longueur;
+    if (!meilleur || valeur > meilleur.valeur + 1e-9 || (Math.abs(valeur - meilleur.valeur) <= 1e-9 && longueur < meilleur.longueur)) meilleur = { numero: m.numero, valeur, longueur };
+  }
+  return meilleur ? meilleur.numero : null;
+}
+
+// Pick-and-go ou pick-and-pass. Près de la ligne adverse (≤ 15 m) on PORTE ; ailleurs il passe s'il voit un receveur démarqué
+// (huitReceveur) et s'il passe assez bien (sa qualité de passe après contact) ; un 8 qui passe mal, ou qui ne voit personne, porte.
 function huitChoix(b, melee, me) {
   const sens = me.sensAttaque || 1;
   const versLigne = sens > 0 ? 100 - me.x : me.x;
   if (versLigne <= 15) return 'GO';
-  const dix = Object.values(b.teammates).find((m) => m.numero === 10 && m.age <= 1.5);
-  if (!dix || (me.x - dix.lastSeen.x) * sens < 0 || dist(me, dix.lastSeen) > 16) return 'GO';
-  const surDix = Object.values(b.opponents).filter((o) => o.age <= 1.5 && dist(o.lastSeen, dix.lastSeen) <= 3).length;
-  if (surDix > 0) return 'GO';
+  if (huitReceveur(b, melee, me) == null) return 'GO';
   const qualitePasse = me.car && typeof me.car.passeApresContact === 'number' ? me.car.passeApresContact : (me.passe ?? 50);
   const bruit = (((me.numero * 53 + (melee.id || 0) * 97) % 11) - 5);
   return (qualitePasse - 50) * 0.3 + bruit >= 0 ? 'PASSE' : 'GO';
@@ -71,11 +92,14 @@ class ScrumMind {
     this.decision = null;       // 9 : décision finale annoncée
     this.demandeDuNeuf = false; // 8 : le 9 a demandé le départ
     this.annonce = null;        // 8 : 'GO' | 'PASSE' (annoncé), 'ABORT'
+    this.receveur = null;       // 8 : le partenaire qu'il a choisi pour la passe (numéro), lu dans ce qu'il voit
     this.cede = false;          // 9 : le 8 part, je me retire
   }
 
   // Intention transmise au moteur : seul le 8 qui a ANNONCÉ son départ peut le demander.
   demandeMoteur() { return this.agent.numero === 8 && (this.annonce === 'GO' || this.annonce === 'PASSE') ? this.annonce : null; }
+  // Receveur choisi par le 8 pour SA passe ; le moteur vérifie la légalité à l'instant de la passe.
+  receveurMoteur() { return this.demandeMoteur() === 'PASSE' ? this.receveur : null; }
 
   _emet(comm, me, t, kind, extra) {
     const msg = Object.assign({ speakerId: this.id, team: this.agent.team, kind, x: me.x, y: me.y, time: t, phaseId: this.phaseId }, extra);
@@ -148,8 +172,9 @@ class ScrumMind {
       const v = huitPeutPartir(b, m, me);
       if (v.ok) {
         const choix = huitChoix(b, m, me);
+        const vers = choix === 'PASSE' ? huitReceveur(b, m, me) : null;
         const r = this._emet(comm, me, t, 'SCRUM_8_GOING', { toId: equipe + '9' });
-        if (r.accepted) { this.annonce = choix; out.push({ type: 'SCRUM_8_GOING_SAID', choix }); }
+        if (r.accepted) { this.annonce = choix; this.receveur = vers; out.push({ type: 'SCRUM_8_GOING_SAID', choix, vers }); }
       } else {
         const r = this._emet(comm, me, t, 'SCRUM_8_ABORT', { toId: equipe + '9' });
         this.annonce = 'ABORT';
@@ -160,4 +185,4 @@ class ScrumMind {
   }
 }
 
-module.exports = { ScrumMind, avisDuDix, huitPeutPartir, huitChoix };
+module.exports = { ScrumMind, avisDuDix, huitPeutPartir, huitChoix, huitReceveur };

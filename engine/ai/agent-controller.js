@@ -336,7 +336,7 @@ class GoalBasedRugbyAgent {
     // Touche : un avant qui a entendu « Touche, maul ! » demandera le maul s'il capte (le moteur tranche).
     if (state.phase === 'TOUCHE' && this.touche.demandeMaul()) this._intent = Object.assign({}, this._intent, { touche: 'MAUL' });
     // Mêlée : le 8 qui a ANNONCÉ son départ (« Neuf, j'y vais ! ») le demande au moteur, qui reste seul juge.
-    if (state.phase === 'MELEE') { const dm = this.scrum.demandeMoteur(); if (dm) this._intent = Object.assign({}, this._intent, { melee: dm }); }
+    if (state.phase === 'MELEE') { const dm = this.scrum.demandeMoteur(); if (dm) this._intent = Object.assign({}, this._intent, { melee: dm, meleeVers: this.scrum.receveurMoteur() }); }
     // Pénalité sifflée pour mon équipe et je porte le brassard : je choisis (après un temps de lecture).
     const pen = state.penalite;
     if (pen && pen.equipe === this.agent.team && pen.capitaine === this.agent.numero && this._beliefs) {

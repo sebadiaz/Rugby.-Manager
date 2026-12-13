@@ -7524,9 +7524,10 @@
           const huitV = eqV.find(j => j.numero === 8 && j.sinBin <= 0 && j.auSol === 0);
           const dureeSortie = (this.cfg.melee.durees || {}).sortie || 1.0;
           if (this._meleeAgents && huitV && m.timer >= dureeSortie * 0.6) {
-            const demande = this._intentionsAgents?.get(m.vainqueur + '8')?.melee;
+            const intentionHuit = this._intentionsAgents?.get(m.vainqueur + '8');
+            const demande = intentionHuit?.melee;
             if (demande === 'GO') return this._meleeSortieBallon(huitV);
-            if (demande === 'PASSE') return this._meleeSortieBallon(huitV, true);
+            if (demande === 'PASSE') return this._meleeSortieBallon(huitV, true, intentionHuit.meleeVers ?? undefined);
           }
           if (m.pickAndGo && huitV && m.timer >= dureeSortie * 0.6) return this._meleeSortieBallon(huitV);
           if (m.passeHuit && huitV && m.timer >= dureeSortie * 0.6) return this._meleeSortieBallon(huitV, true);
@@ -8191,7 +8192,9 @@
       return serre && fin ? 4 : 0.15;
     }
 
-    _meleeSortieBallon(joueur, passeDuHuit) {
+    // `versNumero` : receveur CHOISI par le 8 (agent GOAP). Sans lui (LEGACY, ou 8 d'avant), le choix historique reste le 10 puis le 9.
+    // Un receveur choisi qui n'est plus légal à l'instant de la passe n'est PAS remplacé par un autre : le 8 garde le ballon.
+    _meleeSortieBallon(joueur, passeDuHuit, versNumero) {
       const m = this.melee;
       const poss = m.vainqueur;
       const eq = poss === 'A' ? this.equipeA : this.equipeB;
@@ -8203,10 +8206,15 @@
       let cible = null;
       if (passeDuHuit && porteur.numero === 8) {
         const s = porteur.sensAttaque;
-        const ok = j => j && j.sinBin <= 0 && j.auSol === 0
+        const ok = j => j && j !== porteur && j.sinBin <= 0 && j.auSol === 0
           && (j.x - porteur.x) * s <= 0 && Math.hypot(j.x - porteur.x, j.y - porteur.y) <= 20;
-        const dix = eq.find(j => j.numero === 10);
-        cible = ok(dix) ? dix : (ok(neuf) ? neuf : null);
+        if (versNumero != null) {
+          const choisi = eq.find(j => j.numero === versNumero);
+          cible = ok(choisi) ? choisi : null;
+        } else {
+          const dix = eq.find(j => j.numero === 10);
+          cible = ok(dix) ? dix : (ok(neuf) ? neuf : null);
+        }
       }
       const pickAndGo = porteur.numero === 8 && !cible;
       const pt = { x: m.x, y: m.y };
@@ -9904,6 +9912,8 @@
       const penalite = this.aiMode === 'GOAP' && ['TOUCHE', 'POTEAUX', 'RAPIDE'].includes(intention.penalite) ? intention.penalite : null;
       const receveur = this.aiMode === 'GOAP' && Number.isInteger(intention.receveur) && intention.receveur >= 1 && intention.receveur <= 15 ? intention.receveur : null;
       const melee = this.aiMode === 'GOAP' && (intention.melee === 'GO' || intention.melee === 'PASSE') ? intention.melee : null;
+      // Receveur de la passe du 8 à la base : CHOISI par le 8 (ce qu'il voit) ; le moteur ne vérifie que la légalité à l'instant de la passe.
+      const meleeVers = melee === 'PASSE' && Number.isInteger(intention.meleeVers) && intention.meleeVers >= 1 && intention.meleeVers <= 15 ? intention.meleeVers : null;
       if (!mouvement && !jeu && !touche && !penalite && !receveur && !melee) return false;
       const f = intention.vmaxFactor == null ? 1 : intention.vmaxFactor;
       if (!(f > 0 && f <= 1)) return false;
@@ -9918,7 +9928,7 @@
       const contester = this.aiMode === 'GOAP' && intention.contester === true;
       // JOUER LE BALLON à la sortie du ruck : le joueur le demande ; le moteur le lui remet s'il est libre et à portée.
       const ramasser = this.aiMode === 'GOAP' && intention.ramasser === true;
-      this._intentionsAgents.set(equipe + numero, { equipe, numero, tx: intention.tx, ty: intention.ty, vmaxFactor: f, passe, mouvement, jeuCourant: intention.jeuCourant === true, jeu, touche, penalite, receveur, melee, lier, contester, ramasser });
+      this._intentionsAgents.set(equipe + numero, { equipe, numero, tx: intention.tx, ty: intention.ty, vmaxFactor: f, passe, mouvement, jeuCourant: intention.jeuCourant === true, jeu, touche, penalite, receveur, melee, meleeVers, lier, contester, ramasser });
       return true;
     }
     // LIAISON AU RUCK (loi 15) : un joueur debout qui arrive, de son côté, le corps au-dessus du ballon (1,5 m du point de ruck)

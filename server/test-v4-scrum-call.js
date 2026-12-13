@@ -5,7 +5,7 @@ const assert = require('assert');
 const { MatchEngine } = require('../engine/rugby-engine.js');
 const { configGOAP } = require('../engine/ai/goap-mode.js');
 const { LocalCommunication } = require('../engine/ai/local-communication.js');
-const { ScrumMind, avisDuDix, huitPeutPartir, huitChoix } = require('../engine/ai/scrum-call.js');
+const { ScrumMind, avisDuDix, huitPeutPartir, huitChoix, huitReceveur } = require('../engine/ai/scrum-call.js');
 let nb = 0, ko = 0;
 function test(n, f) { nb++; try { f(); console.log('OK   ' + n); } catch (e) { ko++; console.error('FAIL ' + n + '\n' + e.stack.split('\n').slice(0, 4).join('\n')); } }
 
@@ -44,6 +44,28 @@ test('choix du 8 : près de la ligne adverse il PORTE ; loin, 10 démarqué et b
   assert.strictEqual(huitChoix(croyances(8, { mates: dix }), melee(), loin), 'PASSE');
   assert.strictEqual(huitChoix(croyances(8, { mates: dix, opps: { B12: [12, 41, 45] } }), melee(), loin), 'GO', 'défenseur sur le 10');
   assert.strictEqual(huitChoix(croyances(8, { mates: dix }), melee(), Object.assign({}, loin, { car: { passeApresContact: 20 } })), 'GO', 'passe mal : il porte');
+});
+
+test('receveur du 8 : il le CHOISIT d\'après ce qu\'il voit (libre, hors du paquet, derrière lui, à portée), jamais d\'après un numéro', () => {
+  const loin = { numero: 8, x: 49, y: 35, sensAttaque: 1, car: { passeApresContact: 85 } };
+  // Le 10 est marqué : il passe au 12 démarqué.
+  assert.strictEqual(huitReceveur(croyances(8, { mates: { A10: [10, 40, 45], A12: [12, 40, 52] }, opps: { B12: [12, 41, 45] } }), melee(), loin), 12);
+  // Un partenaire lié (dans le paquet) ne reçoit pas, même plus proche et libre.
+  const b = croyances(8, { mates: { A10: [10, 40, 45], A7: [7, 49, 38] } });
+  b.teammates.A7.lie = true;
+  assert.strictEqual(huitReceveur(b, melee(), loin), 10);
+  // Même situation, numéros échangés : le choix suit les positions, pas les numéros.
+  assert.strictEqual(huitReceveur(croyances(8, { mates: { A12: [12, 40, 45], A10: [10, 40, 52] }, opps: { B13: [13, 41, 45] } }), melee(), loin), 10);
+  // Personne devant lui, ni à portée, ni libre : aucun receveur, et il porte.
+  assert.strictEqual(huitReceveur(croyances(8, { mates: { A10: [10, 80, 45] } }), melee(), loin), null);
+  assert.strictEqual(huitChoix(croyances(8, { mates: { A10: [10, 80, 45] } }), melee(), loin), 'GO');
+});
+
+test('receveur du 8 : même choix dans l\'autre sens de jeu (image par rotation de 180°, sensAttaque −1)', () => {
+  const m = (x, y) => [100 - x, 70 - y];
+  const loin = { numero: 8, x: 100 - 49, y: 70 - 35, sensAttaque: -1, car: { passeApresContact: 85 } };
+  assert.strictEqual(huitReceveur(croyances(8, { mates: { A10: [10, ...m(40, 45)], A12: [12, ...m(40, 52)] }, opps: { B12: [12, ...m(41, 45)] } }), melee(), loin), 12);
+  assert.strictEqual(huitReceveur(croyances(8, { mates: { A10: [10, ...m(80, 45)] } }), melee(), loin), null);
 });
 
 // Dialogue complet entre les trois esprits, à travers le vrai transport de voix.
@@ -143,6 +165,21 @@ test('moteur : une demande du 8 est exécutée à la sortie (départ ou passe) ;
   m2.log = (t, eq, msg, d) => { if (t === 'MELEE_PICK_AND_GO') s2[t] = (s2[t] || 0) + 1; return l2(t, eq, msg, d); };
   for (let t = 0; t < 4800; t += 0.1) m2.tick(0.1);
   assert.strictEqual(s2.MELEE_PICK_AND_GO || 0, 0, 'un autre joueur ne peut pas déclencher le départ du 8');
+});
+
+test('moteur : la passe du 8 va au receveur QU\'IL a choisi (pas au 10 par défaut) ; un receveur illégal n\'est pas remplacé : le 8 garde le ballon', () => {
+  const jouer = (vers) => {
+    const m = new MatchEngine(2, 4800, { aiMode: 'GOAP', agentDriver: () => ({
+      avantTick(e) { const me = e.melee; if (me && me.etat === 'MELEE_SORTIE' && me.vainqueur) e.setAgentIntent(me.vainqueur, 8, { melee: 'PASSE', meleeVers: vers }); } }) });
+    const issues = [];
+    const log = m.log.bind(m);
+    m.log = (t, eq, msg, d) => { if (/^MELEE_(PICK_AND_GO|PASSE_HUIT|BALLON_SORTI)$/.test(t)) issues.push(t + ' ' + msg); return log(t, eq, msg, d); };
+    for (let t = 0; t < 4800 && !issues.length; t += 0.1) m.tick(0.1);
+    return issues[0] || '';
+  };
+  assert.ok(/MELEE_PASSE_HUIT.*n°12/.test(jouer(12)), 'receveur choisi, le 12 : ' + jouer(12));
+  assert.ok(/MELEE_PASSE_HUIT.*n°13/.test(jouer(13)), 'receveur choisi, le 13 : ' + jouer(13));
+  assert.ok(/MELEE_PICK_AND_GO/.test(jouer(8)), 'il ne se passe pas le ballon à lui-même : ' + jouer(8));
 });
 
 test('LEGACY : le départ du 8 reste tiré par le moteur et la demande est refusée', () => {
