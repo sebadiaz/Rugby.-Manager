@@ -19,7 +19,16 @@
   function image() {
     const {phase,ballon,equipeA,equipeB} = session.m.getState();
     const positions = joueurs => joueurs.map(({x,y,team,numero}) => ({x,y,team,numero}));
-    const etat = {phase,ballon,equipeA:positions(equipeA),equipeB:positions(equipeB)};
+    // Copier les intentions avant le tick suivant. La cible demandée peut être
+    // refusée ou limitée par le moteur, elle ne prédit pas la trajectoire.
+    const cibles = {};
+    for (const agent of session.m._pilote?.agents || []) {
+      const intention = agent._intent;
+      if (Number.isFinite(intention?.tx) && Number.isFinite(intention.ty)) {
+        cibles[agent.id] = {x:intention.tx, y:intention.ty, offre:agent.goal === 'BE_PASS_OPTION'};
+      }
+    }
+    const etat = {phase,ballon,equipeA:positions(equipeA),equipeB:positions(equipeB),cibles};
     return {etat, ...capturer(session), base:reference && capturer(reference)};
   }
   function decisions(partie, vue, suffixe) {
@@ -74,7 +83,26 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.setLineDash([]);
-    for (const j of [...etat.equipeB,...etat.equipeA]) {
+    const participants = [...etat.equipeB,...etat.equipeA];
+    const id = ui('joueur').value;
+    const suivi = participants.find(j => j.team + j.numero === id);
+    const cible = etat.cibles[id];
+    if (suivi) {
+      ctx.save();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(suivi.x*12,suivi.y*12,23,0,2*Math.PI); ctx.stroke();
+      if (cible) {
+        ctx.setLineDash([8,6]);
+        ctx.beginPath(); ctx.moveTo(suivi.x*12,suivi.y*12); ctx.lineTo(cible.x*12,cible.y*12); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(cible.x*12,cible.y*12,9,0,2*Math.PI); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ui('suivi').textContent = id + (cible ? (cible.offre ? ' · Se propose à la passe' : ' · Déplacement demandé') +
+      ' · cible ' + cible.x.toFixed(1) + ' × ' + cible.y.toFixed(1) + ' m' : ' · Aucune cible de déplacement transmise');
+    for (const j of participants) {
       ctx.fillStyle = j.team === 'A' ? '#95dfff' : '#ffae83';
       ctx.strokeStyle = '#09202b';
       ctx.beginPath(); ctx.arc(j.x*12,j.y*12,17,0,2*Math.PI); ctx.fill(); ctx.stroke();
@@ -176,7 +204,7 @@
     ui('type').replaceChildren(new Option('Toutes les situations',''), ...types.map(t => new Option(t,t)));
     filtrer();
   }
-  ui('joueur').onchange = afficherDecisions;
+  ui('joueur').onchange = afficher;
   ui('type').onchange = filtrer;
   ui('cas').onchange = e => choisir(Number(e.target.value));
   ui('page').onchange = e => choisir(e.target.value && e.target.checkValidity() ? (e.target.value-1)*100 : 0);
@@ -211,4 +239,13 @@
     } catch { ui('message').textContent = 'Catalogue invalide ou trop volumineux (40 Mo maximum).'; }
   };
   charger(window.scenesReelles);
+  // Lien de reproduction d'une observation du catalogue embarqué.
+  const params = new URLSearchParams(location.search);
+  const scene = corpus.findIndex(s => s.id === params.get('scene'));
+  if (scene >= 0) {
+    if (joueurs.includes(params.get('joueur'))) ui('joueur').value = params.get('joueur');
+    const graine = Number(params.get('graine'));
+    if (Number.isInteger(graine) && graine > 0 && graine <= 999999) ui('seed').value = graine;
+    choisir(scene);
+  }
 })();

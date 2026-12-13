@@ -37,6 +37,7 @@ ol{padding:0;list-style:none;margin:0;max-height:230px;overflow:auto}li{padding:
 </section>
 <div class="ligne"><b id="a"></b><strong id="b"></strong><span id="temps"></span></div>
 <canvas id="terrain" width="1320" height="888" aria-label="Terrain vu du dessus, attaque bleue vers la droite"></canvas>
+<p id="suivi"></p>
 <input type="range" id="curseur" min="0" max="0" value="0" aria-label="Parcourir les instants déjà simulés">
 <div class="ligne"><button id="play">Jouer</button><button id="pas">+ 0,1 s</button><button id="reset">Repartir</button><button id="next">Suivante →</button></div>
 <p>En mode auto, les touches et les mêlées durent 75 s, les autres scènes 20 s. Le curseur permet de revoir les instants déjà joués. Change la graine pour une autre réalisation.</p>
@@ -46,7 +47,7 @@ ol{padding:0;list-style:none;margin:0;max-height:230px;overflow:auto}li{padding:
 </div>
 <section>
 <div class="ligne"><h2>Décisions individuelles</h2><label>Joueur observé<select id="joueur"></select></label></div>
-<p>Les choix du porteur et les annonces peuvent se répéter avant l’exécution. Le journal du match indique les actions réalisées. Un plan introuvable peut être temporaire, par exemple si le ballon est indisponible.</p>
+<p>Le cercle blanc suit le joueur sélectionné. Les pointillés indiquent sa cible au dernier pas, sous réserve des règles du moteur. Les choix du porteur et les annonces peuvent se répéter avant l’exécution. Le journal du match indique les actions réalisées. Un plan introuvable peut être temporaire, par exemple si le ballon est indisponible.</p>
 <div class="deux">
 <div><h2 id="profil"></h2><p id="bilan"></p><ol id="intentions"></ol></div>
 <div id="temoin" hidden><h2>Référence · même graine</h2><p id="bilanBase"></p><ol id="intentionsBase"></ol></div>

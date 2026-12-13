@@ -976,7 +976,11 @@ class GoalBasedRugbyAgent {
       this.placement = individualPlacement(beliefs, this.goal, this.playbook, this.profile, this.openPlay);
       if (this.placement && !sit.aLeBallon) this._push('PLACEMENT_CHOSEN', t, { goal: this.goal, placement: this.placement.placementGoal, target: this.placement.target });
     }
-    if ((this.carrierDecision || this.placement?.placementGoal === 'COVER_BREAK') && !this.executor.busy) this.plan = null;
+    // Une offre de passe est un déplacement continu choisi par cet agent.
+    // HOLD_WIDTH sans ordonnée échouait puis était banni pendant trois secondes.
+    // RECEIVER_OPEN décrit le 10 vu par un passeur, pas ma propre disponibilité.
+    const offre = this.goal === 'BE_PASS_OPTION' && this.placement && this.placementScope !== 'defense';
+    if ((offre || this.carrierDecision || this.placement?.placementGoal === 'COVER_BREAK') && !this.executor.busy) this.plan = null;
     else if (!this.plan) { const r = this.replanRaison || 'NEW'; this.replanRaison = null; this._planifier(beliefs, sit, r); }
     else if (!this.executor.busy && !this._etapeValide(this.plan.steps[this.plan.index], this._faits(beliefs, sit))) {
       // Précondition invalidée AVANT de démarrer l'étape : replanification depuis les faits actuels.
@@ -1041,6 +1045,8 @@ class GoalBasedRugbyAgent {
       }
       this._intent = Object.assign({}, this._intent, { ramasser: true });
     }
+    // Au ruck, ne pas écraser le replacement spécifique à la phase avec une
+    // cible de plein jeu. L'offre de passe prend effet au retour en phase PORTE.
     // DÉFENSE AU RUCK (G54) : le défenseur se place lui-même (zones de garde, ligne, trou à boucher) au lieu du créneau que
     // lui attribuait le moteur. Ses cibles sont toutes derrière la ligne de hors-jeu (placement) ; hors-jeu, il n'a pas de
     // placement de défense mais le but BECOME_ONSIDE. Le moteur garde son placement pour qui n'a pas d'intention.

@@ -143,3 +143,17 @@ Le mode types conserve le premier exemple de chaque libellé dans l’ordre du f
 Le comparateur suit, par agent des deux camps, la liste ordonnée des choix de porteur et annonces, répétitions comprises. Le journal compare les couples équipe et type dans l’ordre. Les deux comparaisons ignorent le seul décalage temporel. Un changement de trajectoire ou de destinataire peut donc laisser le journal identique. Les compteurs de passes et pieds sont cumulés sur les fenêtres, sans extrapolation à 80 minutes.
 
 La colonne erreurs relève les erreurs de décision, effectifs invalides ou positions non finies. Les événements NO_PLAN et ACTION_FAILED sont des indices à analyser en contexte. Un événement peut être légitime si la cible disparaît. Ces cas ont été sélectionnés pour leur diversité et partagent une seule graine. Aucune fréquence ne sert de probabilité de décision.
+
+## Suivre une offre de passe
+
+[Ouvrir la scène du 10 dans le laboratoire](../situations/index.html?scene=118053-14687004&joueur=A10&graine=7). Observer à partir de 44,8 s. Le cercle identifie le joueur suivi. Le segment en pointillés rejoint la cible demandée au dernier pas. Le moteur peut limiter le déplacement. Une cible reste une intention, sans garantie de réception. Le curseur restitue la cible enregistrée à cet instant.
+
+Le placement individuel du joueur qui se propose à la passe fournit déjà sa cible. Une seconde planification tentait de tenir la largeur sans ordonnée, puis écartait cette action trois secondes. En plein jeu, l’agent suit maintenant directement son choix de placement. Pendant un ruck, les déplacements propres à la phase restent prioritaires. Une première expérience appliquant la cible de plein jeu dès le ruck a été abandonnée après quatre matchs (graines 1, 3, 4 et 5, moyennes de 176,5 passes réussies et 49 touches).
+
+[Comparaison sur les 35 références](../../server/chronologies/offre-passe-35.csv) de la graine 7 en durée automatique. Les colonnes avant et après additionnent les événements NO_PLAN de tous les agents et de tous les buts. La valeur initiale provient de la campagne précédente. Les autres compteurs décrivent la version corrigée. Le total passe de 8 509 à 4 235. Aucun NO_PLAN pour BE_PASS_OPTION, aucun DECISION_ERROR. Les autres buts peuvent rencontrer des impasses temporaires. Ce bilan n’établit pas à lui seul la qualité des placements.
+
+```sh
+node server/test-v4-offre-passe.js
+node server/build-ai-bundle.js --check
+node server/test-v4-ruck-release.js
+```
