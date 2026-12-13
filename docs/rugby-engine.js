@@ -7328,6 +7328,18 @@
       const libre = (j) => j && j.sinBin <= 0;
       const neuf = eq.find(j => j.numero === 9);
       if (libre(neuf)) return neuf;
+      // Agents GOAP : sans 9, le demi n'est pas DÉSIGNÉ par un ordre de numéros ; c'est l'arrière libre qui est physiquement
+      // le plus près de la marque (même critère de proximité que celui que lisent ses partenaires, voir scrum-call.js).
+      const mk = this.melee;
+      if (this._meleeAgents && mk && Number.isFinite(mk.x) && Number.isFinite(mk.y)) {
+        let proche = null, dMin = Infinity;
+        for (const j of eq) {
+          if (!libre(j) || j.numero < 10) continue;
+          const d = Math.hypot(j.x - mk.x, j.y - mk.y);
+          if (d < dMin) { dMin = d; proche = j; }
+        }
+        if (proche) return proche;
+      }
       for (const n of [14, 11, 12, 13, 7, 10, 15]) {
         const j = eq.find(x => x.numero === n);
         if (libre(j)) return j;
@@ -7927,6 +7939,9 @@
           // a sa propre ligne (rester derrière le ballon, de son côté), pas la
           // ligne des 5 m qui ne vaut que pour les autres trois-quarts.
           if (j.numero <= 9) continue;
+          // Agents GOAP : le demi défenseur est celui qui sert au pied de la mêlée, même quand le 9 est exclu (loi 19 : il garde
+          // sa propre ligne). Le test est gardé : LEGACY garde son hors-jeu historique.
+          if (this._meleeAgents && j === this._demiDeMeleeDisponible(def)) continue;
           // L'équipe défenseure se tient du côté +m.sens de la mêlée (m.sens =
           // sens d'attaque de l'équipe qui introduit). Sa ligne de hors-jeu est
           // donc ~6,5 m derrière la marque DANS CE SENS. Un défenseur est

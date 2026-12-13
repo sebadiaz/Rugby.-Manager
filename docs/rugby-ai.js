@@ -2804,15 +2804,19 @@ class LocalCommunication {
         speakerId !== team + '8') {
       throw new TypeError('seul le numéro 8 peut annoncer son départ/abandon');
     }
-    if (kind === 'SCRUM_9_ACK' && speakerId !== team + '9') {
-      throw new TypeError('seul le numéro 9 peut accuser réception');
-    }
+    // Le rôle de demi se lit dans la situation (le joueur libre au pied de la mêlée), pas dans un numéro : le 8 prévient
+    // NOMMÉMENT celui qui l'a appelé (jamais tout le monde, jamais lui-même) et celui-ci lui accuse réception.
     if ((kind === 'SCRUM_8_GOING' || kind === 'SCRUM_8_ABORT') &&
-        toId !== team + '9') {
-      throw new TypeError('le 8 doit prévenir directement le 9');
+        (typeof toId !== 'string' || toId === speakerId)) {
+      throw new TypeError('le 8 doit prévenir directement le partenaire qui l\'a appelé');
     }
     if (kind === 'SCRUM_9_ACK' && toId !== team + '8') {
-      throw new TypeError('le 9 doit répondre directement au 8');
+      throw new TypeError('l\'accusé doit répondre directement au 8');
+    }
+    // Un accusé ne se dit qu'à une annonce qu'on a ENTENDUE, adressée à soi, dans la même mêlée (pas de télépathie, pas d'imposteur).
+    if (kind === 'SCRUM_9_ACK' && replyTo === null && !this.messages.some((g) => g.kind === 'SCRUM_8_GOING' && g.team === team && g.toId === speakerId &&
+        g.phaseId === phaseId && g.receivedBy.has(speakerId))) {
+      throw new TypeError('l\'accusé répond à une annonce du 8 entendue');
     }
     if (!this.enabled || !available) return { accepted: false, reason: 'UNAVAILABLE' };
     // Une réponse n'est possible que si le joueur a EFFECTIVEMENT entendu
@@ -3992,6 +3996,36 @@ module.exports = { DT, vitesseMs, evaluerOptionsPorteur, evaluerCoupsDePied, eva
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
+// Les rôles du dialogue se LISENT dans la situation, pas dans le numéro du maillot :
+//  - le « demi » est le joueur libre (hors du bloc) le plus proche de la base de la mêlée, tel que je le vois et que je me vois ;
+//  - le « relais » est le joueur libre le plus proche du demi (celui qu'il interroge sur la défense) ;
+//  - le 8 reste le joueur de queue de paquet (le moteur ne sait servir le ballon de la base que par lui).
+// Un 9 exclu ne laisse donc pas la mêlée muette : celui qui se tient au pied de la mêlée parle comme un demi.
+function librePres(b, base) {
+  return Object.values(b.teammates).filter((m) => m.age <= 1.5 && !m.lie && m.available !== false && !m.kickOffside && m.lastSeen)
+    .map((m) => ({ m, d: dist(m.lastSeen, base) }));
+}
+// Hypothèse d'ingénierie : on ne se prend pour le demi que si l'on se tient réellement au pied de la mêlée (le demi sert au tunnel,
+// à ~2,3 m de côté dans le moteur) ; un joueur libre loin de là, qui ne voit pas le demi, ne se met pas à poser les questions.
+const PORTEE_BASE_DEMI = 6;
+function estDemi(b, melee, me) {
+  if (!me || (b.self && b.self.lie)) return false;
+  const base = { x: melee.x, y: melee.y };
+  const moi = dist(me, base);
+  if (moi > PORTEE_BASE_DEMI) return false;
+  return !librePres(b, base).some((o) => o.d < moi);
+}
+// Le relais que le demi interroge : le partenaire libre le plus proche de lui (id de l'équipe + numéro, tel qu'il le voit).
+function relaisDuDemi(b, me) {
+  let meilleur = null;
+  for (const m of Object.values(b.teammates)) {
+    if (m.age > 1.5 || m.lie || m.available === false || m.kickOffside || !m.lastSeen || !Number.isInteger(m.numero)) continue;
+    const d = dist(m.lastSeen, me);
+    if (!meilleur || d < meilleur.d) meilleur = { numero: m.numero, d };
+  }
+  return meilleur ? meilleur.numero : null;
+}
+
 // Ce que le 10 voit de la défense autour de la mêlée : avis NEAR / WIDE / ADVANCE.
 function avisDuDix(b, melee) {
   const adv = Object.values(b.opponents).filter((o) => o.age <= 2);
@@ -3999,7 +4033,7 @@ function avisDuDix(b, melee) {
   const proche = adv.filter((o) => dist(o.lastSeen, melee) <= 8).length;
   const large = (p) => Math.abs(p.y - melee.y) >= 12 && Math.abs(p.y - melee.y) <= 32 && Math.abs(p.x - melee.x) <= 14;
   const defLarge = adv.filter((o) => large(o.lastSeen)).length;
-  const attLarge = mates.filter((m) => m.numero >= 10 && large(m.lastSeen)).length + 1; // lui compris
+  const attLarge = mates.filter((m) => !m.lie && large(m.lastSeen)).length + 1; // lui compris
   if (attLarge > defLarge) return 'SCRUM_WIDE';
   return proche <= 2 ? 'SCRUM_NEAR' : 'SCRUM_ADVANCE';
 }
@@ -4066,7 +4100,9 @@ class ScrumMind {
     this.vus = new Set();
     this.askDix = null; this.askHuit = null; this.dernierEmis = -Infinity;
     this.avis = null; this.reponseHuit = null;
-    this.decision = null;       // 9 : décision finale annoncée
+    this.decision = null;       // demi : décision finale annoncée
+    this.demi = false;          // je me tiens au pied de la mêlée : je parle comme un demi (lu dans la situation, verrouillé pour la phase)
+    this.appeleur = null;       // 8 : celui qui m'a demandé de partir (je lui réponds et lui annonce)
     this.demandeDuNeuf = false; // 8 : le 9 a demandé le départ
     this.annonce = null;        // 8 : 'GO' | 'PASSE' (annoncé), 'ABORT'
     this.receveur = null;       // 8 : le partenaire qu'il a choisi pour la passe (numéro), lu dans ce qu'il voit
@@ -4099,6 +4135,10 @@ class ScrumMind {
     if (!monBallon || !comm || !me || me.auSol > 0) return out;
     const sortie = m.etat === 'MELEE_SORTIE';
     const num = this.agent.numero;
+    const monId = this.id;
+    if (!this.demi && !sortie && num !== 8 && estDemi(b, m, me)) this.demi = true; // le rôle se prend avant la sortie du ballon
+    const demi = this.demi;
+    const delEquipe = (h) => typeof h.from === 'string' && h.from[0] === equipe;
 
     for (const h of b.heard) {
       const cle = h.id || (h.from + ':' + h.kind + ':' + h.age);
@@ -4106,32 +4146,35 @@ class ScrumMind {
       if (h.phaseId && h.phaseId !== this.phaseId) continue;
       this.vus.add(cle);
       const du = (n) => h.from === equipe + n;
-      if (num === 10 && h.kind === 'SCRUM_OPTIONS_ASK' && du(9) && h.toId === this.id) {
+      if (!demi && num !== 8 && h.kind === 'SCRUM_OPTIONS_ASK' && delEquipe(h) && h.toId === monId) {
         const avis = avisDuDix(b, m);
         const r = this._emet(comm, me, t, avis, { toId: h.from, replyTo: h.id });
         if (r.accepted) out.push({ type: 'SCRUM_ADVICE', avis, to: h.from });
-      } else if (num === 8 && h.kind === 'SCRUM_8_ASK' && du(9) && h.toId === this.id) {
+      } else if (num === 8 && h.kind === 'SCRUM_8_ASK' && delEquipe(h) && h.toId === monId) {
+        this.appeleur = h.from;
         const v = huitPeutPartir(b, m, me);
         const r = this._emet(comm, me, t, v.ok ? 'SCRUM_8_READY' : 'SCRUM_8_BLOCKED', { toId: h.from, replyTo: h.id });
         if (r.accepted) out.push({ type: v.ok ? 'SCRUM_8_READY_SAID' : 'SCRUM_8_BLOCKED_SAID', raison: v.raison || null, to: h.from });
-      } else if (num === 9 && du(10) && h.replyTo && h.replyTo === this.askDix) {
+      } else if (demi && delEquipe(h) && h.replyTo && h.replyTo === this.askDix) {
         this.avis = h.kind; out.push({ type: 'SCRUM_ADVICE_HEARD', avis: h.kind });
-      } else if (num === 9 && du(8) && h.replyTo && h.replyTo === this.askHuit) {
+      } else if (demi && du(8) && h.replyTo && h.replyTo === this.askHuit) {
         this.reponseHuit = h.kind; out.push({ type: 'SCRUM_8_ANSWER_HEARD', reponse: h.kind });
-      } else if (num === 8 && h.kind === 'SCRUM_8_BREAK' && du(9)) {
+      } else if (num === 8 && h.kind === 'SCRUM_8_BREAK' && delEquipe(h) && h.from === this.appeleur) { // seul celui qui m'a interrogé me lance
         this.demandeDuNeuf = true; out.push({ type: 'SCRUM_BREAK_HEARD' });
-      } else if (num === 9 && h.kind === 'SCRUM_8_GOING' && du(8)) {
+      } else if (demi && h.kind === 'SCRUM_8_GOING' && du(8)) {
         this.cede = true;
-        const r = this._emet(comm, me, t, 'SCRUM_9_ACK', { toId: h.from });
+        // L'annonce a pu expirer entre l'écoute et l'accusé (TTL court) : l'accusé refusé par le transport n'est pas une erreur d'agent.
+        let r; try { r = this._emet(comm, me, t, 'SCRUM_9_ACK', { toId: h.from }); } catch (e) { if (!(e instanceof TypeError)) throw e; r = { accepted: false }; }
         out.push({ type: 'SCRUM_9_REPLANS', accuse: r.accepted, vers: 'SOUTIEN' });
       }
     }
 
-    if (num === 9) {
+    if (demi) {
       const pasPlus = t - this.dernierEmis >= 0.75;
-      if (this.askDix === null && pasPlus) {
-        const r = this._emet(comm, me, t, 'SCRUM_OPTIONS_ASK', { toId: equipe + '10' });
-        if (r.accepted) { this.askDix = r.id; this.tAsk = t; out.push({ type: 'SCRUM_ASKED', to: equipe + '10' }); }
+      const relais = relaisDuDemi(b, me);
+      if (this.askDix === null && pasPlus && relais != null) {
+        const r = this._emet(comm, me, t, 'SCRUM_OPTIONS_ASK', { toId: equipe + relais });
+        if (r.accepted) { this.askDix = r.id; this.tAsk = t; out.push({ type: 'SCRUM_ASKED', to: equipe + relais }); }
       } else if (this.askHuit === null && this.askDix !== null && pasPlus) {
         const r = this._emet(comm, me, t, 'SCRUM_8_ASK', { toId: equipe + '8' });
         if (r.accepted) { this.askHuit = r.id; out.push({ type: 'SCRUM_ASKED', to: equipe + '8' }); }
@@ -4150,10 +4193,10 @@ class ScrumMind {
       if (v.ok) {
         const choix = huitChoix(b, m, me);
         const vers = choix === 'PASSE' ? huitReceveur(b, m, me) : null;
-        const r = this._emet(comm, me, t, 'SCRUM_8_GOING', { toId: equipe + '9' });
+        const r = this._emet(comm, me, t, 'SCRUM_8_GOING', { toId: this.appeleur || undefined });
         if (r.accepted) { this.annonce = choix; this.receveur = vers; out.push({ type: 'SCRUM_8_GOING_SAID', choix, vers }); }
       } else {
-        const r = this._emet(comm, me, t, 'SCRUM_8_ABORT', { toId: equipe + '9' });
+        const r = this._emet(comm, me, t, 'SCRUM_8_ABORT', { toId: this.appeleur || undefined });
         this.annonce = 'ABORT';
         out.push({ type: 'SCRUM_8_ABORT_SAID', raison: v.raison, accuse: r.accepted });
       }
@@ -4162,7 +4205,7 @@ class ScrumMind {
   }
 }
 
-module.exports = { ScrumMind, avisDuDix, huitPeutPartir, huitChoix, huitReceveur };
+module.exports = { ScrumMind, estDemi, relaisDuDemi, avisDuDix, huitPeutPartir, huitChoix, huitReceveur };
 
   };
   defs["world-model.js"] = function (module, exports, require) {

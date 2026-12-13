@@ -128,15 +128,19 @@ class LocalCommunication {
         speakerId !== team + '8') {
       throw new TypeError('seul le numéro 8 peut annoncer son départ/abandon');
     }
-    if (kind === 'SCRUM_9_ACK' && speakerId !== team + '9') {
-      throw new TypeError('seul le numéro 9 peut accuser réception');
-    }
+    // Le rôle de demi se lit dans la situation (le joueur libre au pied de la mêlée), pas dans un numéro : le 8 prévient
+    // NOMMÉMENT celui qui l'a appelé (jamais tout le monde, jamais lui-même) et celui-ci lui accuse réception.
     if ((kind === 'SCRUM_8_GOING' || kind === 'SCRUM_8_ABORT') &&
-        toId !== team + '9') {
-      throw new TypeError('le 8 doit prévenir directement le 9');
+        (typeof toId !== 'string' || toId === speakerId)) {
+      throw new TypeError('le 8 doit prévenir directement le partenaire qui l\'a appelé');
     }
     if (kind === 'SCRUM_9_ACK' && toId !== team + '8') {
-      throw new TypeError('le 9 doit répondre directement au 8');
+      throw new TypeError('l\'accusé doit répondre directement au 8');
+    }
+    // Un accusé ne se dit qu'à une annonce qu'on a ENTENDUE, adressée à soi, dans la même mêlée (pas de télépathie, pas d'imposteur).
+    if (kind === 'SCRUM_9_ACK' && replyTo === null && !this.messages.some((g) => g.kind === 'SCRUM_8_GOING' && g.team === team && g.toId === speakerId &&
+        g.phaseId === phaseId && g.receivedBy.has(speakerId))) {
+      throw new TypeError('l\'accusé répond à une annonce du 8 entendue');
     }
     if (!this.enabled || !available) return { accepted: false, reason: 'UNAVAILABLE' };
     // Une réponse n'est possible que si le joueur a EFFECTIVEMENT entendu

@@ -5,7 +5,7 @@ const assert = require('assert');
 const { MatchEngine } = require('../engine/rugby-engine.js');
 const { configGOAP } = require('../engine/ai/goap-mode.js');
 const { LocalCommunication } = require('../engine/ai/local-communication.js');
-const { ScrumMind, avisDuDix, huitPeutPartir, huitChoix, huitReceveur } = require('../engine/ai/scrum-call.js');
+const { ScrumMind, estDemi, relaisDuDemi, avisDuDix, huitPeutPartir, huitChoix, huitReceveur } = require('../engine/ai/scrum-call.js');
 let nb = 0, ko = 0;
 function test(n, f) { nb++; try { f(); console.log('OK   ' + n); } catch (e) { ko++; console.error('FAIL ' + n + '\n' + e.stack.split('\n').slice(0, 4).join('\n')); } }
 
@@ -68,6 +68,67 @@ test('receveur du 8 : même choix dans l\'autre sens de jeu (image par rotation 
   assert.strictEqual(huitReceveur(croyances(8, { mates: { A10: [10, ...m(80, 45)] } }), melee(), loin), null);
 });
 
+test('le demi se LIT dans la situation : le joueur libre le plus près de la base, quel que soit son numéro ; relais = le plus proche du demi', () => {
+  // Le 10 est au pied de la mêlée (le 9 est exclu), l'ailier 14 est plus loin : le 10 est le demi, le 14 ne l'est pas.
+  const b10 = croyances(10, { mates: { A14: [14, 45, 60], A12: [12, 44, 50] } });
+  assert.strictEqual(estDemi(b10, melee(), { x: 48, y: 37 }), true);
+  const b14 = croyances(14, { mates: { A10: [10, 48, 37], A12: [12, 44, 50] } });
+  assert.strictEqual(estDemi(b14, melee(), { x: 45, y: 60 }), false);
+  // Un joueur lié ne l'est jamais ; un joueur libre loin de la base ne se prend pas pour le demi non plus.
+  const lie = croyances(10); lie.self.lie = true;
+  assert.strictEqual(estDemi(lie, melee(), { x: 48, y: 37 }), false);
+  assert.strictEqual(estDemi(croyances(10), melee(), { x: 30, y: 60 }), false);
+  // Numéros échangés, mêmes positions : même rôle.
+  assert.strictEqual(estDemi(croyances(3, { mates: { A5: [5, 45, 60] } }), melee(), { x: 48, y: 37 }), true);
+  // Le relais est le partenaire libre le plus proche du demi (pas « le 10 »).
+  assert.strictEqual(relaisDuDemi(croyances(9, { mates: { A12: [12, 44, 50], A11: [11, 46, 44], A15: [15, 30, 35] } }), { x: 48, y: 37 }), 11);
+  const b = croyances(9, { mates: { A11: [11, 46, 44], A10: [10, 47, 40] } }); b.teammates.A10.lie = true;
+  assert.strictEqual(relaisDuDemi(b, { x: 48, y: 37 }), 11, 'un partenaire lié ne relaie pas');
+});
+
+test('mêlée sans le 9 : celui qui se tient au pied de la mêlée interroge, le 8 lui répond et lui annonce son départ', () => {
+  const comm = new LocalCommunication();
+  const pos = { A10: { x: 48, y: 37 }, A11: { x: 46, y: 44 }, A8: { x: 51, y: 35 } };
+  const joueurs = { A10: { numero: 10, auSol: 0, puissance: 40, x: 48, y: 37 }, A11: { numero: 11, auSol: 0, puissance: 40, x: 46, y: 44 },
+    A8: { numero: 8, auSol: 0, puissance: 90, x: 51, y: 35, sensAttaque: 1, car: { passeApresContact: 40 } } };
+  const esprits = Object.fromEntries(Object.keys(pos).map((id) => [id, new ScrumMind({ team: 'A', numero: +id.slice(1) })]));
+  const heard = Object.fromEntries(Object.keys(pos).map((id) => [id, []]));
+  const ev = [];
+  const mates = { A10: [10, 48, 37], A11: [11, 46, 44], A8: [8, 51, 35] };
+  for (let t = 100; t < 110; t += 0.1) {
+    const m = melee({ etat: t < 103 ? 'MELEE_CONTESTATION' : 'MELEE_SORTIE', qualite: 'DOMINANT', vainqueur: t < 103 ? null : 'A' });
+    for (const id of Object.keys(pos)) {
+      for (const h of comm.hear({ listenerId: id, team: 'A', x: pos[id].x, y: pos[id].y, time: t })) heard[id].push(h);
+      const autres = Object.fromEntries(Object.entries(mates).filter(([k]) => k !== id));
+      const b = croyances(+id.slice(1), { mates: autres, opps: { B12: [12, 56, 48] }, t, heard: heard[id].map((h) => Object.assign({}, h, { age: t - h.heardAt })) });
+      if (b.teammates.A8) b.teammates.A8.lie = true; // le 8 est lié dans le paquet, ses partenaires le voient
+      if (id === 'A8') b.self.lie = true;
+      for (const e of esprits[id].etape(b, { tempsMatch: t, melee: m }, comm, joueurs[id], {})) ev.push(Object.assign({ id, t: +t.toFixed(1) }, e));
+    }
+  }
+  assert.strictEqual(ev[0].id, 'A10', 'le premier à parler est le joueur libre au pied de la mêlée');
+  assert.ok(ev.some((e) => e.id === 'A11' && e.type === 'SCRUM_ADVICE'), 'le partenaire libre le plus proche répond');
+  assert.ok(ev.some((e) => e.id === 'A10' && e.type === 'SCRUM_CALLED'), 'il tranche');
+  const going = ev.find((e) => e.id === 'A8' && e.type === 'SCRUM_8_GOING_SAID');
+  assert.ok(going && ev.some((e) => e.id === 'A10' && e.type === 'SCRUM_9_REPLANS'), 'le 8 annonce à celui qui l\'a appelé, qui se retire');
+  assert.ok(!ev.some((e) => e.id === 'A11' && e.type === 'SCRUM_ASKED'), 'un seul demi : le relais ne pose pas de question');
+});
+
+test('le 8 ne part que sur l\'appel de CELUI qui l\'a interrogé (pas sur un ordre venu d\'un autre partenaire)', () => {
+  const comm = new LocalCommunication({ cooldownSeconds: 0 });
+  const joueur = { numero: 8, auSol: 0, puissance: 90, x: 51, y: 35, sensAttaque: 1, car: { passeApresContact: 40 } };
+  const esprit = new ScrumMind({ team: 'A', numero: 8 });
+  const m = melee({ etat: 'MELEE_SORTIE', vainqueur: 'A', qualite: 'DOMINANT' });
+  const dit = (de, kind, x, y, t) => comm.emit({ speakerId: de, team: 'A', kind, toId: 'A8', x, y, time: t, phaseId: 'M7' });
+  const ecoute = (t) => comm.hear({ listenerId: 'A8', team: 'A', x: 51, y: 35, time: t, phaseId: 'M7' }).map((h) => Object.assign({}, h, { age: t - h.heardAt }));
+  const pas = (t) => { const x = croyances(8, { mates: { A10: [10, 48, 37], A14: [14, 45, 40] }, heard: ecoute(t), t }); x.self.lie = true;
+    return esprit.etape(x, { tempsMatch: t, melee: m }, comm, joueur, {}); };
+  dit('A10', 'SCRUM_8_ASK', 48, 37, 100); pas(100.6);          // A10 l'interroge : il lui répond
+  dit('A14', 'SCRUM_8_BREAK', 45, 40, 100.8);                  // un autre crie « Départ du huit ! »
+  assert.ok(!pas(101.6).some((e) => e.type === 'SCRUM_BREAK_HEARD'), 'un ordre venu d\'un autre est ignoré');
+  dit('A10', 'SCRUM_8_BREAK', 48, 37, 102);                    // celui qui l'a interrogé le lance
+  assert.ok(pas(102.6).some((e) => e.type === 'SCRUM_BREAK_HEARD'), 'l\'appel de celui qui m\'a interrogé est entendu');
+});
 // Dialogue complet entre les trois esprits, à travers le vrai transport de voix.
 function jouerDialogue({ qualite = 'DOMINANT', puissance8 = 90, largeOuvert = false } = {}) {
   const comm = new LocalCommunication();
@@ -86,6 +147,8 @@ function jouerDialogue({ qualite = 'DOMINANT', puissance8 = 90, largeOuvert = fa
       const autres = Object.fromEntries(Object.entries(mates).filter(([k]) => k !== id));
       const b = croyances(+id.slice(1), { mates: autres, opps: { B12: [12, 56, 48], B13: [13, 56, 55] }, t,
         heard: heard[id].map((h) => Object.assign({}, h, { age: t - h.heardAt })) });
+      if (b.teammates.A8) b.teammates.A8.lie = true; // le 8 est lié dans le paquet, ses partenaires le voient
+      if (id === 'A8') b.self.lie = true;
       for (const e of esprits[id].etape(b, { tempsMatch: t, melee: m }, comm, joueurs[id], {})) ev.push(Object.assign({ id, t: +t.toFixed(1) }, e));
     }
   }

@@ -771,10 +771,16 @@ const CAS = [
     verifier: (r) => [[!(r.demandeHuit && r.demandeHuit.action === 'PASSE') || r.demandeHuit.vers != null,
       `demande du 8 au moteur : ${JSON.stringify(r.demandeHuit)} (ballon donné à ${r.porteurs[0] || 'personne'})`]] },
   { id: 'MELEE-NEUF-EXCLU', niveau: 'GOAP', lot: 2, injecte: 'scène de MELEE-SORTIE-ANNONCE ; le n°9 exclu (sinBin, posé hors du terrain de jeu)',
-    dette: 'dialogue de mêlée réservé aux NUMÉROS 9, 10 et 8 (scrum-call.js) et demi de remplacement DÉSIGNÉ par le moteur (_demiDeMeleeDisponible) : sans n°9, personne ne parle et l\'ailier 14 est nommé demi de mêlée',
+    // Dette levée le 13 déc. 2026 : le rôle de demi se lit dans la situation (joueur libre le plus près de la base, scrum-call.js estDemi) et, en GOAP, le moteur n'ordonne plus les remplaçants par numéros : l'arrière libre le plus près de la marque prend la base.
     titre: 'Le 9 exclu : le joueur qui prend la base parle à ses partenaires comme un demi de mêlée (le rôle suit la situation, pas le numéro)',
     jouer: (attaque, graine) => jouerFixe('MELEE', attaque, graine, { avantDepart: (c) => { const n = c.att(9); n.sinBin = 600; n.x = c.attaque === 'A' ? 2 : 98; n.y = 2; } }),
     verifier: (r) => [[r.dits.some((d) => /SCRUM_(ASKED|CALLED)/.test(d.type)), `paroles des attaquants : ${r.dits.map((d) => d.qui + ':' + d.type).join(' ') || 'aucune'} ; ballon sorti par ${r.sortie && r.sortie.porteur}`]] },
+  { id: 'MELEE-NEUF-ADVERSE-EXCLU', niveau: 'MOTEUR', lot: 2, injecte: 'scène de MELEE-SORTIE-ANNONCE ; le n°9 DÉFENSEUR exclu (sinBin, posé hors du terrain de jeu)',
+    // Loi 19 : le demi défenseur peut se tenir près de la mêlée (sa propre ligne) ; son remplaçant aussi. Rouge avant le 13 déc. 2026 :
+    // le remplaçant était sifflé hors-jeu (la ligne des 6,5 m ne vaut que pour les autres arrières).
+    titre: 'Le 9 défenseur exclu : son remplaçant au pied de la mêlée n\'est pas sifflé hors-jeu',
+    jouer: (attaque, graine) => jouerFixe('MELEE', attaque, graine, { avantDepart: (c) => { const n = c.dfd(9); n.sinBin = 600; n.x = c.def === 'A' ? 2 : 98; n.y = 2; } }),
+    verifier: (r) => [[!/^FAUTE/.test(r.issue || ''), `issue : ${r.issue} (ballon sorti par ${r.sortie && r.sortie.porteur})`]] },
   { id: 'TOUCHE-SORTIE', niveau: 'GOAP', lot: 2, injecte: 'alignements et lignes arrières posés ; rituel non chronométré',
     titre: 'Touche : le 9 appelle après l\'avis du 10, les avants entendent l\'appel avant le lancer ; ballon gagné, le premier porteur agit (ou ballon perdu au saut, résultat moteur)',
     jouer: (attaque, graine) => jouerFixe('TOUCHE', attaque, graine),
