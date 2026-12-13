@@ -19,6 +19,11 @@ Aucune correction moteur ici. Priorité suivante côté maul : opposer deux scè
 
 **Sorties négociées.** Le 10 choisit le plan, le 8 peut proposer une révision tardive, le 9 tranche et peut jouer au ras. [Contrats et onze scènes](docs/SIMULATION_V4/24_CHOIX_DE_SORTIE_NEGOCIE.md). Trois écarts suivis : dialogue ruck absent, révision du 8 entendue sans nouvelle décision tracée du 9, choix ras/passe asymétrique en miroir. Deux témoins supplémentaires : la défense qui monte peut bloquer le lâcher malgré une demande de passe ; un ailier devant le botteur ne constitue pas un chasseur prêt. Aucun changement de comportement du moteur dans cette tranche.
 
+**Profils et adaptation (22 cas supplémentaires).** [Résultats et matrice des stratégies](docs/SIMULATION_V4/25_PROFILS_ET_PLANS_EN_MATCH.md).
+- `ADAPTATION-ATTAQUE-GOAP` et `ADAPTATION-LARGEUR-GOAP` : bloc moteur mis à jour mais plan GOAP non rafraîchi. Six demandes d'occupation enregistrées, six passes au lieu du coup de pied que joue le témoin avec le plan actualisé. La consigne de largeur reste également ancienne pour l’ailier.
+- `PROFILS-JAUNE-RETOUR-BALLON-VIVANT` : 6/6 réintégrations dès l'échéance du compteur alors que le jeu est encore vivant. Distinguer fin du délai, autorisation de retour et effectif.
+- À modéliser séparément : qualification d'un plaquage dangereux et carton rouge, précision d’un dégagement réellement mal frappé, puis réactions tactiques à ces événements. Le témoin « touche manquée » de ce lot est une récupération adverse avant la touche, pas une mesure de mauvaise frappe. Pas de changement moteur.
+
 ## Constat d'arbitrage du 5 décembre 2026 — décisions de porteur encore prises par le moteur
 
 ### [x] FUNC-RM-032 — Sans intention `jeu` de l'agent, le porteur GOAP retombe dans l'arbre de décision LEGACY — P1

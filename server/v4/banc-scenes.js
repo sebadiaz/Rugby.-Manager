@@ -901,6 +901,8 @@ CAS.push(...tactiques.cas);
 CAS.push(...require('./scenes-conquete.js')({ construire, formationMelee, formationTouche }));
 
 CAS.push(...require('./scenes-negociation.js')({ jouerFixe, jouerRelais, jouerPorteur: tactiques.jouerPorteur }));
+CAS.push(...require('./scenes-profils.js')({ construire, formationTouche, jouerPorteur: tactiques.jouerPorteur }));
+CAS.push(...require('./scenes-adaptation.js')({ construire, formationMelee, formationTouche, instruments: tactiques.instruments }));
 
 // ---------------------------------------------------------------------------------------------------------------------
 function executer(cas, graines, opts) {

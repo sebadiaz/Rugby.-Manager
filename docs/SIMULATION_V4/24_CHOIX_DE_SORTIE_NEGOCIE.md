@@ -79,3 +79,5 @@ compare deux positions au départ du portage). Ajouter une chandelle
 préparée dont le chasseur se replace, un chasseur qui ne vient pas et une
 passe lâchée puis interceptée par un défenseur qui ferme réellement le
 couloir. Le moteur actuel ne sait pas encore négocier tout ce protocole.
+
+Voir aussi la [matrice des profils et des plans qui changent en match](25_PROFILS_ET_PLANS_EN_MATCH.md).
