@@ -535,7 +535,7 @@ const ACTIONS = Object.freeze([
     { meters: 'ballon', fatigue: 0.25, loss: 0, fault: 0.02 }, 'loi 10 : rester en jeu derrière le porteur', 'position au temps du contact'),
   A('A14', 'RUN_SUPPORT_OUTSIDE', { SELF_AVAILABLE: true, SELF_ONSIDE: true, TEAM_POSSESSION: true, HAS_BALL: false }, { SAFE_SUPPORT_LANE: true },
     { meters: 'ballon', fatigue: 0.3, loss: 0, fault: 0.02, extra: 0.4 }, 'loi 10 : rester en jeu derrière le porteur', 'position au temps de la passe'),
-  A('A15', 'HOLD_WIDTH', { SELF_AVAILABLE: true, SELF_ONSIDE: true }, { RECEIVER_OPEN: true },
+  A('A15', 'HOLD_WIDTH', { SELF_AVAILABLE: true, SELF_ONSIDE: true }, { SELF_WIDE: true },
     { fixed: 0.6, fatigue: 0.05, loss: 0, fault: 0.0 }, null, 'bande latérale tenue'),
   A('A23', 'KICK_FOR_TERRITORY', { HAS_BALL: true, SELF_ONSIDE: true, SELF_GROUNDED: false }, { BALL_IN_FLIGHT: true, HAS_BALL: false },
     { fixed: 0.9, fatigue: 0.1, loss: 0.35, fault: 0.02 }, 'loi 10/18 : pied légal, touche directe seulement des 22 m', 'coup de pied réel du moteur, ballon en vol'),
@@ -765,7 +765,7 @@ const BUTS_PLANIFIABLES = Object.freeze({
   COUNTER_RUCK: { SELF_BOUND: true }, // contre-ruck : se lier (BIND_RUCK) et pousser ; le moteur résout la poussée (loi 15.10)
   DISTRIBUTE_BALL: { DISTRIBUTED: true },
   SUPPORT_CARRIER: { SAFE_SUPPORT_LANE: true },
-  BE_PASS_OPTION: { RECEIVER_OPEN: true },
+  // BE_PASS_OPTION relève du placement continu. Sans cible, ne pas lancer A15.
   PREVENT_TRY: { TRY_PREVENTED: true },
   GAIN_TERRITORY: { BALL_IN_FLIGHT: true },
 });
@@ -1285,7 +1285,7 @@ module.exports = { appliquerAptitudes, facteur, REFERENCE, C_GRATTAGE, C_ARRIVEE
  */
 'use strict';
 
-const FACT_SCHEMA_VERSION = '1.0.0';
+const FACT_SCHEMA_VERSION = '1.1.0';
 
 // nom -> { scope, authority, implemented }
 const FACTS = Object.freeze({
@@ -1314,6 +1314,8 @@ const FACTS = Object.freeze({
   SCRUM_BALL_IN: { scope: 'phase', authority: 'authoritative', implemented: true },
   MAUL_BIND_LEGAL: { scope: 'phase', authority: 'future', implemented: false },
   KICK_CHASE_ONSIDE: { scope: 'individuel', authority: 'self', implemented: true },
+  // Tenir sa largeur ne modifie pas le marquage du 10 observé par le passeur.
+  SELF_WIDE: { scope: 'résultat', authority: 'event', implemented: false },
   RECEIVER_OPEN: { scope: 'individuel', authority: 'perceived', implemented: true },
   DISTRIBUTED: { scope: 'résultat', authority: 'event', implemented: false },
   POSSESSION_SECURED: { scope: 'équipe', authority: 'future', implemented: false },

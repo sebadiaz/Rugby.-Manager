@@ -62,11 +62,37 @@ def classement(e, suite):
         return {102: 'Pick and go', 104: 'Relance après réception', 106: 'Course de soutien'}.get(typ)
 
 
+def contexte_touche(lignes, i, jouables):
+    """Dernier geste proche dans le flux, sans déduire une causalité."""
+    lancer = lignes[i]
+    for j in range(i - 1, max(-1, i - 32), -1):
+        a = lignes[j]
+        if a['period'] != lancer['period']:
+            break
+        if a['action'] in ('15', '17', '26'):  # métadonnées de séquence et changements
+            continue
+        dt = secondes(lancer) - secondes(a)
+        if secondes(a) < 0 or not 0 <= dt <= 90:
+            break
+        if a['action'] == '4' and a['Actionresult'] == '193':
+            if a['team_id'] == lancer['team_id']:
+                return {'contexte': 'Pied du camp lanceur'}
+            scene = jouables.get(a['ID'])
+            if scene:
+                return {'contexte': 'Pied adverse', 'avant': scene}
+            return {'contexte': 'Pied adverse'}
+        if a['action'] in ('2', '8', '12'):
+            return {'contexte': 'Plaquage ou perte'}
+        break
+    return {'contexte': 'Indéterminé'}
+
+
 def extraire(fichier):
     root = ElementTree.parse(fichier)
     match = root.find('.//FixData/Data').attrib
     joueurs = {p.get('PLID'): int(p.get('ShirtNo')) for p in root.iter('Player')}
     lignes = [e.attrib for e in root.iter('ActionRow')]
+    pieds = {}
     for i, e in enumerate(lignes):
         code = int(e['action'])
         if code not in PHASES or e['period'] not in ('1', '2'):
@@ -100,9 +126,14 @@ def extraire(fichier):
             equipes.reverse()
         elif e['team_id'] != match['FxHTID']:
             continue
-        yield dict(id=e['FXID'] + '-' + e['ID'], date=match['FxDate'], equipes=equipes,
+        scene = dict(id=e['FXID'] + '-' + e['ID'], date=match['FxDate'], equipes=equipes,
                    phase=PHASES[code], periode=int(e['period']), t=t, x=x, y=y,
                    porteur=numero if code in (1, 4) else None, observation=label, suite=suite)
+        if code == 4:
+            pieds[e['ID']] = scene
+        if code == 6:
+            scene.update(contexte_touche(lignes, i, pieds))
+        yield scene
 
 
 def main():

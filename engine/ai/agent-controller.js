@@ -45,7 +45,7 @@ const BUTS_PLANIFIABLES = Object.freeze({
   COUNTER_RUCK: { SELF_BOUND: true }, // contre-ruck : se lier (BIND_RUCK) et pousser ; le moteur résout la poussée (loi 15.10)
   DISTRIBUTE_BALL: { DISTRIBUTED: true },
   SUPPORT_CARRIER: { SAFE_SUPPORT_LANE: true },
-  BE_PASS_OPTION: { RECEIVER_OPEN: true },
+  // BE_PASS_OPTION relève du placement continu. Sans cible, ne pas lancer A15.
   PREVENT_TRY: { TRY_PREVENTED: true },
   GAIN_TERRITORY: { BALL_IN_FLIGHT: true },
 });

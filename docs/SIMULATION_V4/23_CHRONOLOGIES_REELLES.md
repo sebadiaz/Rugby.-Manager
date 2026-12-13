@@ -174,3 +174,35 @@ node server/test-v4-ruck-release.js
 | Pénalités | 22,5 | 21,1 |
 
 **Verdict en attente.** Le défaut local du receveur est corrigé. Les volumes de passes et de touches se dégradent sur cet échantillon. La médiane de touches atteint 41 (25 dans la référence anglaise). Conserver le correctif en brouillon. Examiner les motifs de sortie, les choix du 9 et les appels entendus, puis répéter les comparaisons sur d’autres graines. Aucun quota ajouté.
+
+## Rejouer avant et après le pied
+
+Le sélecteur « Départ du rejeu » donne accès à 888 paires sur deux saisons, dont 507 coups de pied d’occupation, 375 box kicks, 5 pieds rasants et un petit pied. Dans chaque paire, on peut rejouer la décision du porteur puis sélectionner le lancer historique. Le camp A désigne le camp actif au départ, donc il change entre les deux scènes. Les deux simulations sont indépendantes. Le jeu ne force ni le coup de pied ni la sortie. Les temps proviennent du chronomètre du match.
+
+Exemple Gloucester – Exeter du 1er septembre 2017, première période. [Choix du 9 de Gloucester à 0′31](../situations/index.html?scene=118011-14394655&joueur=A9&graine=7) et [lancer d’Exeter à 0′46](../situations/index.html?scene=118011-14394658&joueur=A2&graine=7). Changer le départ conserve la paire et réinitialise le filtre de situation.
+
+Sur les 4 649 touches admissibles, le dernier geste retenu est un pied du camp lanceur dans 2 302 cas, un pied adverse dans 1 132 cas, un plaquage ou une perte dans 626 cas. Pour 589 autres cas, le contexte reste indéterminé. Ces proximités dans le flux ne prouvent pas la cause de la sortie. En particulier, un pied du camp lanceur ne suffit pas à identifier une pénaltouche.
+
+La recherche remonte au plus 31 lignes de la même période, ignore les codes 15, 17 et 26, et s’arrête au premier autre geste. Un pied de code 4 et résultat 193 doit précéder le lancer de 0 à 90 secondes. Parmi les 1 132 pieds adverses, 888 satisfont aussi les critères de position, numéro et catégorie du convertisseur. Les deux fichiers JS sont générés depuis le JSONL enrichi, dans un répertoire de sortie vide.
+
+```sh
+python3 server/chronologies/situations.py dossier_XML enrichi.jsonl --toutes
+mkdir saisons
+python3 server/chronologies/duos.py enrichi.jsonl saisons
+node server/test-rejeu-duos.js
+```
+
+## Décision du 9
+
+Le fait SELF_WIDE représente la largeur tenue par le joueur. RECEIVER_OPEN reste une perception du 10. Quand celui-ci est marqué à moins de 3 m, se décaler soi-même ne suffit plus à remplir la précondition de PASS_TO_10. Le 9 peut encore chercher un groupe d’avants ou un autre partenaire si les conditions le permettent. Sans cible de placement, aucun HOLD_WIDTH n’est lancé pour se proposer.
+
+Les deux incidents de la graine 7 sont couverts par `node server/test-rejeu-distribution.js`. Sur les mêmes 35 scènes que le relevé précédent, les refus sans cible passent de 4 à 0. Le total NO_PLAN passe de 4 235 à 4 237 (+1 sur 118011-14394650 et 118012-14401665). Aucun NO_PLAN sur BE_PASS_OPTION, aucune erreur de décision. Les nombres de passes et pieds du camp A et la longueur du journal sont identiques scène par scène.
+
+## Mesurer les sorties
+
+```sh
+TRACER_TOUCHES=1 node server/chronologies/comparer.js 10 1 > traces.jsonl
+node server/chronologies/bilan-touches.js < traces.jsonl
+```
+
+Le relevé sépare attribution, remise rapide, incrément du compteur lineouts et événement TOUCHE_LANCER. Les six dernières colonnes répartissent uniquement les incréments. Une sortie directe est détectée en vol, un rebond pendant la course au ballon au sol. Les 50:22 et plaquages en touche sont isolés grâce au journal. Le champ type de chaque trace conserve la nature du ballon en vol, y compris les ballons échappés. Le contrôle échoue si le total ne correspond pas au compteur des deux camps.

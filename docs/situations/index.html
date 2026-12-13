@@ -24,6 +24,14 @@ ol{padding:0;list-style:none;margin:0;max-height:230px;overflow:auto}li{padding:
 <label class="large">Match et chronomètre<select id="cas"></select></label>
 <label id="pagination">Page (100 scènes)<input type="number" id="page" min="1" value="1"></label>
 </div>
+<div class="ligne">
+<label id="duos" hidden>Départ du rejeu<select id="depart">
+<option value="toutes">Catalogue général</option>
+<option value="avant">Pied adverse avant la touche</option>
+<option value="apres">Touche après ce pied</option>
+</select></label>
+<span id="lien"></span>
+</div>
 <p id="source"></p>
 <div class="ligne">
 <label class="large">Variante<select id="variante"><option value="base">Référence</option><option value="audace">A · Prise de risque à 90/100</option>
@@ -62,5 +70,6 @@ ol{padding:0;list-style:none;margin:0;max-height:230px;overflow:auto}li{padding:
 </main>
 <script src="../rugby-engine.js"></script><script src="../rugby-ai.js"></script>
 <script src="scenario-harness.js"></script><script src="rejouer.js"></script>
+<script src="duos-2017.js"></script><script src="duos-2018.js"></script>
 <script src="catalogue.js"></script><script src="interface.js"></script>
 </html>
