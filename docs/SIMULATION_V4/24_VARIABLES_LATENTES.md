@@ -58,3 +58,5 @@ Même environnement Python que pour la régression du chapitre 23. Le fichier de
 python3 server/chronologies/test_latentes.py
 OPENBLAS_NUM_THREADS=1 python3 server/chronologies/latentes.py dossier_XML stabilite.csv > bilan.csv
 ```
+
+[Suite de l’étude avec analyse factorielle et modèle hiérarchique](25_FACTEURS_ET_BAYES.md)
