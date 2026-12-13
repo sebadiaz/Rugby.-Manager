@@ -1,13 +1,13 @@
-# V4 — Dialogues tactiques à l'initiative du n°9, et choix en mêlée, touche et jeu courant
+# V4 — Dialogues tactiques en mêlée, touche et jeu courant
 
-**Décision produit du 8 novembre 2026.** Dans les situations tactiques considérées ici, le **demi de mêlée (n°9) prend l'initiative de la demande** : il échange avec l'ouvreur (n°10) **pour la touche et pour la mêlée**, et discute **expressément avec le n°8 d'un éventuel départ du 8 sur mêlée** ; le 9 choisit finalement l'option tactique et l'annonce ; en plein jeu, il prévient les trois-quarts avant de tenter une chandelle (*up-and-under*). Ce sont **des discussions entre agents autonomes**, jamais des commandes émanant d'une IA d'équipe.
+**Mise à jour du 13 décembre 2026 :** en sortie de ruck et de mêlée, [la nouvelle référence](24_CHOIX_DE_SORTIE_NEGOCIE.md) donne au **10 le choix du plan de départ**, au **8 la possibilité de proposer un changement tardif**, et au **9 le dernier mot**. À la touche, le protocole précédent n'est pas modifié ici. Cette page conserve le cadre d'origine ; pour les cas vérifiés, consulter les tests de la référence.
 
-**Statut :** scénario de conception, protocole d'appels étendu et tests de transport. L'IA de match ne dialogue **pas encore réellement**. Le transport connaît les appels et sait gérer un `toId` et un `replyTo` ; l'IA GOAP de chaque participant doit encore être raccordée.
+**Historique, 8 novembre 2026 :** le demi de mêlée prend l'initiative de la demande, échange avec l'ouvreur et consulte le 8 en mêlée. Il ne dirige pas une IA collective. Les agents parlent déjà en mêlée et en touche ; l'appel avant la chandelle et le dialogue de sortie de ruck restent à raccorder.
 
 ## 1. Principe de communication : celui qui parle ne possède pas le cerveau de celui qui écoute
 
 - Le n°9 **demande, consulte, propose et annonce**.
-- Le n°10 donne son avis suivant ce qu'il voit : défense, largeur, nombre de joueurs, espace, emplacement du terrain.
+- En sortie de ruck et de mêlée, le n°10 choisit un plan suivant ce qu'il voit : défense, largeur, nombre de joueurs, espace, emplacement du terrain.
 - Les avants répondent suivant les faits physiques qu'ils perçoivent : stabilité, fatigue, pression, possession, sauteurs disponibles.
 - Le n°9 choisit sa **propre** option tactique : passe, lancement, demande de poussée, jeu au pied.
 - Le lanceur, le sauteur, le pilier et chaque arrière peuvent **accepter, interpréter, retarder ou abandonner** la demande selon leur but, l'état du ballon, la loi et la faisabilité.
@@ -74,7 +74,7 @@ Scène : touche A près de la médiane, A en possession du lancer, défense B re
 
 ## 4. Mêlée : le 9 consulte le 10 **et le 8**, puis choisit
 
-La stratégie de mêlée appartient au **n°9**. Ce dernier collecte des informations pour décider **au près, au large, faire avancer la mêlée ou demander un départ du 8**. Le 10 participe à la lecture de la défense ; le 8 participe au choix de départ depuis l'arrière de la mêlée et à l'évaluation de la pression adverse. Les avants renseignent sur stabilité et poussée.
+Le **10 prépare le plan de sortie** ; le **9 tranche en dernier**. Le 9 collecte des informations pour décider **au près, au large, faire avancer la mêlée ou demander un départ du 8**. Le 10 choisit l'option initiale après lecture de la défense ; le 8 participe au choix de départ et peut proposer une autre option avant la prise si la pression change. Les avants renseignent sur stabilité et poussée.
 
 ### Discussion complète
 

@@ -4,6 +4,26 @@ Audit initial du **23 octobre 2026**. Sources examinées sur `main` au commit `4
 
 Ce fichier donne une liste opérationnelle à partir du code, de reproductions isolées, de simulations et d'un parcours de la démo. Il complète [TODO_AUDIT.md](TODO_AUDIT.md), qui conserve les preuves et l'historique détaillés, et [ROADMAP_FOOTBALL_MANAGER.md](ROADMAP_FOOTBALL_MANAGER.md), qui suit la profondeur de gestion. Ne pas supprimer leurs historiques, recréer une fonction déjà livrée ou interpréter une ancienne mesure comme l'état actuel.
 
+## Banc de phases isolées du 13 décembre 2026
+
+Neuf nouveaux cas testent le maul, l’avantage, l’enchaînement essai–transformation et le coup d’envoi. Ils complètent les scènes déjà présentes (ruck, mêlée, touche, réception au pied). Commande : `node server/v4/banc-scenes.js --phase MAUL`, ou un identifiant exact. [Guide et limites des preuves](docs/replays/labo-situations/PHASES.md).
+
+Aucune correction moteur ici. Priorité suivante côté maul : opposer deux scènes non injectées (pack qui avance / défense qui bloque) et enregistrer qui demande effectivement la sortie, qui joue le ballon et quand. Le test actuel d’arbitrage à l’arrêt ne démontre pas cette décision d’agent.
+
+**Extension du même banc.** 44 cas supplémentaires : passes, ballons libres, touche rapide, jeu au pied et 50:22, marque, en-but, jeu rapide, sanctions, chrono, poussée du maul et discipline. Voir le [tableau des phases](docs/replays/labo-situations/TABLEAU-PHASES.md) pour les témoins, les limites et les prochains cas. Aucun correctif moteur n'est revendiqué.
+
+**Situations de jeu (27 cas supplémentaires, 123 au total).** [Fixtures, observations et commandes](docs/replays/labo-situations/SITUATIONS-DE-JEU.md). Aucun changement moteur. Trois écarts reproduits :
+- **Touche** (`ALIGNEMENT-APPEL-CHANGE-CIBLE`) : avec les mêmes profils et tirages, `LINEOUT_FRONT` et `LINEOUT_MIDDLE` visent tous deux le n°6 à 11,1 m (6/6). Vérifier que la cible suit l’appel effectif, pas seulement l’annonce.
+- **Chandelle** (`UPUNDER-APPEL-AVANT`) : six chandelles choisies et bottées par le 9, aucune annonce `KICK_HIGH` avant la frappe. Attendu : annonce, audition locale, décision indépendante, ballon frappé seulement si l’option reste valide.
+- **Largeur** (`SOUTIEN-AILE-MIROIR`) : le rôle de l’ailier éloigné du ballon n’est pas invariant lorsque le terrain tourne (3 échecs côté B). Ne pas corriger en permutant les numéros dans le test ; relire le repère de la ligne.
+
+**Sorties négociées.** Le 10 choisit le plan, le 8 peut proposer une révision tardive, le 9 tranche et peut jouer au ras. [Contrats et onze scènes](docs/SIMULATION_V4/24_CHOIX_DE_SORTIE_NEGOCIE.md). Trois écarts suivis : dialogue ruck absent, révision du 8 entendue sans nouvelle décision tracée du 9, choix ras/passe asymétrique en miroir. Deux témoins supplémentaires : la défense qui monte peut bloquer le lâcher malgré une demande de passe ; un ailier devant le botteur ne constitue pas un chasseur prêt. Aucun changement de comportement du moteur dans cette tranche.
+
+**Profils et adaptation (22 cas supplémentaires).** [Résultats et matrice des stratégies](docs/SIMULATION_V4/25_PROFILS_ET_PLANS_EN_MATCH.md).
+- `ADAPTATION-ATTAQUE-GOAP` et `ADAPTATION-LARGEUR-GOAP` : bloc moteur mis à jour mais plan GOAP non rafraîchi. Six demandes d'occupation enregistrées, six passes au lieu du coup de pied que joue le témoin avec le plan actualisé. La consigne de largeur reste également ancienne pour l’ailier.
+- `PROFILS-JAUNE-RETOUR-BALLON-VIVANT` : 6/6 réintégrations dès l'échéance du compteur alors que le jeu est encore vivant. Distinguer fin du délai, autorisation de retour et effectif.
+- À modéliser séparément : qualification d'un plaquage dangereux et carton rouge, précision d’un dégagement réellement mal frappé, puis réactions tactiques à ces événements. Le témoin « touche manquée » de ce lot est une récupération adverse avant la touche, pas une mesure de mauvaise frappe. Pas de changement moteur.
+
 ## Constat d'arbitrage du 5 décembre 2026 — décisions de porteur encore prises par le moteur
 
 ### [x] FUNC-RM-032 — Sans intention `jeu` de l'agent, le porteur GOAP retombe dans l'arbre de décision LEGACY — P1

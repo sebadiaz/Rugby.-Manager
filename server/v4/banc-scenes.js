@@ -11,11 +11,11 @@
 //   GOAP     — pilote et moteur réels ; on instrumente SANS modifier le comportement (enveloppes en lecture) : ce que
 //              l'agent a perçu au moment de décider, ses buts candidats et leurs priorités, le but retenu, l'action,
 //              l'intention, l'acceptation ou le refus par le moteur et l'effet.
-//   SEQUENCE — (lot suivant) de la base du ruck à la première action exécutée du relayeur, autres agents actifs.
+//   SEQUENCE — plusieurs actions/phases enchaînées par le moteur, autres agents actifs.
 //
 // MIROIR : chaque scène se joue dans les deux sens (A attaque, puis B attaque). La scène B est la rotation de 180°
 // de la scène A (x -> 100 - x, y -> 70 - y) et chaque joueur y reçoit les MÊMES caractéristiques que son homologue de
-// la scène A (copiées depuis un moteur de référence de même graine) : seul le sens change.
+// la scène A (copiées depuis un moteur de référence, de même graine sauf fixture explicitement figée) : seul le sens change.
 //
 // DETTES : un cas marqué `dette` décrit un comportement CONNU COMME MAUVAIS. Il doit être rouge ; s'il devient vert, le
 // banc échoue pour qu'on retire le drapeau (la dette a été levée, il faut le dire). On ne verrouille jamais une valeur
@@ -25,7 +25,7 @@
 //   node server/v4/banc-scenes.js                 tous les cas
 //   node server/v4/banc-scenes.js GRATTAGE-LOIN   un cas (identifiant exact)
 //   node server/v4/banc-scenes.js --liste         liste des cas
-//   options : --graines 3,5,7   --sortie <dossier des traces JSONL>   --trace (écrit aussi les traces des cas verts)
+//   options : --phase MAUL   --graines 3,5,7   --sortie <dossier des traces JSONL>   --trace (écrit aussi les traces des cas verts)
 'use strict';
 
 const fs = require('fs');
@@ -64,9 +64,8 @@ function construire(spec, attaque, graine) {
     setup: { possession: attaque, players: joueurs, ball: { x: X(b.dx), y: Y(b.y), carrier: attaque + (spec.porteur || 8) } } },
   { strict: true, config: configGOAP(), typeCoupDePied: spec.typeCoupDePied });
   if (m.aiMode !== 'GOAP') throw new Error('le banc exige le mode GOAP');
-  // Mêmes caractéristiques dans les deux sens : l'attaquant n reçoit celles de A n, le défenseur n celles de B n, lues
-  // dans un moteur de référence de même graine (dans le sens A, c'est déjà le cas : copie à l'identique).
-  const ref = new MatchEngine(graine, 4800, { blessures: false, personnalites: 'NEUTRE' });
+  // Même profil dans les deux sens. graineProfils sépare, si demandé, le jeu de profils fixe du hasard du match.
+  const ref = new MatchEngine(spec.graineProfils ?? graine, 4800, { blessures: false, personnalites: 'NEUTRE' });
   for (let n = 1; n <= 15; n++) {
     for (const [roleRef, eq] of [[ref.equipeA, attaque], [ref.equipeB, def]]) {
       const src = roleRef.find((j) => j.numero === n), dst = (eq === 'A' ? m.equipeA : m.equipeB).find((j) => j.numero === n);
@@ -313,6 +312,7 @@ function jouerRelais(entourage, numeroRelayeur, attaque, graine, opts = {}) {
   for (const k of Object.keys(joueurs)) joueurs[k] = Object.assign({}, joueurs[k], { dx: joueurs[k].dx + av });
   const ctx = construire({ id: 'RELAIS-' + entourage, phase: 'RUCK', porteur: plaque, ballon: { dx: av, y: 35 }, joueurs }, attaque, graine);
   const { m, att, dfd, agent } = ctx;
+  const lireNegociation = opts.observer?.(ctx);
   // opts.contexte : temps de match et score posés AVANT le départ (état du tableau d'affichage, dit dans la trace).
   // Seconde période : la mi-temps est jouée (sinon le moteur sonne la fin de la 1re période dès 40 min, loi 5.7).
   if (opts.contexte) { m.tempsMatch = opts.contexte.t; m.miTempsJouee = opts.contexte.t >= m.dureeMiTemps; m.score = { A: 0, B: 0 }; m.score[attaque] = opts.contexte.ecart > 0 ? opts.contexte.ecart : 0; m.score[ctx.def] = opts.contexte.ecart < 0 ? -opts.contexte.ecart : 0; }
@@ -366,7 +366,7 @@ function jouerRelais(entourage, numeroRelayeur, attaque, graine, opts = {}) {
   });
   if (r.issue === 'ÉVÉNEMENT ABSENT' && o.sortie === null) r.issue = 'ÉVÉNEMENT ABSENT (pas de sortie)';
   return Object.assign(r, o, { decisions, miseEnPlace, attaque, graine, auSol: !!opts.auSol,
-    butsRelayeur: [...new Set(decisions.map((x) => x.but))] });
+    butsRelayeur: [...new Set(decisions.map((x) => x.but))], ...(lireNegociation ? { negociation: lireNegociation() } : {}) });
 }
 // Le relayeur posé à la base a reçu le ballon et a AGI (demande acceptée par le moteur) avant d'être plaqué.
 const verifierRelais = (r, attendu) => [
@@ -414,6 +414,7 @@ function jouerFixe(type, attaque, graine, opts = {}) {
   const { m, att, agent } = ctx;
   if (opts.contexte) { m.tempsMatch = opts.contexte.t; m.miTempsJouee = opts.contexte.t >= m.dureeMiTemps; m.score = { A: 0, B: 0 };
     m.score[attaque] = Math.max(0, opts.contexte.ecart); m.score[ctx.def] = Math.max(0, -opts.contexte.ecart); }
+  const lireNegociation = opts.observer?.(ctx);
   if (opts.avantDepart) opts.avantDepart(ctx);
   // Ce que les joueurs DISENT (dialogues de mêlée et de touche), lu en sortie de leur esprit, sans rien changer.
   const dits = [];
@@ -459,7 +460,7 @@ function jouerFixe(type, attaque, graine, opts = {}) {
       return null;
     },
   });
-  return Object.assign(r, o, { attaque, graine });
+  return Object.assign(r, o, { attaque, graine, ...(lireNegociation ? { negociation: lireNegociation() } : {}) });
 }
 const dit = (r, type, qui) => r.dits.find((d) => d.type === type && (qui == null || d.qui === qui));
 
@@ -889,18 +890,34 @@ const CAS = [
     verifier: (r) => [[r.a === r.b, `${r.a} dans ce sens, ${r.b} dans l'autre`]] },
 ];
 
+CAS.push(...require('./scenes-phases.js')({ construire, espionnerMethode }));
+CAS.push(...require('./scenes-jeu-courant.js')({ construire }));
+CAS.push(...require('./scenes-territoire.js')({ construire }));
+CAS.push(...require('./scenes-reprises.js')({ construire }));
+const tactiques = require('./scenes-tactiques.js')({ construire });
+require('./scenes-mouvements.js')(tactiques);
+require('./scenes-up-under.js')(tactiques);
+CAS.push(...tactiques.cas);
+CAS.push(...require('./scenes-conquete.js')({ construire, formationMelee, formationTouche }));
+
+CAS.push(...require('./scenes-negociation.js')({ jouerFixe, jouerRelais, jouerPorteur: tactiques.jouerPorteur }));
+CAS.push(...require('./scenes-profils.js')({ construire, formationTouche, jouerPorteur: tactiques.jouerPorteur }));
+CAS.push(...require('./scenes-adaptation.js')({ construire, formationMelee, formationTouche, instruments: tactiques.instruments }));
+
 // ---------------------------------------------------------------------------------------------------------------------
 function executer(cas, graines, opts) {
   const lignes = [], traces = [];
-  let ok = true;
+  let ok = true, valide = true;
   for (const graine of graines) {
     const parSens = {};
     for (const attaque of ['A', 'B']) {
       const r = cas.jouer(attaque, graine);
       parSens[attaque] = r;
       if (cas.paire) continue;
-      const verifs = cas.verifier(r);
-      const echecs = verifs.filter(([v]) => !v).map(([, msg]) => msg);
+      const controles = cas.prerequis ? cas.prerequis(r) : [];
+      const absents = controles.filter(([v]) => !v).map(([, msg]) => 'PRÉCONDITION : ' + msg);
+      if (absents.length) valide = false;
+      const echecs = absents.concat(cas.verifier(r).filter(([v]) => !v).map(([, msg]) => msg));
       lignes.push({ cas: cas.id, graine, attaque, ok: !echecs.length, echecs, issue: r.issue, duree: r.duree });
       if (echecs.length || opts.trace) traces.push({ cas: cas.id, graine, attaque, echecs, resultat: Object.assign({}, r, { trace: undefined }), trace: r.trace });
       if (echecs.length) ok = false;
@@ -912,7 +929,7 @@ function executer(cas, graines, opts) {
       if (echecs.length) ok = false;
     }
   }
-  return { ok, lignes, traces };
+  return { ok, valide, lignes, traces };
 }
 
 function ecrireTraces(dossier, cas, traces) {
@@ -922,7 +939,7 @@ function ecrireTraces(dossier, cas, traces) {
   const f = path.join(dossier, `${cas.id}-${horo}.jsonl`);
   const out = [];
   for (const t of traces) {
-    out.push(JSON.stringify({ type: 'cas', cas: t.cas, niveau: cas.niveau, graine: t.graine, attaque: t.attaque, echecs: t.echecs, resultat: t.resultat }));
+    out.push(JSON.stringify({ type: 'cas', cas: t.cas, niveau: cas.niveau, injecte: cas.injecte, graine: t.graine, attaque: t.attaque, echecs: t.echecs, resultat: t.resultat }));
     for (const l of t.trace || []) out.push(JSON.stringify(Object.assign({ type: 'tick', cas: t.cas, graine: t.graine, attaque: t.attaque }, l)));
   }
   fs.writeFileSync(f, out.join('\n') + '\n');
@@ -940,7 +957,7 @@ function lancer(ids, opts = {}) {
     const r = executer(cas, graines, opts);
     const ms = Number(process.hrtime.bigint() - t0) / 1e6;
     const fichier = ecrireTraces(sortie, cas, r.traces);
-    const conforme = cas.dette ? !r.ok : r.ok;
+    const conforme = r.valide && (cas.dette ? !r.ok : r.ok);
     bilan.push({ cas, r, ms, fichier, conforme });
   }
   return bilan;
@@ -951,13 +968,31 @@ module.exports = { CAS, construire, derouler, espionnerDecisions, espionnerMetho
 if (require.main === module) {
   const args = process.argv.slice(2);
   if (args.includes('--liste')) { for (const c of CAS) console.log(`${c.id.padEnd(26)} ${c.niveau.padEnd(8)} lot ${c.lot}${c.dette ? ' [DETTE]' : ''}  ${c.titre}`); process.exit(0); }
-  const val = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
-  const graines = val('--graines') ? val('--graines').split(',').map(Number) : GRAINES;
-  const ids = args.filter((a, i) => !a.startsWith('--') && !['--graines', '--sortie'].includes(args[i - 1]));
-  const bilan = lancer(ids, { graines, sortie: val('--sortie'), trace: args.includes('--trace') });
+  let ids = [], opts = { trace: false }, phase;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--trace') opts.trace = true;
+    else if (['--phase', '--sortie', '--graines'].includes(arg)) {
+      const v = args[++i];
+      if (!v || v.startsWith('--')) throw new Error('valeur manquante pour ' + arg);
+      if (arg === '--sortie') opts.sortie = v;
+      else if (arg === '--phase') phase = v.toUpperCase();
+      else {
+        opts.graines = v.split(',').map(Number);
+        if (!opts.graines.every((n) => Number.isSafeInteger(n) && n > 0)) throw new Error('graines invalides : ' + v);
+      }
+    } else if (arg.startsWith('-')) throw new Error('option inconnue : ' + arg);
+    else ids.push(arg);
+  }
+  if (phase) {
+    if (ids.length) throw new Error('choisir des identifiants OU --phase');
+    ids = CAS.filter((c) => c.id.startsWith(phase + '-')).map((c) => c.id);
+    if (!ids.length) throw new Error('phase inconnue : ' + phase);
+  }
+  const bilan = lancer(ids, opts);
   let toutConforme = true;
   for (const { cas, r, ms, fichier, conforme } of bilan) {
-    const etat = cas.dette ? (conforme ? 'ROUGE ATTENDU (dette)' : 'DETTE LEVÉE : retirer le drapeau') : (conforme ? 'OK' : 'ÉCHEC');
+    const etat = !r.valide ? 'PRÉCONDITION ABSENTE' : cas.dette ? (conforme ? 'ROUGE ATTENDU (dette)' : 'DETTE LEVÉE : retirer le drapeau') : (conforme ? 'OK' : 'ÉCHEC');
     console.log(`${etat.padEnd(22)} ${cas.id} [${cas.niveau}] ${(ms / 1000).toFixed(1)} s — ${cas.titre}`);
     if (cas.dette) console.log(`    dette : ${cas.dette}`);
     for (const l of r.lignes) if (!l.ok) console.log(`    graine ${l.graine} ${l.attaque} : ${l.echecs.join(' ; ')}${l.issue ? ' (issue ' + l.issue + ')' : ''}`);
