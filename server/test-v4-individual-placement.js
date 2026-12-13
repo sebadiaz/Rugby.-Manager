@@ -318,6 +318,27 @@ test('COUP DE PIED EN VOL : chacun estime le point de chute selon SA lecture du 
   assert.ok(Math.hypot(b12.ball.chute.x - e.ball.chute.x, b12.ball.chute.y - e.ball.chute.y) <= 6.3 + 1e-9, 'lecture 10 : erreur ≤ 6,3 m');
 });
 
+test('OFFRE DE PASSE (2 contre 1) : au contact imminent le soutien se place pour la passe du porteur, et le choix est le même dans les deux sens', () => {
+  const { construire } = require('./v4/banc-scenes.js');
+  const lu = (attaque) => {
+    const ctx = construire({ id: 'IND-13', phase: 'PORTE', porteur: 12, ballon: { dx: 0, y: 30 },
+      joueurs: { A12: { dx: 0, y: 30 }, A13: { dx: -1.5, y: 37 }, D13: { dx: 10, y: 33 } } }, attaque, 5);
+    for (let i = 0; i < 4; i++) ctx.m.tick(0.1);
+    const e = copie(ctx.m.getAgentState());
+    const b = new AgentContext({ team: attaque, numero: 13 }, { reactionDelay: 0, fovDeg: 360 }).update(e);
+    const p = individualPlacement(b, 'BE_PASS_OPTION', undefined, profilePour(13), true);
+    const por = joueur(e, attaque, 12), s = attaque === 'A' ? 1 : -1;
+    return { goal: p.placementGoal, lateral: +((p.target.y - por.y) * s).toFixed(2), recul: +((por.x - p.target.x) * s).toFixed(2), reason: p.reason };
+  };
+  const a = lu('A'), b = lu('B');
+  assert.ok(/m'offre/.test(a.reason), 'contact imminent : lecture de la passe du porteur, pas la place de poste (' + a.reason + ')');
+  // Le point est calculé derrière le porteur tel qu'il sera AU CONTACT (au moins 0,45 m) ; par rapport à sa position d'AUJOURD'HUI il
+  // peut être à peine en retrait : jamais devant lui.
+  assert.ok(a.recul >= 0, 'jamais devant le porteur (passe vers l\'arrière) : ' + a.recul);
+  assert.ok(Math.abs(a.lateral) < 25, 'à portée de passe : ' + a.lateral);
+  assert.ok(Math.abs(a.lateral - b.lateral) <= 0.05 && Math.abs(a.recul - b.recul) <= 0.05, 'miroir : ' + JSON.stringify(a) + ' contre ' + JSON.stringify(b));
+});
+
 console.log(`\n${nb} test(s) exécuté(s).`);
 if (echecs) { console.error(`ECHEC : ${echecs} test(s) en échec.`); process.exit(1); }
 console.log('OK : le placement individuel V4 naît des buts et des croyances de chaque joueur.');

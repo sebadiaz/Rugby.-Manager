@@ -849,7 +849,12 @@ const CAS = [
     verifier: (r) => r.res.map(([t, a, b]) => [a === b, `${t} : ${a} dans ce sens, ${b} dans l'autre`]) },
   // ===== LOT 4 — AUTRES MOMENTS =====
   { id: 'DEUX-CONTRE-UN-SOUTIEN', niveau: 'GOAP', lot: 4, injecte: '12 porteur, 13 en soutien à 7 m à l\'extérieur, un seul défenseur à 10 m',
-    dette: 'le soutien vise sa place de POSTE (referenceAttaque, but BE_PASS_OPTION) au lieu d\'une course à portée de passe : il reste sur place puis s\'écarte, le porteur fuit vers l\'intérieur et va au contact sans passe',
+    // 13 déc. 2026 : le soutien ne vise plus sa place de poste. Contact imminent, il note chaque point qu'il atteint avec la lecture
+    // de passe du PORTEUR (projection.js, evaluerPasse) et prend le meilleur ; la course à hauteur (ATTACK_GAP) vise là où le porteur
+    // SERA. Reste rouge parce que la CAUSE est dans la projection du porteur : la passe y vaut toujours moins que sa course (8,9 contre
+    // 11,4 au départ, 5 contre 7,6 au contact) — après la passe, le défenseur unique poursuit le receveur ; après la course, il
+    // poursuit le porteur : aucun engagement du défenseur n'est modélisé, le 2 contre 1 n'est donc jamais vu comme un surnombre.
+    dette: 'le porteur ne passe jamais : sa projection valorise toujours sa course (11,4) au-dessus de la passe (8,9), le défenseur unique n\'étant pas modélisé comme engagé sur l\'un ou sur l\'autre',
     titre: '2 contre 1 : jusqu\'au contact, le soutien reste à portée de passe (moins de 9 m de côté) et en retrait recevable (0 à 4 m derrière)',
     jouer: (attaque, graine) => jouerDeuxContreUn(attaque, graine),
     verifier(r) {
