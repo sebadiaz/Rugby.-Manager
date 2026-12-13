@@ -83,3 +83,32 @@ Moteur `3ebfb57`, configuration GOAP standard, 80 minutes jusqu’au sifflet, pa
 | Moyenne | 45 pts | 5 | 264 | 215,8 | 18,2 | 38,4 | 41,3 | 22,5 |
 
 La médiane simulée de 39,5 touches dépasse le troisième quartile réel (28). Écart à étudier en priorité. Les médianes de courses (247,5), rucks (212), mêlées (17,5), mauls (10) et essais (5) restent dans les intervalles interquartiles réels. Les pénalités (23,5) dépassent légèrement le troisième quartile (23). Dix matchs ne suffisent pas à valider le moteur.
+
+## Rejouer les situations
+
+Sur l’accueil, ouvrir [Rejouer les situations réelles](../situations/index.html). Choisir un type et un match, puis jouer 20 secondes, faire une pause, avancer de 0,1 s ou revenir à un instant calculé. « Repartir » reprend la même graine. Comparer à graine fixe en coupant les annonces, ou en jeu courant et au contact en éloignant les soutiens 6 et 7 ou en rapprochant la défense. Les agents conservent leurs décisions individuelles.
+
+Exemple vérifiable : Worcester – Saracens du 29 septembre 2017, action 14685556 du match 118052 à 60′00. Worcester lance, Saracens prend la balle, puis une course, un plaquage et un ruck sont codés. Filtrer « Touche volée ». La simulation peut rendre la balle au lanceur. Aucun test ne lui impose un vol.
+
+### Extraction
+
+Le catalogue embarqué sélectionne une scène par match parmi 35 catégories. La priorité va aux catégories les moins représentées, aux suites renseignées et à différentes zones. Les fréquences de cet échantillon ne mesurent donc pas la fréquence réelle des actions.
+
+Depuis la racine, avec les XML du dossier Data de la révision indiquée plus haut, utiliser des chemins de sortie neufs.
+
+```sh
+python3 server/chronologies/situations.py dossier_XML selection.js
+python3 server/chronologies/situations.py dossier_XML situations.jsonl --toutes
+node server/test-rejeu-reel.js
+node server/test-v4-scenario-harness.js
+```
+
+Ouvrir le JSONL sous « Sources et catalogue complet ». Le navigateur traite le fichier localement. Les 82 207 points de départ distincts comprennent 45 940 rucks, 25 783 actions ballon en main (dont les décisions avant un coup de pied), 4 649 touches, 3 469 mêlées et 2 366 mauls. Les fenêtres peuvent se recouvrir. Les renvois, touches rapides, coordonnées hors domaine, porteurs sans numéro de 1 à 15 en jeu courant et cas sans catégorie exploitable sont notamment écartés. Les pertes sont des issues observées, aucune possession adverse n’est attribuée d’avance.
+
+Chaque identifiant associe FXID et ActionRow.ID. On conserve les deux équipes, le point de l’action, la période et le temps source. A désigne le camp de l’événement initial. La suite montre au plus cinq événements sélectionnés parmi les 31 lignes suivantes, dans les 20 secondes, en ordre source. Les temps négatifs sont ignorés. Une fin de séquence, un changement de période ou un renvoi interrompt la lecture. Les résultats, rotations, annonces et intentions ne sont jamais injectés dans les agents.
+
+### Limites
+
+La largeur du terrain est adaptée de 68 à 70 m. L’attaque va vers la droite. Le lancer est ramené sur la ligne de touche. Les regroupements utilisent un n°8 et un adversaire hypothétiques au contact. En jeu courant seul le numéro du porteur est repris. Les autres placements sont des hypothèses, sans tracking vidéo, score, fatigue, effectifs réels ni historique des décisions. Les personnalités sont neutres. La graine détermine les caractéristiques synthétiques et les tirages. Le coup de pied observé n’est pas déclenché automatiquement. Les séquences sans suite exploitable montrent seulement le fait initial.
+
+Les tests démarrent les 242 cas dans un contexte JavaScript avec les scripts navigateur. Ils rejouent un cas par catégorie pendant 200 pas et vérifient que changer le résultat historique ne change pas la simulation. Les 82 207 occurrences ne sont pas toutes exécutées par cette suite.

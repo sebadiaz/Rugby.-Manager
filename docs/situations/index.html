@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Situations réelles · Rugby Manager</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091921;color:#e8f4f3;font:15px/1.5 system-ui}main{max-width:1080px;margin:auto;padding:16px}
+a,summary{color:#7ee4bc;cursor:pointer}h1{font-size:clamp(23px,4vw,36px);margin:10px 0}h2{font-size:18px;margin:0 0 8px}p{margin:6px 0;color:#b9d1d6}
+nav,.ligne{display:flex;gap:10px;align-items:center;flex-wrap:wrap}nav{justify-content:space-between}label{flex:1;min-width:120px;color:#b9d1d6}label.large{flex:2;min-width:min(100%,290px)}
+button,input,select{background:#183540;color:white;border:1px solid #40636d;border-radius:8px;font:inherit;padding:9px;min-height:44px;max-width:100%}select,input{width:100%}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}
+#play{background:#8af0bf;color:#10352e;font-weight:700;min-width:105px}section{background:#102832;padding:14px;border:1px solid #244651;border-radius:14px;margin:14px 0}
+canvas{display:block;width:100%;margin:auto;max-height:62vh;object-fit:contain}#temps{font-variant-numeric:tabular-nums;font-weight:700;margin-left:auto}
+#curseur{accent-color:#7ee4bc;border:0;padding:0;min-height:24px}.deux{display:grid;grid-template-columns:1fr 1fr;gap:14px}.deux section{margin:0}
+ol{padding:0;list-style:none;margin:0;max-height:230px;overflow:auto}li{padding:6px 0;border-bottom:1px solid #284751}b{color:#8cdfff}strong{color:#ffb996}
+@media(max-width:640px){main{padding:10px}.deux{grid-template-columns:1fr}section{padding:10px}button{flex:auto}}
+</style>
+<main>
+<nav><a href="../index.html">← Rugby Manager</a><span id="nombre"></span></nav>
+<h1>Rejouer une situation réelle</h1>
+<p>Le point de départ vient du match. Le placement des joueurs est reconstitué. Les 30 agents choisissent la suite.</p>
+<section>
+<div class="ligne">
+<label>Situation<select id="type"></select></label>
+<label class="large">Match et chronomètre<select id="cas"></select></label>
+<label id="pagination">Page (100 scènes)<input type="number" id="page" min="1" value="1"></label>
+</div>
+<p id="source"></p>
+<div class="ligne">
+<label class="large">Variante<select id="variante"><option value="base">Référence</option><option value="silence">Sans annonces vocales</option><option value="retard">Soutiens 6 et 7 plus loin</option><option value="pression">Défense rapprochée</option></select></label>
+<label>Graine<input id="seed" type="number" min="1" max="999999" value="1"></label>
+</div>
+</section>
+<div class="ligne"><b id="a"></b><strong id="b"></strong><span id="temps"></span></div>
+<canvas id="terrain" width="1320" height="888" aria-label="Terrain vu du dessus, attaque bleue vers la droite"></canvas>
+<input type="range" id="curseur" min="0" max="0" value="0" aria-label="Parcourir les instants déjà simulés">
+<div class="ligne"><button id="play">Jouer</button><button id="pas">+ 0,1 s</button><button id="reset">Repartir</button><button id="next">Suivante →</button></div>
+<p>Chaque essai dure 20 s de simulation. Le curseur permet de revoir les instants déjà joués. Change la graine pour une autre réalisation.</p>
+<div class="deux">
+<section><h2>Dans le match réel</h2><p id="fait"></p><ol id="suite"></ol><p>Temps relatifs et ordre du fichier. Des événements peuvent être simultanés.</p></section>
+<section><h2>Dans ta simulation</h2><ol id="journal"></ol></section>
+</div>
+<section><details><summary>Sources et catalogue complet</summary>
+<p>Opta SuperScout, rugby anglais 2017–2019. Une scène par rencontre, sélection diversifiée. Score, fatigue, annonces et trajectoires historiques ne sont pas reconstruits. Les horloges de la scène et du match sont distinctes.</p>
+<p>Pour explorer toutes les occurrences, ouvre le fichier JSONL produit par situations.py avec l’option --toutes. Lecture locale uniquement.</p>
+<input type="file" id="importer" accept=".jsonl" aria-label="Charger un catalogue local"><p id="message" role="status"></p>
+</details></section>
+</main>
+<script src="../rugby-engine.js"></script><script src="../rugby-ai.js"></script>
+<script src="scenario-harness.js"></script><script src="rejouer.js"></script>
+<script src="catalogue.js"></script><script src="interface.js"></script>
+</html>
