@@ -267,3 +267,44 @@ node server/chronologies/export-profils.js > profils-682.csv
 Score moyen 25,9 à 23,5. Les graines 3 et 4 changent de score depuis la correction du 10. La graine 3 présente sept cartons jaunes, à examiner. Sur 428 attributions, 416 lancers comptés et journalisés, six remises rapides et six attributions sans lancer ni remise rapide. Les 416 comprennent 148 pénaltouches, 56 plaquages en touche et 212 sorties sur pied de type TOUCHE (102 directes, 108 après rebond et deux 50:22). Les 212 sorties ne représentent pas tous les coups de pied tentés. Le relevé n’établit pas le taux de réussite des tentatives de touche.
 
 **Verdict à corriger.** Médiane simulée de 41 lancers, médiane réelle de 25. Vérifier la préférence pour la touche dans les choix au pied et le poids des pénaltouches selon zone, score et pression. Comparer les tentatives et leurs issues à définition égale, sur d’autres graines. Les fiches nominatives n’interviennent pas dans ces simulations.
+
+## Tester le style du demi de mêlée
+
+Le laboratoire propose 54 profils de n° 9 avec au moins une zone renseignée. Choisir « Style du 9 de A en sortie de ruck » relance la scène et la référence à graine identique. Un changement de variante désactive le style, pour isoler son effet. La fiche historique et le style testé restent indépendants. Aucun rapprochement automatique entre un joueur de club et une personne réelle.
+
+| Rejeu à graine 7 | Choix à 5,8 s sans profil | Choix avec profil | Première passe observée dans la simulation |
+|---|---|---|---|
+| [Exeter – Newcastle, Faf de Klerk](../situations/index.html?scene=118132-16144038&graine=7&demi=21626-9) | Passe au 2 | Course | Passe au 2 à 6 s contre 5,9 s en référence |
+| [London Irish – Saracens, Richard Wigglesworth](../situations/index.html?scene=118074-15001518&graine=7&demi=2691-9) | Course | Passe au 7 | Passe au 7 à 5,9 s, aucune passe dans les 7 premières secondes du témoin |
+| [Gloucester – Exeter, Faf de Klerk](../situations/index.html?scene=118011-14394650&graine=7&demi=21626-9) | Pied | Pied | Aucune avant 7 s dans les deux cas |
+
+Le profil influence une seule lecture par projection lorsque le 9 devient directement porteur à la sortie d’un ruck de son équipe. Le passage par un ballon en vol, une autre possession ou un autre porteur annule le contexte. Les coordonnées de la simulation sont orientées dans le sens de l’attaque. Une bande sans données reste neutre. Le 9 peut revoir sa décision dès la perception suivante. Une intention peut être refusée par le moteur.
+
+Pour chaque geste déjà possible, p est sa fréquence chez les autres 9 de la zone. Le profil dispose de n gestes dont c de ce type. La proportion lissée vaut (c + 100 p) / (n + 100). L’ajustement de valeur est trois fois le logarithme naturel du rapport entre cette proportion et p, borné en valeur absolue à 2 × min(1, n / 100) mètres. Quand p vaut zéro, aucun ajustement. Les paramètres 100, 3 et 2 sont des hypothèses de jeu. Aucun ajustement direct du drop, des qualités techniques, des partenaires ou de la défense. Les options restent celles de la projection. Le test vérifie leurs valeurs avant ajustement.
+
+Pour une simulation Node, passer à configGOAP un second argument de la forme
+`{agent:{profilsRuck:{A9:'21626-9',B9:'2691-9'},zonesRuck:sortiesRuck}}`.
+Les identifiants sont propres au match. Sans ce paramètre, les agents conservent leurs décisions habituelles. Le laboratoire active uniquement A9.
+
+### Vérification temporelle des tendances
+
+[Script de validation](../../server/chronologies/valider-styles.py). Estimation sur 130 rencontres 2017–2018, évaluation sur les 112 rencontres suivantes, saison 2018–2019. Pour chaque 9 et zone, la référence utilise les autres 9 de la première saison. Le modèle individuel ajoute les observations du joueur avec le lissage décrit plus haut. Trois issues sont comparées par score de Brier multiclasse, somme des écarts quadratiques sur passe, pied et course, moyennée par geste. Plus le score est bas, meilleure est la prévision. Les 2 433 gestes sans historique du joueur dans la zone sont exclus de ce comparatif.
+
+| Zone | Gestes évalués | Poste seul | Profil lissé |
+|---|---:|---:|---:|
+| 0–22 | 1 022 | 0,50313 | 0,49495 |
+| 23–50 | 3 618 | 0,35465 | 0,35107 |
+| 51–77 | 5 536 | 0,07179 | 0,07168 |
+| 78–100 | 3 487 | 0,08459 | 0,08459 |
+| Ensemble | 13 663 | 0,18223 | 0,18062 |
+
+Baisse relative de 0,88 %. Le signal est modeste et presque nul dans la dernière bande. Ces résultats portent sur les fréquences historiques. Ils ne valident ni l’échelle des bonus ni la qualité du match simulé. Le club, l’adversaire et les consignes restent confondus avec le style personnel. Les fiches du laboratoire regroupent les deux saisons. Pour contrôler le sens des abscisses, 1 386 des 1 500 pieds codés « dans ses 22 » du club recevant et 1 422 des 1 527 du visiteur ont x entre 0 et 22. L’accord est partiel.
+
+```sh
+python3 server/chronologies/valider-styles.py dossier_XML
+node server/test-style-ruck.js
+node server/test-interface-style.js
+node server/test-v4-projection.js
+node server/build-ai-bundle.js --check
+node server/chronologies/match-profil.js 7 21626-9
+```

@@ -51,6 +51,21 @@
   function afficherDecisions() {
     const vue = images[curseur];
     decisions(session,vue,'');
+    const cle = ui('demi').value;
+    ui('effet').hidden = !cle;
+    if (cle) {
+      // Même borne temporelle que le journal lorsque le curseur recule.
+      const neuf = session.m._pilote?.agents.findIndex(a => a.id === 'A9');
+      const e = session.m._pilote?.agents[neuf]?.events.slice(0,vue.limites[neuf] || 0).reverse().find(e => e.sortie);
+      ui('effet').textContent = profils[cle].nom + ' · en attente d’une sortie directe de ruck par A9 dans une zone renseignée.';
+      if (e) {
+        const {zone,n,bonus} = e.sortie;
+        const geste = {PASS:'passe',RUN:'course',KICK:'pied'};
+        const detail = Object.keys(geste).map(k => geste[k] + ' ' + (bonus[k]>=0?'+':'') + bonus[k].toFixed(2)).join(' · ');
+        ui('effet').textContent = profils[cle].nom + ' · +' + e.t.toFixed(1) + ' s · zone ' + zone + ' · ' + n +
+          ' observations · ajustements en mètres de valeur projetée · ' + detail + ' · choix du 9 · ' + geste[e.action];
+      }
+    }
     ui('temoin').hidden = !reference;
     ui('ecart').textContent = '';
     if (!reference) return;
@@ -154,6 +169,9 @@
   }
 
   const profils = window.profilsRugby;
+  const demis = Object.keys(profils).filter(k => k.endsWith('-9') && Object.values(window.sortiesRuck).some(z => z[k]))
+    .sort((a,b) => profils[a].nom.localeCompare(profils[b].nom,'fr'));
+  ui('demi').replaceChildren(new Option('Aucun ajustement',''), ...demis.map(k => new Option(profils[k].nom,k)));
   const fiches = Object.keys(profils).sort((a,b) => profils[a].nom.localeCompare(profils[b].nom,'fr')
     || (profils[b].minutes || 0) - (profils[a].minutes || 0));
   ui('fiche').replaceChildren(...fiches.map(k => new Option(profils[k].nom + ' · n° ' + k.split('-')[1],k)));
@@ -211,9 +229,11 @@
     }
     if (variante.selectedOptions[0].disabled) variante.value = 'base';
     if (!ui('seed').value || !ui('seed').checkValidity()) ui('seed').value = 1;
-    session = RugbyRejeu.lancer(s, Number(ui('seed').value), variante.value);
-    reference = variante.value === 'base' ? null : RugbyRejeu.lancer(s, Number(ui('seed').value));
-    ui('profil').textContent = variante.selectedOptions[0].text;
+    const cle = ui('demi').value;
+    const style = cle ? {cle,zones:window.sortiesRuck} : null;
+    session = RugbyRejeu.lancer(s, Number(ui('seed').value), variante.value,style);
+    reference = !style && variante.value === 'base' ? null : RugbyRejeu.lancer(s, Number(ui('seed').value));
+    ui('profil').textContent = style ? 'A9 · ' + profils[cle].nom : variante.selectedOptions[0].text;
     images = [image()];
     ui('a').textContent = 'A · ' + s.equipes[0] + ' →';
     ui('b').textContent = 'B · ' + s.equipes[1];
@@ -293,7 +313,9 @@
   ui('cas').onchange = e => choisir(Number(e.target.value));
   ui('page').onchange = e => choisir(e.target.value && e.target.checkValidity() ? (e.target.value-1)*100 : 0);
   ui('next').onclick = () => choisir((index+1)%selection.length);
-  ui('duree').onchange = ui('seed').onchange = ui('variante').onchange = ui('reset').onclick = repartir;
+  ui('duree').onchange = ui('seed').onchange = ui('reset').onclick = repartir;
+  ui('variante').onchange = () => { ui('demi').value = ''; repartir(); };
+  ui('demi').onchange = () => { ui('variante').value = 'base'; ui('joueur').value = 'A9'; repartir(); };
   ui('pas').onclick = () => { pause(); avancer(); };
   ui('curseur').oninput = e => { curseur = Number(e.target.value); pause(); afficher(); };
   ui('play').onclick = () => {
@@ -340,6 +362,7 @@
   const paire = duos.find(s => s.avant.id === params.get('scene') || s.id === params.get('scene'));
   const exemple = window.exemplesJoueurs.find(s => s.id === params.get('scene'));
   if (scene >= 0 || paire || exemple) {
+    if (demis.includes(params.get('demi'))) ui('demi').value = params.get('demi');
     if (joueurs.includes(params.get('joueur'))) ui('joueur').value = params.get('joueur');
     const graine = Number(params.get('graine'));
     if (Number.isInteger(graine) && graine > 0 && graine <= 999999) ui('seed').value = graine;

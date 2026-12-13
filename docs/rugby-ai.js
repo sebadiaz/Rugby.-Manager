@@ -752,6 +752,7 @@ const { lirePorteur, lirePorteurParProjection, receveurPrefere } = require('./op
 const { LineoutMind } = require('./lineout-call.js');
 const { choixPenalite } = require('./penalty-choice.js');
 const { ScrumMind } = require('./scrum-call.js');
+const {styleRuck, zoneRuck} = require('./style-ruck.js');
 const { voix } = require('./personality.js');
 
 // Condition de succès (faits désirés) de chaque but planifiable. Les autres
@@ -778,6 +779,7 @@ class GoalBasedRugbyAgent {
     if (!agent || (agent.team !== 'A' && agent.team !== 'B') || !Number.isInteger(agent.numero)) throw new TypeError('agent invalide');
     this.agent = { team: agent.team, numero: agent.numero };
     this.id = agent.team + agent.numero;
+    this.styleRuck = agent.numero === 9 ? styleRuck(options.profilsRuck?.[this.id],options.zonesRuck) : null;
     this.profile = profilePour(agent.numero, options.profile);
     // Sans délai imposé, chaque joueur réagit selon SA lecture du jeu (caractéristique individuelle).
     const auto = !(options.perception && options.perception.reactionDelay !== undefined);
@@ -880,6 +882,15 @@ class GoalBasedRugbyAgent {
     this._intent = null;
     const beliefs = this.context.update(state, comm);
     const sit = deriveSituation(beliefs);
+    if (this.styleRuck) {
+      // Uniquement si je récupère directement le ballon de mon propre ruck.
+      const porteur = state.phase === 'PORTE' && state.ball?.carrierTeam === this.agent.team
+        && state.ball.carrierNumber === this.agent.numero;
+      if (!porteur) this.sortieRuck = null;
+      else if (this.bandeRuck) this.sortieRuck = this.styleRuck[this.bandeRuck];
+      this.bandeRuck = state.phase === 'RUCK' && state.possession === this.agent.team
+        ? zoneRuck(state.ruck?.x,sit.sens) : null;
+    }
     this._beliefs = beliefs; this._sit = sit;
     if (beliefs.self && typeof beliefs.self.fatigue === 'number') this.profile.fatigue = beliefs.self.fatigue; // doc 22 : sa fatigue réelle
     if (Number.isFinite(beliefs.perteVitesseFatigue)) this.profile.perteVitesseFatigue = beliefs.perteVitesseFatigue; // physique du moteur, pas une copie
@@ -969,7 +980,8 @@ class GoalBasedRugbyAgent {
       this.plan = null;
     }
     if (this.openPlay) {
-      this.carrierDecision = (this.projection ? lirePorteurParProjection : lirePorteur)(beliefs, sit, this.profile, this.playbook);
+      this.carrierDecision = (this.projection ? lirePorteurParProjection : lirePorteur)(beliefs, sit, this.profile, this.playbook, this.sortieRuck);
+      if (this.carrierDecision) this.sortieRuck = null;
       if (this.carrierDecision) this._push('OPEN_PLAY_CHOSEN', t, { goal: this.goal, ...this.carrierDecision });
     }
     if (this.usePlacement) {
@@ -3271,7 +3283,7 @@ function receveurPrefere(b, s, profile, playbook) {
 // par la projection : leurs scores ne sont pas sur la même échelle (mètres attendus). Activé par l'option d'agent
 // `projection: true` ; désactivé par défaut (le match ne change pas sans elle).
 const { evaluerOptionsPorteur } = require('./projection.js');
-function lirePorteurParProjection(b, s, profile, playbook) {
+function lirePorteurParProjection(b, s, profile, playbook, sortie) {
   if (s.phase !== 'PORTE' || !s.aLeBallon || !s.available || !s.onside || s.ball.age > 0.35) return null;
   const ancienne = lirePorteur(b, s, profile, playbook);
   if (ancienne && ancienne.chistera) return ancienne; // la chistera reste lue par l'ancienne lecture tant qu'elle n'est pas projetée
@@ -3306,19 +3318,25 @@ function lirePorteurParProjection(b, s, profile, playbook) {
   const traits = lireTraits(me.car);
   const garde = decalage(traits.egoisme, K_EGOISME) - decalage(traits.altruisme, K_ALTRUISME);
   for (const o of options) if (o.action === 'RUN') o.valeur += garde;
+  // Ne modifier que les options déjà projetées. Le drop reste lié au score.
+  if (sortie) for (const o of options) {
+    if (o.kick === 'DROP') continue;
+    o.bonusRuck = sortie.bonus[o.action] ?? 0;
+    o.valeur += o.bonusRuck;
+  }
   options.sort((p, q) => q.valeur - p.valeur);
   const choix = options[0];
   if (!choix) return null;
   if (choix.action === 'PASS') {
     const rec = partenaires.find((p) => p.id === choix.vers);
-    return rec ? { action: 'PASS', vers: rec.numero, options, age: s.ball.age, score: choix.valeur, projection: true } : null;
+    return rec ? { action: 'PASS', vers: rec.numero, options, age: s.ball.age, score: choix.valeur, projection: true, ...(sortie ? {sortie} : {}) } : null;
   }
   if (choix.action === 'KICK') {
-    return { action: 'KICK', kick: choix.kick, cibleX: choix.cibleX, cibleY: choix.cibleY, options, age: s.ball.age, score: choix.valeur, projection: true };
+    return { action: 'KICK', kick: choix.kick, cibleX: choix.cibleX, cibleY: choix.cibleY, options, age: s.ball.age, score: choix.valeur, projection: true, ...(sortie ? {sortie} : {}) };
   }
   // Direction de course -> demande latérale au moteur (le moteur avance à 6 m/s de composante avant ; bornée à ±3).
   const decal = clamp(6 * Math.tan((choix.angle * Math.PI) / 180), -3, 3);
-  return { action: 'RUN', decalage: decal, options, age: s.ball.age, score: choix.valeur, projection: true };
+  return { action: 'RUN', decalage: decal, options, age: s.ball.age, score: choix.valeur, projection: true, ...(sortie ? {sortie} : {}) };
 }
 
 module.exports = { projeter, lirePorteurParProjection, lirePorteur, lirePetitPied, lireDrop, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, rendezVous, vitesseDe, horizonDe, visibleJouable, espaceDevant, lireCouverture };
@@ -4230,6 +4248,47 @@ class ScrumMind {
 }
 
 module.exports = { ScrumMind, estDemi, relaisDuDemi, avisDuDix, huitPeutPartir, huitChoix, huitReceveur };
+
+  };
+  defs["style-ruck.js"] = function (module, exports, require) {
+'use strict';
+// Comparer le premier geste après ruck à celui des autres demis de mêlée.
+// Le poids de 100 observations de référence et le plafond de 2 m sont expérimentaux.
+function styleRuck(cle, zones) {
+  if (!/^\d+-9$/.test(cle) || !zones) return null;
+  const bandes = {};
+  const gestes = {PASS:'rp', RUN:'rc', KICK:'rk'};
+  for (const zone of ['0-22','23-50','51-77','78-100']) {
+    const table = zones[zone];
+    const fiche = table?.[cle];
+    if (!fiche) continue;
+    const autres = {rp:0,rc:0,rk:0};
+    for (const [k,v] of Object.entries(table)) {
+      if (k === cle || !k.endsWith('-9')) continue;
+      for (const g of Object.values(gestes)) autres[g] += v[g] ?? 0;
+    }
+    const total = f => (f.rp ?? 0)+(f.rc ?? 0)+(f.rk ?? 0);
+    const n = total(fiche), ref = total(autres);
+    if (!n || !ref) continue;
+    // Une occurrence rare ne doit pas suffire à saturer le bonus.
+    const limite = 2 * Math.min(1,n/100);
+    const bonus = {};
+    for (const [action,g] of Object.entries(gestes)) {
+      const p = autres[g]/ref;
+      const taux = ((fiche[g] ?? 0)+100*p)/(n+100);
+      bonus[action] = p ? Math.max(-limite,Math.min(limite,3*Math.log(taux/p))) : 0;
+    }
+    bandes[zone] = {cle,zone,n,bonus};
+  }
+  return Object.keys(bandes).length ? bandes : null;
+}
+
+function zoneRuck(x,sens) {
+  const d = sens === 1 ? x : 100-x;
+  if (!Number.isFinite(d) || d < 0 || d > 100) return null;
+  return d <= 22 ? '0-22' : d <= 50 ? '23-50' : d < 78 ? '51-77' : '78-100';
+}
+module.exports = {styleRuck,zoneRuck};
 
   };
   defs["world-model.js"] = function (module, exports, require) {

@@ -32,6 +32,7 @@ const { lirePorteur, lirePorteurParProjection, receveurPrefere } = require('./op
 const { LineoutMind } = require('./lineout-call.js');
 const { choixPenalite } = require('./penalty-choice.js');
 const { ScrumMind } = require('./scrum-call.js');
+const {styleRuck, zoneRuck} = require('./style-ruck.js');
 const { voix } = require('./personality.js');
 
 // Condition de succès (faits désirés) de chaque but planifiable. Les autres
@@ -58,6 +59,7 @@ class GoalBasedRugbyAgent {
     if (!agent || (agent.team !== 'A' && agent.team !== 'B') || !Number.isInteger(agent.numero)) throw new TypeError('agent invalide');
     this.agent = { team: agent.team, numero: agent.numero };
     this.id = agent.team + agent.numero;
+    this.styleRuck = agent.numero === 9 ? styleRuck(options.profilsRuck?.[this.id],options.zonesRuck) : null;
     this.profile = profilePour(agent.numero, options.profile);
     // Sans délai imposé, chaque joueur réagit selon SA lecture du jeu (caractéristique individuelle).
     const auto = !(options.perception && options.perception.reactionDelay !== undefined);
@@ -160,6 +162,15 @@ class GoalBasedRugbyAgent {
     this._intent = null;
     const beliefs = this.context.update(state, comm);
     const sit = deriveSituation(beliefs);
+    if (this.styleRuck) {
+      // Uniquement si je récupère directement le ballon de mon propre ruck.
+      const porteur = state.phase === 'PORTE' && state.ball?.carrierTeam === this.agent.team
+        && state.ball.carrierNumber === this.agent.numero;
+      if (!porteur) this.sortieRuck = null;
+      else if (this.bandeRuck) this.sortieRuck = this.styleRuck[this.bandeRuck];
+      this.bandeRuck = state.phase === 'RUCK' && state.possession === this.agent.team
+        ? zoneRuck(state.ruck?.x,sit.sens) : null;
+    }
     this._beliefs = beliefs; this._sit = sit;
     if (beliefs.self && typeof beliefs.self.fatigue === 'number') this.profile.fatigue = beliefs.self.fatigue; // doc 22 : sa fatigue réelle
     if (Number.isFinite(beliefs.perteVitesseFatigue)) this.profile.perteVitesseFatigue = beliefs.perteVitesseFatigue; // physique du moteur, pas une copie
@@ -249,7 +260,8 @@ class GoalBasedRugbyAgent {
       this.plan = null;
     }
     if (this.openPlay) {
-      this.carrierDecision = (this.projection ? lirePorteurParProjection : lirePorteur)(beliefs, sit, this.profile, this.playbook);
+      this.carrierDecision = (this.projection ? lirePorteurParProjection : lirePorteur)(beliefs, sit, this.profile, this.playbook, this.sortieRuck);
+      if (this.carrierDecision) this.sortieRuck = null;
       if (this.carrierDecision) this._push('OPEN_PLAY_CHOSEN', t, { goal: this.goal, ...this.carrierDecision });
     }
     if (this.usePlacement) {
