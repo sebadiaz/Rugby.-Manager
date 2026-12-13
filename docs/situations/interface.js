@@ -175,6 +175,42 @@
   const fiches = Object.keys(profils).sort((a,b) => profils[a].nom.localeCompare(profils[b].nom,'fr')
     || (profils[b].minutes || 0) - (profils[a].minutes || 0));
   ui('fiche').replaceChildren(...fiches.map(k => new Option(profils[k].nom + ' · n° ' + k.split('-')[1],k)));
+  const poids = window.modeleRuck.joueur.poids;
+  const clubs = Object.keys(poids).filter(k=>k.startsWith('club:')).map(k=>k.slice(5));
+  ui('clubR').replaceChildren(new Option('Club inconnu',''),...clubs.map(c=>new Option(c,c)));
+  ui('nomR').replaceChildren(new Option('Joueur inconnu',''),...demis.filter(k=>poids['neuf:'+k]).map(k=>new Option(profils[k].nom,k)));
+  function prevoir() {
+    const r = {x:Number(ui('rx').value),y:Number(ui('ry').value),t:Number(ui('rt').value),
+      periode:Number(ui('periodeR').value),club:ui('clubR').value,cle:ui('nomR').value};
+    ui('metres').textContent = r.x;
+    ui('largeur').textContent = r.y;
+    ui('instant').textContent = chrono(r.t);
+    const noms = {contexte:'Contexte',club:'+ club',joueur:'+ club et joueur'};
+    ui('probas').replaceChildren(...Object.entries(noms).map(([k,nom])=>{
+      const ligne = document.createElement('tr');
+      const p = predireRuck(window.modeleRuck[k],r);
+      ligne.replaceChildren(...[nom,...p.map(x=>(100*x).toFixed(1).replace('.',',')+' %')].map(texte=>{
+        const td = document.createElement('td');
+        td.textContent = texte;
+        return td;
+      }));
+      return ligne;
+    }));
+  }
+  function reprendreRuck() {
+    const s = depart(selection[index]);
+    if (s.phase !== 'RUCK') return;
+    ui('rx').value=s.x;
+    ui('ry').value=s.y;
+    ui('rt').max=Math.max(5400,s.t);
+    ui('rt').value=s.t;
+    ui('periodeR').value=s.periode;
+    ui('clubR').value=clubs.includes(s.equipes[0]) ? s.equipes[0] : '';
+    ui('nomR').value=poids['neuf:'+s.acteur] ? s.acteur : '';
+    prevoir();
+  }
+  for (const id of ['rx','ry','rt','periodeR','clubR','nomR']) ui(id).oninput=prevoir;
+  ui('copierR').onclick=reprendreRuck;
   let exemples;
   const format = v => v.toLocaleString('fr-FR',{maximumFractionDigits:1});
   function afficherProfil(cle) {
@@ -212,6 +248,7 @@
     pause();
     const scene = selection[index];
     const s = depart(scene);
+    ui('copierR').disabled = s.phase !== 'RUCK';
     ui('lien').textContent = scene.avant
       ? 'Pied de ' + scene.avant.equipes[0] + ' à ' + chrono(scene.avant.t) + ' · lancer de ' +
         scene.equipes[0] + ' à ' + chrono(scene.t) + ' · deux départs indépendants'
@@ -375,4 +412,5 @@
       changerDepart(exemple);
     }
   }
+  if (ui('copierR').disabled) prevoir(); else reprendreRuck();
 })();

@@ -72,6 +72,22 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
 <p id="ecart"></p>
 </section>
 <section>
+<h2>Que choisira le 9 après le ruck ?</h2>
+<p>Probabilités estimées si le 9 joue le premier ballon. Déplace le ruck ou change de joueur pour comparer les prévisions. Ces réglages ne commandent pas la simulation.</p>
+<div class="ligne">
+<label>Abscisse · <span id="metres"></span> m<input type="range" min="0" max="100" value="27" id="rx"></label>
+<label>Largeur · <span id="largeur"></span> m<input type="range" min="0" max="68" value="48" id="ry"></label>
+<label>Chronomètre · <span id="instant"></span><input type="range" min="0" max="5400" value="2725" id="rt"></label>
+</div>
+<div class="ligne">
+<label>Période<select id="periodeR"><option value="1">Première</option><option value="2" selected>Deuxième</option></select></label>
+<label>Club<select id="clubR"></select></label><label>Demi de mêlée<select id="nomR"></select></label>
+<button id="copierR">Reprendre le ruck affiché</button>
+</div>
+<table><thead><tr><th>Variables</th><th>Passe</th><th>Course</th><th>Pied</th></tr></thead><tbody id="probas"></tbody></table>
+<p>Le contexte comprend la position, la période et le chronomètre. Le premier modèle a le meilleur score de prévision sur 2018–2019. Les deux autres ajoutent successivement le club et le joueur. Une combinaison inédite reste hypothétique.</p>
+</section>
+<section>
 <h2>Profils observés · 2017–2019</h2>
 <p id="identite"></p>
 <div class="ligne">
@@ -95,5 +111,6 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
 <script src="scenario-harness.js"></script><script src="rejouer.js"></script>
 <script src="duos-2017.js"></script><script src="duos-2018.js"></script>
 <script src="exemples.js"></script><script src="profils.js"></script><script src="zones.js"></script><script src="comportements.js"></script>
+<script src="modele-ruck.js"></script><script src="logistique.js"></script>
 <script src="catalogue.js"></script><script src="interface.js"></script>
 </html>

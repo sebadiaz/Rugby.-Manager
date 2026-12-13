@@ -226,7 +226,7 @@ Le code collectif du ruck ne désigne pas le 9. On part des rucks gagnés (23, r
 | [Willi Heinz](../situations/index.html?scene=118011-14394852&joueur=A9) | 391 | 85 | 4 | 17,7 % | 20,6 % |
 | [Danny Care](../situations/index.html?scene=118015-14420495&joueur=A9) | 453 | 99 | 10 | 17,6 % | 20,6 % |
 
-Les liens montrent une scène du joueur, toutes zones confondues. Pour retrouver les chiffres du tableau, sélectionner 23-50 dans la fiche. Le taux de pieds après ruck inclut le premier geste de code 4. Le volume de pieds de jeu par 80 minutes et les types de pieds utilisent les qualifiants 185 et 186. Les plaquages (2) et manqués (12) peuvent se recouvrir. Ils restent séparés. Les taux décrivent l’utilisation du joueur dans son équipe, avec les adversaires et le contexte de ces saisons. Ils ne mesurent directement ni son agilité ni sa personnalité. Le profil ne pilote pas le moteur et le rejeu ne lit pas la suite pour décider.
+Les liens montrent une scène du joueur, toutes zones confondues. Pour retrouver les chiffres du tableau, sélectionner 23-50 dans la fiche. Le taux de pieds après ruck inclut le premier geste de code 4. Le volume de pieds de jeu par 80 minutes et les types de pieds utilisent les qualifiants 185 et 186. Les plaquages (2) et manqués (12) peuvent se recouvrir. Ils restent séparés. Les taux décrivent l’utilisation du joueur dans son équipe, avec les adversaires et le contexte de ces saisons. Ils ne mesurent directement ni son agilité ni sa personnalité. La consultation seule ne modifie aucun agent. Le test de style optionnel est décrit plus bas.
 
 ### Reconstruction
 
@@ -307,4 +307,55 @@ node server/test-interface-style.js
 node server/test-v4-projection.js
 node server/build-ai-bundle.js --check
 node server/chronologies/match-profil.js 7 21626-9
+```
+
+### Dix matchs avec le style de Faf de Klerk
+
+[Résultats et écarts par graine](../../server/chronologies/styles-10-matchs.csv). Seul A9 reçoit le profil 21626-9. Référence sans style dans touches-10-matchs.csv, mêmes graines 1 à 10. Les colonnes delta soustraient cette référence à la variante.
+
+| Moyenne par match | Sans profil | A9 avec profil |
+|---|---:|---:|
+| Score A | 25,9 | 32,1 |
+| Score B | 23,5 | 20,3 |
+| Essais | 6,3 | 6,4 |
+| Passes réussies | 240,2 | 228 |
+| Rucks | 197,8 | 189,5 |
+| Mêlées | 19,8 | 18,7 |
+| Touches | 41,6 | 39,4 |
+| Pieds | 42,6 | 42,7 |
+| Pénalités | 21,5 | 22,3 |
+
+354 lectures ajustées, 64 changements de famille de geste en retirant le bonus des mêmes options, aucune erreur de décision. Les graines 1, 7 et 9 donnent les mêmes résultats. Les scores divergent fortement aux graines 8 et 10. Les trajectoires peuvent diverger après une seule décision. Cet essai ne mesure pas un avantage propre au joueur. **Verdict à corriger.** Les passes reculent et les touches restent élevées. Le profil reste optionnel.
+
+```sh
+for i in 1 2 3 4 5 6 7 8 9 10
+do
+  node server/chronologies/match-profil.js "$i" 21626-9
+done > matchs.jsonl
+node server/chronologies/bilan-styles.js < matchs.jsonl
+```
+
+## Prévoir le choix du 9 par régression logistique multinomiale
+
+Dans le laboratoire, le tableau « Que choisira le 9 après le ruck ? » permet de déplacer le ruck, changer le chronomètre, le club et le demi. Cliquer sur « Reprendre le ruck affiché » copie le contexte de la scène. Les trois probabilités sont conditionnelles à un ruck gagné où le 9 joue le premier geste identifié. On ne prédit ni qui prendra la balle ni la réussite de la décision. Le nom de l’acteur historique sert à sélectionner le profil lorsqu’il est connu. Ce calcul est indépendant de la simulation GOAP.
+
+[Entraînement reproductible](../../server/chronologies/logistique.py) · [Mesures](../../server/chronologies/logistique-bilan.json) · [Coefficients](../situations/modele-ruck.js)
+
+Les 19 364 gestes de 2017–2018 servent à l’estimation. Les 16 096 de 2018–2019 servent au test. Le premier modèle utilise les variables mesurées avant le geste, dont l’abscisse, zone, segments linéaires continus pour la distance, proximité de la touche et son carré, chronomètre et période. Les modèles suivants ajoutent des indicatrices de club puis de joueur. Une catégorie inconnue n’ajoute aucun coefficient. La normalisation softmax donne les probabilités de passe, course et pied. La régularisation L2 utilise C = 0,25. Les 13 663 cas communs sont ceux où un historique du joueur existe dans la zone.
+
+| Modèle | Brier sur tout le test | Brier sur les cas communs |
+|---|---:|---:|
+| Proportions individuelles lissées par zone | — | 0,18062 |
+| Contexte | 0,17151 | 0,16839 |
+| Contexte et club | 0,17169 | 0,16852 |
+| Contexte, club et joueur | 0,17190 | 0,16878 |
+
+Un score bas indique une meilleure prévision. Sur les cas communs, le modèle de contexte réduit le Brier de 6,77 % par rapport aux proportions individuelles lissées. L’ajout de l’identité après le club donne un écart de +0,00021, avec intervalle à 95 % de −0,00077 à +0,00125 par rééchantillonnage de 2 000 lots de matchs de test entiers, modèles fixes. Le gain de prévision individuel reste incertain. Le placement défensif, les annonces et les partenaires disponibles manquent à ces données. Ces associations ne permettent pas d’inférer une cause ou un caractère.
+
+Environnement testé avec NumPy 2.3.5 et scikit-learn 1.8.0. Produire le fichier des coefficients sous un nouveau nom, puis comparer les prévisions Python et JavaScript après actualisation des deux fichiers générés.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 server/chronologies/logistique.py dossier_XML modele-ruck.js > logistique-bilan.json
+node server/test-logistique.js
+node server/test-interface-style.js
 ```
