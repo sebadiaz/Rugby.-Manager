@@ -157,3 +157,20 @@ node server/test-v4-offre-passe.js
 node server/build-ai-bundle.js --check
 node server/test-v4-ruck-release.js
 ```
+
+### Contrôle après correction sur dix matchs complets
+
+[Relevés par graine](../../server/chronologies/offre-passe-10-matchs.csv), révision 2d0396a, graines 1 à 10, pas de 0,1 s. Les deux camps sont cumulés, sauf les scores. La référence avant changement figure dans « Mesure GOAP ».
+
+| Moyenne par match | Avant | Après |
+|---|---:|---:|
+| Points | 45 | 49,3 |
+| Essais | 5 | 6,3 |
+| Passes réussies | 264 | 241 |
+| Rucks | 215,8 | 198,2 |
+| Mêlées | 18,2 | 19,7 |
+| Touches | 38,4 | 41,2 |
+| Coups de pied | 41,3 | 42,8 |
+| Pénalités | 22,5 | 21,1 |
+
+**Verdict en attente.** Le défaut local du receveur est corrigé. Les volumes de passes et de touches se dégradent sur cet échantillon. La médiane de touches atteint 41 (25 dans la référence anglaise). Conserver le correctif en brouillon. Examiner les motifs de sortie, les choix du 9 et les appels entendus, puis répéter les comparaisons sur d’autres graines. Aucun quota ajouté.
