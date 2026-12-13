@@ -32,7 +32,7 @@
 
 | Trait | Ce que l'agent fait différemment | Point d'accroche existant |
 |---|---|---|
-| `priseDeRisque` | seuil d'acceptation des gestes osés : chistera, passe au pied, petit pied, passe longue, offload, course dans l'intervalle | `lirePorteur` / `optionsDePasse` / `lireChistera` (`engine/ai/open-play.js`, seuils `course + 6` etc.) |
+| `priseDeRisque` | seuil d'acceptation des gestes osés : chistera, passe au pied, petit pied, passe longue, offload, course dans l'intervalle | `lirePorteur` / `optionsDePasse` / `lireChistera` (`engine/ai/open-play.js`, seuils `course + 6` etc.) ; choix de pénalité du capitaine : décale ENSEMBLE la touche et le jeu rapide (les paris) contre les poteaux, ±0,3 (`engine/ai/penalty-choice.js`, remplace le pseudo-bruit tiré du numéro, 12 décembre 2026) |
 | `altruisme` / `egoisme` | score d'une passe contre une course ou un contact ; renoncer à une percée pour servir un partenaire mieux placé | `optionsDePasse` (bonus de score), option `RUN` de `lirePorteur` |
 | `agressivite` | engagement défensif : monter plus vite, plaquer haut, déblayer fort ; plus de plaquages dominants **et** plus de fautes (jet fait par le moteur, selon `discipline`) | `candidatPresse`, `PRESS_CARRIER`, buts de contact |
 | `courage` | aller au sol pour un ballon, s'engager au contact à un contre un, plonger | choix des buts de ruck et de plaquage (`ruck`, `contest` de `profilePour`) |
@@ -42,7 +42,7 @@
 | `resilience` | vitesse de retour à la normale après une erreur ou un essai encaissé | décroissance de l'état `confianceSoi` |
 | `regularite` | écart de forme d'un match à l'autre (le même joueur n'est pas identique chaque semaine) | tirage au début du match, avec la graine |
 | `espritEquipe` | accepte les tâches ingrates : déblayage, course leurre, soutien profond | poids des buts `SUPPORT_CARRIER`, `CROSS_RUN`, leurre (`profilePour`) |
-| `leadership` / `communication` | parle plus, plus tôt, plus fort ; son appel pèse davantage chez ceux qui l'entendent | `LocalCommunication`, `maybeSpeak` (portée et fréquence) |
+| `leadership` / `communication` | **`communication` (13 déc. 2026, `voix()`)** : peu bavard = parle moins fort (portée × voix, de 1 à 0,5) et, pour le demi à la mêlée, plus lentement ; à 50 ou plus, inchangé (sens unique comme l'écoute). Rien de plus pour un grand bavard à ce jour. `leadership` : son appel pèse davantage chez ceux qui l'entendent (à faire) | `LocalCommunication` (`volume`), `scrum-call.js`, `lineout-call.js`, `maybeSpeak` |
 | `constance` (ou `experience`) | s'accroche à son plan ou en change vite | `GoalSelector.margin` et `minCommit` |
 
 Les poids de poste de `profilePour(numero, extra)` (`engine/ai/goals.js`) **restent** : ce sont des préférences de départ

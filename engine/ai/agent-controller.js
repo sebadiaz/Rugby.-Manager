@@ -32,6 +32,7 @@ const { lirePorteur, lirePorteurParProjection, receveurPrefere } = require('./op
 const { LineoutMind } = require('./lineout-call.js');
 const { choixPenalite } = require('./penalty-choice.js');
 const { ScrumMind } = require('./scrum-call.js');
+const { voix } = require('./personality.js');
 
 // Condition de succès (faits désirés) de chaque but planifiable. Les autres
 // buts (DEFEND, COVER_BACKFIELD...) n'ont pas encore d'actions A16+ : le but est
@@ -336,7 +337,7 @@ class GoalBasedRugbyAgent {
     // Touche : un avant qui a entendu « Touche, maul ! » demandera le maul s'il capte (le moteur tranche).
     if (state.phase === 'TOUCHE' && this.touche.demandeMaul()) this._intent = Object.assign({}, this._intent, { touche: 'MAUL' });
     // Mêlée : le 8 qui a ANNONCÉ son départ (« Neuf, j'y vais ! ») le demande au moteur, qui reste seul juge.
-    if (state.phase === 'MELEE') { const dm = this.scrum.demandeMoteur(); if (dm) this._intent = Object.assign({}, this._intent, { melee: dm }); }
+    if (state.phase === 'MELEE') { const dm = this.scrum.demandeMoteur(); if (dm) this._intent = Object.assign({}, this._intent, { melee: dm, meleeVers: this.scrum.receveurMoteur() }); }
     // Pénalité sifflée pour mon équipe et je porte le brassard : je choisis (après un temps de lecture).
     const pen = state.penalite;
     if (pen && pen.equipe === this.agent.team && pen.capitaine === this.agent.numero && this._beliefs) {
@@ -372,7 +373,7 @@ class GoalBasedRugbyAgent {
     if (this.spoke.has(cle)) return null;
     const me = (this.agent.team === 'A' ? state.equipeA : state.equipeB).find((j) => j.numero === this.agent.numero);
     if (!me || me.auSol > 0) return null;
-    const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind, x: me.x, y: me.y, time: state.tempsMatch });
+    const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind, x: me.x, y: me.y, time: state.tempsMatch, volume: voix(me.car ? me.car.communication : null) });
     if (r.accepted) { this.spoke.add(cle); this._push('SPOKE', state.tempsMatch, { kind }); return kind; }
     return null;
   }

@@ -752,6 +752,7 @@ const { lirePorteur, lirePorteurParProjection, receveurPrefere } = require('./op
 const { LineoutMind } = require('./lineout-call.js');
 const { choixPenalite } = require('./penalty-choice.js');
 const { ScrumMind } = require('./scrum-call.js');
+const { voix } = require('./personality.js');
 
 // Condition de succès (faits désirés) de chaque but planifiable. Les autres
 // buts (DEFEND, COVER_BACKFIELD...) n'ont pas encore d'actions A16+ : le but est
@@ -1056,7 +1057,7 @@ class GoalBasedRugbyAgent {
     // Touche : un avant qui a entendu « Touche, maul ! » demandera le maul s'il capte (le moteur tranche).
     if (state.phase === 'TOUCHE' && this.touche.demandeMaul()) this._intent = Object.assign({}, this._intent, { touche: 'MAUL' });
     // Mêlée : le 8 qui a ANNONCÉ son départ (« Neuf, j'y vais ! ») le demande au moteur, qui reste seul juge.
-    if (state.phase === 'MELEE') { const dm = this.scrum.demandeMoteur(); if (dm) this._intent = Object.assign({}, this._intent, { melee: dm }); }
+    if (state.phase === 'MELEE') { const dm = this.scrum.demandeMoteur(); if (dm) this._intent = Object.assign({}, this._intent, { melee: dm, meleeVers: this.scrum.receveurMoteur() }); }
     // Pénalité sifflée pour mon équipe et je porte le brassard : je choisis (après un temps de lecture).
     const pen = state.penalite;
     if (pen && pen.equipe === this.agent.team && pen.capitaine === this.agent.numero && this._beliefs) {
@@ -1092,7 +1093,7 @@ class GoalBasedRugbyAgent {
     if (this.spoke.has(cle)) return null;
     const me = (this.agent.team === 'A' ? state.equipeA : state.equipeB).find((j) => j.numero === this.agent.numero);
     if (!me || me.auSol > 0) return null;
-    const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind, x: me.x, y: me.y, time: state.tempsMatch });
+    const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind, x: me.x, y: me.y, time: state.tempsMatch, volume: voix(me.car ? me.car.communication : null) });
     if (r.accepted) { this.spoke.add(cle); this._push('SPOKE', state.tempsMatch, { kind }); return kind; }
     return null;
   }
@@ -1112,12 +1113,19 @@ module.exports = { GoalBasedRugbyAgent, BUTS_PLANIFIABLES, PAROLES_PAR_BUT };
  *
  *  - observation et suivi d'exécution : à CHAQUE tick pour chaque agent (bon marché) ;
  *  - décision (but + plan, coûteuse) : accordée dans la limite de `maxDecisionsPerTick`
- *    pour les décisions ordinaires, triées par ancienneté puis identifiant (aucune
+ *    pour les décisions ordinaires, triées par ancienneté puis par la clé d'équité ci-dessous (aucune
  *    famine) ; les décisions URGENTES (phase, possession, appel entendu, action
  *    terminée) sont accordées sans attendre, jusqu'à `maxUrgentPerTick` ;
- *  - départs étalés : au premier tick, l'agent d'indice i décide à l'offset
- *    (i / n) × période, pour ne pas faire décider 30 joueurs dans le même tick ;
- *  - ordre stable A1..A15, B1..B15 pour les décisions ET pour les appels vocaux ;
+ *  - départs étalés : au premier tick, un agent décide à un offset tiré d'une permutation FIXE des numéros
+ *    (rangEquite), IDENTIQUE pour A n et B n : l'équipe ne retarde personne, et l'ordre des postes (1 avant 15)
+ *    non plus ;
+ *  - équité du budget : à urgence et ancienneté égales, on départage par cette même permutation, puis on sert en
+ *    premier l'équipe qui a PERDU le plus de départages jusque-là (décisions ordinaires reportées faute de budget ; à
+ *    égalité, alternance par tick). Les décisions urgentes, qui suivent le déroulé du match (possession, appels), ne
+ *    comptent pas : aucune équipe n'est toujours servie avant l'autre ;
+ *  - budget ordinaire par défaut = nombre d'agents : il ne retarde plus aucune décision en match (+3 % de calcul
+ *    mesuré, 56 000 décisions reportées par match avec l'ancien défaut de 6). Un test peut le resserrer ;
+ *  - ordre stable A1..A15, B1..B15 pour l'exécution des actions et les appels vocaux ;
  *  - budget LOGIQUE (décisions, expansions de recherche) : jamais de Date.now() ni
  *    d'horloge pour décider ; le coût CPU se mesure hors simulation (tests).
  */
@@ -1126,20 +1134,23 @@ module.exports = { GoalBasedRugbyAgent, BUTS_PLANIFIABLES, PAROLES_PAR_BUT };
 const { GoalBasedRugbyAgent } = require('./agent-controller.js');
 
 const cleOrdre = (a) => (a.agent.team === 'A' ? 0 : 100) + a.agent.numero;
+// Permutation fixe de 1..15 (7 est premier avec 16) : 7 -> 1, 14 -> 2, 5 -> 3, ... Ni hasard ni ordre des postes.
+const rangEquite = (numero) => (numero * 7) % 16;
 
 class AgentScheduler {
   constructor(agents, options = {}) {
     if (!Array.isArray(agents) || !agents.length) throw new TypeError('agents requis');
     this.agents = agents.slice().sort((a, b) => cleOrdre(a) - cleOrdre(b));
     if (new Set(this.agents.map((a) => a.id)).size !== this.agents.length) throw new RangeError('agent en double');
-    this.maxDecisionsPerTick = options.maxDecisionsPerTick ?? 6;
+    this.maxDecisionsPerTick = options.maxDecisionsPerTick ?? this.agents.length;
     this.maxUrgentPerTick = options.maxUrgentPerTick ?? this.agents.length;
     this.period = options.period ?? this.agents[0].decisionPeriod;
     for (const k of ['maxDecisionsPerTick', 'maxUrgentPerTick']) if (!Number.isInteger(this[k]) || this[k] < 1) throw new RangeError('option invalide : ' + k);
     if (!(this.period > 0)) throw new RangeError('période invalide');
+    this.departagesPerdus = { A: 0, B: 0 };
     this.stats = { ticks: 0, decisions: 0, urgent: 0, deferred: 0, maxDecisionsInTick: 0, expansions: 0, maxExpansionsInTick: 0, maxWait: 0 };
     this.t0 = null;
-    this.offset = new Map(this.agents.map((a, i) => [a.id, (i / this.agents.length) * this.period]));
+    this.offset = new Map(this.agents.map((a) => [a.id, ((rangEquite(a.agent.numero) - 1) / 15) * this.period]));
   }
 
   // Un tick d'ordonnancement. Renvoie { intents: [{team,numero,intent}], events }.
@@ -1155,13 +1166,16 @@ class AgentScheduler {
       // Étalement : une décision ORDINAIRE n'est pas accordée avant l'offset de l'agent.
       return a.pending.reception || (a.pending.urgent && a.lastDecisionT !== null) || t - this.t0 >= this.offset.get(a.id) - 1e-9;
     });
-    candidats.sort((x, y) => (y.pending.urgent - x.pending.urgent) || (x.pending.since - y.pending.since) || (cleOrdre(x) - cleOrdre(y)));
+    const pp = this.departagesPerdus; // l'équipe qui a perdu le plus de départages passe en premier
+    const premiere = pp.A > pp.B ? 'A' : pp.B > pp.A ? 'B' : (this.stats.ticks % 2 ? 'B' : 'A');
+    const equite = (a) => rangEquite(a.agent.numero) * 2 + (a.agent.team === premiere ? 0 : 1);
+    candidats.sort((x, y) => (y.pending.urgent - x.pending.urgent) || (x.pending.since - y.pending.since) || (equite(x) - equite(y)));
     let ordinaires = 0, urgentes = 0, expansions = 0;
     const accordes = [];
     for (const a of candidats) {
       const urgent = a.pending.reception || (a.pending.urgent && a.lastDecisionT !== null); // la 1re décision n'est pas « urgente »
       if (urgent) { if (urgentes >= this.maxUrgentPerTick) continue; urgentes++; }
-      else { if (ordinaires >= this.maxDecisionsPerTick) continue; ordinaires++; }
+      else { if (ordinaires >= this.maxDecisionsPerTick) { this.departagesPerdus[a.agent.team]++; continue; } ordinaires++; }
       this.stats.maxWait = Math.max(this.stats.maxWait, t - a.pending.since);
       a.decide(state);
       expansions += a.lastExpansions;
@@ -1595,6 +1609,8 @@ const { PAR_NOM: ACTIONS_PAR_NOM } = require('./actions.js');
 
 const REGROUPEMENTS = new Set(['RUCK', 'MAUL', 'MELEE']);
 const TOLERANCE_LIGNE = 0.3;
+// Loi 15.17 : le ballon doit être utilisé dans les 5 s après l'appel « utilisez-le » (délai de la LOI, pas une valeur de jeu).
+const DELAI_UTILISATION_RUCK_S = 5;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1782,7 +1798,23 @@ function deriveSituation(b) {
     const horizonS = monTempsS + ((ACTIONS_PAR_NOM.BIND_RUCK && ACTIONS_PAR_NOM.BIND_RUCK.base.fixed) || 0);
     const enPoussee = (g) => g.corpsEng.concat(g.corpsArr.filter((c) => c.ts <= horizonS).map((c) => c.masse));
     const moiAuRuck = self.lie || distBalle <= 1.5;
-    ruckLu = { attEngages: att.engages, attArrivent: att.arrivent, attPremierS: att.premierS, defEngages: def.engages,
+    // UN AUTRE PEUT-IL JOUER CE BALLON ? (dette RELAIS-8-SEUL) Un partenaire que je vois debout, disponible, NON lié, de notre
+    // côté, déjà près du ballon (4 m, comme partenaireAuBallon) ou qui y court et l'atteindra dans le délai que la loi laisse
+    // pour l'utiliser (loi 15.17 : 5 s après « utilisez-le »), d'après sa vitesse et sa fatigue visibles. Quel que soit son
+    // numéro. Sinon, personne d'autre ne sortira le ballon : me lier ne le garde pas, il finirait injouable.
+    const autreRelayeur = Object.values(b.teammates).some((m) => {
+      if (m.available === false || m.recovery || m.lie || !m.lastSeen) return false;
+      const p = m.lastSeen, d = dist(p, pt);
+      if ((p.x - pt.x) * sens > 0.3) return false;
+      if (d <= 4) return true;
+      // Vitesse d'APPROCHE que je lui VOIS (réserve d'arbitrage : jamais sa vitesse de pointe supposée), bornée par sa vitesse
+      // de pointe quand je connais ses qualités.
+      const vers = ((m.vx || 0) * (pt.x - p.x) + (m.vy || 0) * (pt.y - p.y)) / d;
+      if (vers < 1) return false;
+      const pointe = m.qualites && typeof m.qualites.vitesse === 'number' ? vitesseDe(m.qualites.vitesse, m.fatigue) : null;
+      return d / (pointe ? Math.min(vers, pointe) : vers) <= DELAI_UTILISATION_RUCK_S;
+    });
+    ruckLu = { autreRelayeur, attEngages: att.engages, attArrivent: att.arrivent, attPremierS: att.premierS, defEngages: def.engages,
       defArrivent: def.arrivent, forme: att.forme, monTempsS, defLie: def.forme,
       corpsAtt: enPoussee(att), corpsDef: enPoussee(def), maMasse: self.car && typeof self.car.masse === 'number' ? self.car.masse : null, moiAuRuck };
   }
@@ -1837,6 +1869,16 @@ function gesteAuSol(s) {
 }
 // Ruck déjà tenu À MES YEUX : partenaires engagés (moi exclu si j'y suis) >= défenseurs engagés + 2.
 // Partenaires engagés ou qui arriveront avant moi (moi exclu), contre défenseurs engagés ou en route : tous VUS par moi.
+// Je suis le seul à pouvoir sortir ce ballon : notre ruck, je suis libre, de notre côté, à portée de le jouer (même portée
+// que DISTRIBUTE_BALL), et aucun partenaire libre ne l'atteindra dans le délai de la loi (ruckLu.autreRelayeur). Seulement si
+// le ballon est DÉJÀ protégé à mes yeux : mes partenaires engagés (moi exclu) sont au moins aussi nombreux que leurs joueurs
+// engagés. Face à un gratteur que personne ne tient, me lier est ce qui garde le ballon (GRATTAGE-PROCHE).
+function seulAPouvoirJouer(s) {
+  const r = s.ruckLu;
+  if (!(r && s.maPoss && s.available && s.onside && !r.autreRelayeur && s.distBalle <= 6 && !s.partenaireAuBallon)) return false;
+  const miensSansMoi = r.attEngages - (r.moiAuRuck ? 1 : 0);
+  return miensSansMoi >= r.defEngages;
+}
 function ruckDejaTenu(s) {
   const r = s.ruckLu;
   if (!r) return false;
@@ -1870,7 +1912,14 @@ const GOALS = Object.freeze([
   G('COVER_BACKFIELD', 'COMMIT', (s, p) => s.available && s.onside && s.danger < 0.35 && (s.advPoss || s.enVol || (s.maPoss && p.cover >= 0.9)),
     // Quand personne d'autre ne tient le fond et que je suis le mieux placé, je le couvre quel que soit mon poste.
     // `p.ingrat` : esprit d'équipe du joueur (tâche ingrate ; absent = 1, cf. personality.personnaliserProfil).
-    (s, p) => ((s.advPoss || s.enVol ? 60 : 38) * p.cover + (s.fondVide && s.moiPlusPresDuFond && (s.advPoss || s.enVol) ? 34 : 0)) * (p.ingrat ?? 1)),
+    // Ballon perçu AU SOL (coup de pied retombé, LOOSE) : personne ne le tient (la « possession » du moteur reste au botteur
+    // pendant le coup de pied) et plus aucun ballon ne peut tomber derrière moi : la menace de pied est jouée, le fond ne
+    // vaut plus que sa valeur de jeu ordinaire, le ballon libre se dispute (CONTEST_AERIAL_BALL).
+    // Avant (banc, 12 décembre 2026) : l'arrière reculait vers sa ligne à 8 m d'un ballon arrêté devant lui.
+    (s, p) => {
+      const menace = !(s.ball && s.ball.state === 'LOOSE') && (s.advPoss || s.enVol);
+      return ((menace ? 60 : 38) * p.cover + (s.fondVide && s.moiPlusPresDuFond && menace ? 34 : 0)) * (p.ingrat ?? 1);
+    }),
   G('DEFEND', 'COMMIT', (s) => s.available && s.onside && s.advPoss && (!REGROUPEMENTS.has(s.phase) || s.phase === 'RUCK'), (s, p) => (s.phase === 'RUCK' ? 34 : 50) + 10 * clamp01(1 - s.distBalle / 40) - 25 * p.fatigue),
   // CONTESTER AU SOL (jackal avant la formation, contre-ruck en poussant ensuite : tous deux légaux, loi 15 ; c'est le moteur
   // qui tranche) : le risque grandit avec le nombre d'attaquants que JE vois autour du ballon sans partenaire pour les
@@ -1892,7 +1941,9 @@ const GOALS = Object.freeze([
   // SÉCURISER LE RUCK : seulement si mon arrivée est utile. Un ruck que JE vois déjà tenu (au moins deux partenaires de plus
   // que de défenseurs engagés) ne m'attire presque plus : je reste disponible pour la phase suivante.
   G('SECURE_RUCK', 'COMMIT', (s) => s.phase === 'RUCK' && s.maPoss && s.available && s.onside,
-    (s, p) => (66 * p.ruck - 18 * Math.min(2, s.partenairesPlusPres) - 20 * p.fatigue) * (ruckDejaTenu(s) ? 0.15 : 1) * (p.ingrat ?? 1)),
+    // Même retenue quand JE suis le seul à pouvoir jouer le ballon (personne d'autre de libre ne l'atteindra à temps, à mes
+    // yeux) et que je suis assez près pour le jouer : me lier ne le garde pas (dette RELAIS-8-SEUL).
+    (s, p) => (66 * p.ruck - 18 * Math.min(2, s.partenairesPlusPres) - 20 * p.fatigue) * (ruckDejaTenu(s) || seulAPouvoirJouer(s) ? 0.15 : 1) * (p.ingrat ?? 1)),
   G('DISTRIBUTE_BALL', 'COMMIT', (s, profile) => (s.phase === 'RUCK' && s.maPoss && s.available && s.onside && s.distBalle <= 6 && !s.partenaireAuBallon) || (s.aLeBallon && s.phase === 'PORTE' && (s.pression > 0 || (profile.distribute ?? 0) >= 0.3)),
     // Personne n'est à la base du ruck : le plus proche prend la distribution (même un 10 ou un 8).
     (s, p) => 78 * p.distribute + (s.distBalle <= 3 && !s.partenaireAuBallon ? (p.distribute >= 0.3 ? 20 : 10) : 0)),
@@ -2009,7 +2060,8 @@ const { lireTraits, decalage, ecart } = require('./personality.js');
 
 const P = require('./position-goals.js');
 const { deriveSituation } = require('./goals.js');
-const { rendezVous, vitesseDe, horizonDe, visibleJouable, espaceDevant, lireCouverture } = require('./open-play.js');
+const { rendezVous, vitesseDe, horizonDe, visibleJouable, espaceDevant, lireCouverture, projeter } = require('./open-play.js');
+const { evaluerPasse, vitesseMs, DT: PAS_PROJECTION } = require('./projection.js');
 
 const GAP_MIN = 11; // m : un intervalle observé plus large est « dangereux »
 
@@ -2200,6 +2252,61 @@ function lireAttaqueAdverse(b, s, me, porteur, fiche, sens) {
   return out;
 }
 
+// CONTACT IMMINENT : je vois un partenaire porter le ballon et un adversaire qui l'atteindra dans mon horizon de lecture. Renvoie
+// l'instant du contact, où je crois que sera le porteur et où seront les adversaires à ce moment, et ce que je peux atteindre
+// d'ici là avec MA vitesse (jamais une distance fixée d'avance).
+function lireContactImminent(b, s) {
+  if (s.phase !== 'PORTE' || s.aLeBallon || !s.ball.owner || s.ball.owner[0] !== s.team) return null;
+  const fiche = b.teammates[s.ball.owner];
+  if (!fiche || !visibleJouable(fiche)) return null;
+  const adv = Object.values(b.opponents).filter(visibleJouable);
+  if (!adv.length) return null;
+  const me = b.self, h = horizonDe(me), rayon = b.rayonPlaquage || 0;
+  let tContact = Infinity;
+  for (const d of adv) {
+    const pos = Object.assign({ qualites: d.qualites }, projeter(d, d.age)); // où je le crois maintenant
+    const r = rendezVous(pos, fiche, vitesseDe(pos, me.vitesse), h, rayon);
+    if (r.atteint && r.t < tContact) tContact = r.t;
+  }
+  if (!Number.isFinite(tContact)) return null;
+  const portee = vitesseDe(me, 0) * tContact;
+  const pq = fiche.qualites || null;
+  return { tContact, porteur: projeter(fiche, fiche.age + tContact), qualitesPorteur: pq,
+    adv: adv.map((d) => { const p = projeter(d, d.age + tContact); return { x: p.x, y: p.y, vitesse: d.qualites && d.qualites.vitesse, plaquage: d.qualites && d.qualites.plaquage, car: d.qualites || null }; }),
+    atteignable: (q) => P.dist(me, q) <= portee };
+}
+
+// OFFRE DE PASSE : contact imminent. Au lieu de rejoindre ma place de poste, je me demande où le PORTEUR me servirait le mieux :
+// je note chaque point que j'atteins avant le contact avec SA propre lecture d'une passe (projection.js, evaluerPasse : ce que
+// ferait le receveur avec SES caractéristiques, défenseurs à ses trousses, couloir d'interception du moteur, terrain rendu) et je
+// prends le meilleur, à une marge d'indifférence près (le plus proche de moi parmi les presque-meilleurs). Ma place de poste compte comme un point parmi les autres. Mes caractéristiques bornent
+// ce que j'atteins ; le porteur reste seul juge de me servir ou non.
+function lireOffrePasse(b, s, ref, contact) {
+  if (!contact) return null;
+  const me = b.self, sens = s.sens, por = contact.porteur;
+  const porteur = { x: por.x, y: por.y, vitesse: contact.qualitesPorteur && contact.qualitesPorteur.vitesse, car: contact.qualitesPorteur };
+  const valeur = (q) => {
+    const recul = (por.x - q.x) * sens;
+    if (recul < 0.45 || P.dist(por, q) < 3) return -Infinity;
+    const r = evaluerPasse(porteur, sens, { x: q.x, y: q.y, id: 'moi', vitesse: me.vitesse, car: me.car }, contact.adv);
+    return r ? r.valeur : -Infinity;
+  };
+  const points = [];
+  for (let dy = -21; dy <= 21; dy += 3) for (const recul of [1, 2.5, 4, 6]) {
+    points.push({ x: P.clamp(por.x - sens * recul, 0, 100), y: P.clamp(por.y + dy, 2, P.LARGEUR - 2) });
+  }
+  // Indifférence : deux points dont la valeur diffère de moins que ce que la projection sait distinguer (un pas de sa course, à MA
+  // vitesse) sont équivalents. Je cherche le MAXIMUM de tous les points atteignables (sans dépendre de l'ordre d'examen), puis je
+  // garde, parmi ceux qui sont à moins d'une marge de ce maximum, le plus proche de moi (ma place de poste comptant comme un point).
+  const marge = vitesseMs(me.vitesse ?? 0) * PAS_PROJECTION;
+  const evalues = (contact.atteignable(ref) ? [ref] : []).concat(points.filter((q) => contact.atteignable(q)))
+    .map((q) => ({ point: q, v: valeur(q), d: P.dist(me, q) })).filter((c) => Number.isFinite(c.v));
+  if (!evalues.length) return null;
+  const maxi = Math.max(...evalues.map((c) => c.v));
+  const meilleur = evalues.filter((c) => c.v >= maxi - marge).sort((c1, c2) => c1.d - c2.d)[0];
+  return meilleur;
+}
+
 function candidatsAttaque(b, s, pb, profile, jeuCourant) {
   const me = b.self, bal = s.ball && s.ball.lastSeen, sens = s.sens, num = b.agent.numero;
   if (!bal) return [{ id: 'RETURN_TO_PLAYBOOK', priority: 30, target: { x: me.x, y: me.y }, vmax: 0.6, reason: 'ballon inconnu' }];
@@ -2207,7 +2314,10 @@ function candidatsAttaque(b, s, pb, profile, jeuCourant) {
   const out = [];
   out.push({ id: 'RETURN_TO_PLAYBOOK', priority: 30, target: ref, vmax: 0.85, reason: 'poste nominal en attaque' });
   // BE_PASS_OPTION : profondeur et angle recevables derrière le porteur.
-  out.push({ id: 'BE_PASS_OPTION', priority: 46 * (profile.option ?? 0.5) + 20, target: ref, vmax: 1, reason: 'option de passe à ma profondeur de poste' });
+  const contact = jeuCourant ? lireContactImminent(b, s) : null;
+  const offre = lireOffrePasse(b, s, ref, contact);
+  out.push({ id: 'BE_PASS_OPTION', priority: 46 * (profile.option ?? 0.5) + 20, target: offre ? offre.point : ref, vmax: 1,
+    reason: offre ? 'je m\'offre là où le porteur me sert le mieux avant le contact' : 'option de passe à ma profondeur de poste' });
   // PRESERVE_WIDTH : un canal très large reste tenu même si le ballon est loin.
   // Une aile FERMÉE trop étroite (≤ 15 m entre le ballon et la touche) ne se joue pas : la tenir vaut peu.
   const fermeeEtroite = Math.sign(ref.y - bal.y) !== (bal.y < P.LARGEUR / 2 ? 1 : -1) && Math.min(bal.y, P.LARGEUR - bal.y) <= 15;
@@ -2226,9 +2336,11 @@ function candidatsAttaque(b, s, pb, profile, jeuCourant) {
     const coteNominal = Math.sign(ref.y - bal.y) || (bal.y < 35 ? 1 : -1);
     const decalage = P.clamp(Math.abs(ref.y - bal.y), 3.5, num <= 8 ? 9 : 17);
     for (const dy of adversaires.length ? [-3.5, 0, 3.5] : []) {
-      const cible = { x: P.clamp(bal.x - sens * (num <= 8 ? 1.8 : 2.8), 0, 100),
-        y: P.clamp(bal.y + coteNominal * decalage + dy, 3, P.LARGEUR - 3) };
-      if (Math.abs(cible.y - bal.y) < 3) continue;
+      // Contact imminent : je vise à hauteur de là où le porteur SERA, et seulement un intervalle que j'atteins avant lui.
+      const base = contact ? contact.porteur : bal;
+      const cible = { x: P.clamp(base.x - sens * (num <= 8 ? 1.8 : 2.8), 0, 100),
+        y: P.clamp(base.y + coteNominal * decalage + dy, 3, P.LARGEUR - 3) };
+      if (Math.abs(cible.y - base.y) < 3 || (contact && !contact.atteignable(cible))) continue;
       const air = espaceDevant(cible, sens, adversaires, 13, 0.55);
       const voisin = coequipiers.some(m => P.dist(m.lastSeen, cible) < 3);
       if (air < 4 || voisin) continue;
@@ -2435,6 +2547,7 @@ module.exports = { candidatsGardeRuck, individualPlacement, candidatPresse, cand
  * Les poids sont des hypothèses d'ingénierie, à calibrer (G36/G41).
  */
 'use strict';
+const { voix } = require('./personality.js');
 
 const LARGEUR = 70;
 const OPTIONS_SORTIE = Object.freeze(['LINEOUT_FRONT', 'LINEOUT_MIDDLE', 'LINEOUT_BACK', 'LINEOUT_WIDE']);
@@ -2527,7 +2640,7 @@ class LineoutMind {
       const du9 = h.from === this.agent.team + '9';
       if (this.agent.numero === 10 && h.kind === 'LINEOUT_ASK' && du9 && h.toId === this.id && !this.repondu.has(h.id) && comm && me) {
         const avis = avisDuDix(b);
-        const r = comm.emitReponse({ speakerId: this.id, team: this.agent.team, kind: avis, x: me.x, y: me.y, time: t, toId: h.from, replyTo: h.id });
+        const r = comm.emitReponse({ speakerId: this.id, team: this.agent.team, kind: avis, x: me.x, y: me.y, time: t, volume: voix(me.car ? me.car.communication : null), toId: h.from, replyTo: h.id });
         if (r.accepted) { this.repondu.add(h.id); out.push({ type: 'LINEOUT_ADVICE', avis, to: h.from }); }
       } else if (this.agent.numero === 9 && h.from === this.agent.team + '10' && h.replyTo && h.replyTo === this.question) {
         this.avis = h.kind;
@@ -2543,12 +2656,12 @@ class LineoutMind {
       const p = b.ball && b.ball.lastSeen;
       const pret = p && b.ball.state !== 'AIR' && Math.hypot(me.x - p.x, me.y - p.y) <= 18;
       if (pret && this.question === null) {
-        const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind: 'LINEOUT_ASK', x: me.x, y: me.y, time: t, toId: this.agent.team + '10' });
+        const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind: 'LINEOUT_ASK', x: me.x, y: me.y, time: t, volume: voix(me.car ? me.car.communication : null), toId: this.agent.team + '10' });
         if (r.accepted) { this.question = r.id; this.questionT = t; out.push({ type: 'LINEOUT_ASKED', to: this.agent.team + '10' }); }
       } else if (this.question !== null && (this.avis || t - this.questionT >= 3)) {
         // Le 9 tranche, avec ou sans avis (un 10 trop loin ne répond pas).
         const c = choixDuNeuf(b, this.avis, playbook, t);
-        const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind: c.appel, x: me.x, y: me.y, time: t });
+        const r = comm.emit({ speakerId: this.id, team: this.agent.team, kind: c.appel, x: me.x, y: me.y, time: t, volume: voix(me.car ? me.car.communication : null) });
         if (r.accepted) {
           this.appel = c.appel;
           out.push({ type: 'LINEOUT_CALLED', appel: c.appel, avis: this.avis, maul: +c.maul.toFixed(2), sortie: +c.sortie.toFixed(2) });
@@ -2669,7 +2782,9 @@ class LocalCommunication {
   }
 
   emit({ speakerId, team, kind, x, y, time, available = true,
-         toId = null, replyTo = null, phaseId = null }) {
+         toId = null, replyTo = null, phaseId = null, volume = 1 }) {
+    validNumber(volume, 'volume');
+    if (volume <= 0 || volume > 1) throw new RangeError('volume hors ]0,1]');
     checkActor(speakerId, team, x, y, time);
     if (!Object.prototype.hasOwnProperty.call(CALLS, kind)) {
       throw new TypeError('appel inconnu : ' + kind);
@@ -2693,15 +2808,19 @@ class LocalCommunication {
         speakerId !== team + '8') {
       throw new TypeError('seul le numéro 8 peut annoncer son départ/abandon');
     }
-    if (kind === 'SCRUM_9_ACK' && speakerId !== team + '9') {
-      throw new TypeError('seul le numéro 9 peut accuser réception');
-    }
+    // Le rôle de demi se lit dans la situation (le joueur libre au pied de la mêlée), pas dans un numéro : le 8 prévient
+    // NOMMÉMENT celui qui l'a appelé (jamais tout le monde, jamais lui-même) et celui-ci lui accuse réception.
     if ((kind === 'SCRUM_8_GOING' || kind === 'SCRUM_8_ABORT') &&
-        toId !== team + '9') {
-      throw new TypeError('le 8 doit prévenir directement le 9');
+        (typeof toId !== 'string' || toId === speakerId)) {
+      throw new TypeError('le 8 doit prévenir directement le partenaire qui l\'a appelé');
     }
     if (kind === 'SCRUM_9_ACK' && toId !== team + '8') {
-      throw new TypeError('le 9 doit répondre directement au 8');
+      throw new TypeError('l\'accusé doit répondre directement au 8');
+    }
+    // Un accusé ne se dit qu'à une annonce qu'on a ENTENDUE, adressée à soi, dans la même mêlée (pas de télépathie, pas d'imposteur).
+    if (kind === 'SCRUM_9_ACK' && replyTo === null && !this.messages.some((g) => g.kind === 'SCRUM_8_GOING' && g.team === team && g.toId === speakerId &&
+        g.phaseId === phaseId && g.receivedBy.has(speakerId))) {
+      throw new TypeError('l\'accusé répond à une annonce du 8 entendue');
     }
     if (!this.enabled || !available) return { accepted: false, reason: 'UNAVAILABLE' };
     // Une réponse n'est possible que si le joueur a EFFECTIVEMENT entendu
@@ -2741,7 +2860,7 @@ class LocalCommunication {
     const id = 'CALL-' + (++this.sequence);
     const spec = CALLS[kind];
     this.messages.push({
-      id, speakerId, team, kind, x, y, toId, replyTo, phaseId, emittedAt: time,
+      id, speakerId, team, kind, x, y, toId, replyTo, phaseId, emittedAt: time, volume, // volume : voix du locuteur (portée = rayon × volume)
       expiresAt: time + spec.ttlSeconds, receivedBy: new Set(),
     });
     this.lastBySpeaker.set(speakerId, time);
@@ -2766,7 +2885,7 @@ class LocalCommunication {
           msg.receivedBy.has(listenerId)) continue;
       const spec = CALLS[msg.kind];
       const meters = distance(x, y, msg.x, msg.y);
-      if (meters > spec.radiusM * hearing) continue;
+      if (meters > spec.radiusM * msg.volume * hearing) continue;
       const arrival = msg.emittedAt + this.baseLatencySeconds +
         meters / this.soundSpeedMps;
       if (time + 1e-9 < arrival || time > msg.expiresAt + 1e-9) continue;
@@ -2776,7 +2895,7 @@ class LocalCommunication {
         toId: msg.toId, replyTo: msg.replyTo, phaseId: msg.phaseId,
         spokenAt: msg.emittedAt, heardAt: time,
         // Confiance de compréhension uniquement, ni ordre ni fait certain.
-        confidence: Math.max(0.1, Math.min(1, hearing * (1 - 0.55 * meters / spec.radiusM))),
+        confidence: Math.max(0.1, Math.min(1, hearing * (1 - 0.55 * meters / (spec.radiusM * msg.volume)))),
       }));
     }
     return result;
@@ -2989,13 +3108,15 @@ function lireChistera(b, me, sens, adv, pression) {
   if (me.gestes && !(me.gestes.chistera >= 1)) return null; // tout le monde ne sait pas faire une chistera
   const plaqueur = adv.reduce((p, d) => (!p || dist(me, d.lastSeen) < dist(me, p.lastSeen) ? d : p), null);
   if (!plaqueur) return null;
-  const cotePlaqueur = Math.sign(plaqueur.lastSeen.y - me.y) || 1;
+  // Côté du plaqueur PERÇU. Plaqueur pile en face (même y) : aucun côté n'est le sien, les deux restent ouverts. Avant, le
+  // « || 1 » attribuait ce cas au côté +y du terrain : la même scène en miroir donnait une chistera dans un sens seulement.
+  const cotePlaqueur = Math.sign(plaqueur.lastSeen.y - me.y);
   let meilleur = null;
   for (const m of Object.values(b.teammates)) {
     if (!visibleJouable(m)) continue;
     const p = projeter(m, m.age + 0.15);
     const recul = (me.x - p.x) * sens, d = dist(me, p);
-    if (recul < 0.45 || recul > 4 || d < 2 || d > 6 || Math.sign(p.y - me.y) === cotePlaqueur) continue;
+    if (recul < 0.45 || recul > 4 || d < 2 || d > 6 || (cotePlaqueur !== 0 && Math.sign(p.y - me.y) === cotePlaqueur)) continue;
     const libre = adv.reduce((t, o) => Math.min(t, dist(projeter(o, o.age + 0.3), p)), Infinity);
     // Marge d'espace exigée autour du receveur : 3 m, abaissée jusqu'à 1,8 m par un joueur qui aime le risque (relevée jusqu'à 4,2 m par un
     // prudent). Le moteur résout la passe et son interception selon les compétences, pas selon la personnalité.
@@ -3192,7 +3313,7 @@ function lirePorteurParProjection(b, s, profile, playbook) {
   return { action: 'RUN', decalage: decal, options, age: s.ball.age, score: choix.valeur, projection: true };
 }
 
-module.exports = { lirePorteurParProjection, lirePorteur, lirePetitPied, lireDrop, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, rendezVous, vitesseDe, horizonDe, visibleJouable, espaceDevant, lireCouverture };
+module.exports = { projeter, lirePorteurParProjection, lirePorteur, lirePetitPied, lireDrop, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, rendezVous, vitesseDe, horizonDe, visibleJouable, espaceDevant, lireCouverture };
 
   };
   defs["penalty-choice.js"] = function (module, exports, require) {
@@ -3204,12 +3325,15 @@ module.exports = { lirePorteurParProjection, lirePorteur, lirePetitPied, lireDro
  * angle des poteaux, portée de son buteur, gain d'un coup de pied en touche,
  * score, minute de jeu, consigne du club (lecture seule), défense perçue
  * autour de la marque. Il DEMANDE son option ; le moteur l'exécute selon ses
- * lois (portée, touche, recul des fautifs). Fonctions pures, aucun hasard.
+ * lois (portée, touche, recul des fautifs). Fonctions pures, aucun hasard ; la personnalité du capitaine décale son choix.
  * Les poids sont des hypothèses d'ingénierie à calibrer (G36/G41).
  */
 'use strict';
 
+const { lireTraits, decalage } = require('./personality.js');
+
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const K_RISQUE_TOUCHE = 0.3; // hypothèse de réglage : même amplitude que l'ancienne fluctuation (±0,3)
 
 // `pen` = { x, y } (marque) ; renvoie { choix, utilites, raison }.
 function choixPenalite(b, pen, playbook = {}) {
@@ -3246,16 +3370,21 @@ function choixPenalite(b, pen, playbook = {}) {
   // la défense est presque toujours encore autour du regroupement, et un bonus plus large faisait jouer vite plus d'une
   // pénalité sur deux (54 %) — invraisemblable ; ordre de grandeur supposé en pratique : de l'ordre d'une sur dix (hypothèse non sourcée,
   // à vérifier sur les matchs des docs 11-14).
-  const rapide = 0.6 + (enPlace <= 1 && dl <= 50 ? 1.2 : 0) - 1.2 * chezSoi;
+  let rapide = 0.6 + (enPlace <= 1 && dl <= 50 ? 1.2 : 0) - 1.2 * chezSoi;
 
   const ecart = b.score ? (team === 'A' ? b.score.A - b.score.B : b.score.B - b.score.A) : 0;
   const fin = b.t > 4800 * 0.75;
   let poteaux = 3 * pTir, touche = toucheValeur;
   if (fin && ecart < -3) { poteaux *= 0.35; touche += 0.5; }      // 3 points ne suffisent pas
   if (fin && ecart >= 0) poteaux *= 1.4;                          // on prend les points qui sont là
-  // Fluctuation individuelle déterministe (±0,3) : deux capitaines ne lisent pas pareil.
-  const bruit = (((b.agent.numero * 53 + Math.round(pen.x * 7 + pen.y * 3)) % 13) - 6) * 0.05;
-  touche += bruit;
+  // Deux capitaines ne lisent pas pareil : c'est SA prise de risque (personnalité, beliefs.self.car) qui pousse vers la
+  // touche (viser l'essai) ou vers les points, au plus ±0,3 ; neutre (50) : aucun effet. Avant (jusqu'au 12 décembre 2026),
+  // un pseudo-bruit tiré du NUMÉRO du capitaine et des coordonnées ABSOLUES de la marque : la même pénalité jouée en miroir
+  // donnait jeu rapide dans un sens, touche dans l'autre (banc, PENALITE-MIROIR), et un numéro faisait la décision.
+  // La touche (viser l'essai) et le jeu rapide sont les deux paris, les poteaux sont le choix sûr : le trait les pousse ENSEMBLE.
+  const audace = decalage(lireTraits(b.self.car).priseDeRisque, K_RISQUE_TOUCHE);
+  touche += audace;
+  rapide += audace;
 
   const utilites = { POTEAUX: +poteaux.toFixed(3), TOUCHE: +touche.toFixed(3), RAPIDE: +rapide.toFixed(3) };
   const consigne = playbook.choixPenalites;
@@ -3508,7 +3637,16 @@ function ecoute(valeur) {
   return 1 - C_ECOUTE * Math.max(0, -ecart(valeur));
 }
 
-module.exports = { ecoute, C_ECOUTE, personnaliserProfil, FAMILLES_COURAGE, C_COURAGE, C_ESPRIT_EQUIPE, TRAITS, NEUTRE, K_MAX, C_MAX, POIDS_MIN, POIDS_MAX, AMPLITUDE_BRUIT_MAX, lireTraits, ecart, decalage, multiplicateur, ponderer, amplitudeBruit, bruit };
+// COMMUNICATION : la VOIX d'un joueur (pendant de l'écoute, qui vient de la concentration). Un joueur peu bavard parle moins fort
+// (sa portée de voix est `rayon × voix`) et, pour le demi à la mêlée, plus lentement (l'intervalle entre ses paroles est divisé par `voix` ; la touche et le jeu courant n'ont que la portée) : ses partenaires
+// l'entendent moins loin et plus tard, et tout ce qui s'organise autour de lui s'en ressent. À 50 ou plus la voix vaut 1
+// (comportement inchangé), elle descend jusqu'à 1 − C_VOIX pour un trait à 0. HYPOTHÈSE d'ingénierie à calibrer.
+const C_VOIX = 0.5;
+function voix(valeur) {
+  return 1 - C_VOIX * Math.max(0, -ecart(valeur));
+}
+
+module.exports = { voix, C_VOIX, ecoute, C_ECOUTE, personnaliserProfil, FAMILLES_COURAGE, C_COURAGE, C_ESPRIT_EQUIPE, TRAITS, NEUTRE, K_MAX, C_MAX, POIDS_MIN, POIDS_MAX, AMPLITUDE_BRUIT_MAX, lireTraits, ecart, decalage, multiplicateur, ponderer, amplitudeBruit, bruit };
 
   };
   defs["position-goals.js"] = function (module, exports, require) {
@@ -3802,8 +3940,8 @@ function evaluerCoupsDePied(croyances, prixPossession) {
   return out;
 }
 
-// DROP (doc 21 § 9). Chance de réussite : formule du MOTEUR (rugby-engine.js, probaReussiteTir × 0,7, botté en pleine
-// action) avec MON adresse, ma distance et mon angle. Valeur : trois points au prix que la CONSIGNE du plan de jeu leur donne
+// DROP (doc 21 § 9). Chance de réussite : formule du MOTEUR (rugby-engine.js, probaReussiteDrop : la cote du tir posé
+// réduite par l'écart drop / pénalité observé, botté en pleine action) avec MON adresse, ma distance et mon angle. Valeur : trois points au prix que la CONSIGNE du plan de jeu leur donne
 // (selon le score et le temps, choix du propriétaire), contre la possession rendue si je le rate (renvoi adverse).
 // Seulement si je maîtrise le geste, si personne n'est sur moi (2,2 m, règle du moteur) et si la loi 8.29 me le permet.
 function probaReussiteTir(distanceM, lateralM, adresse) {
@@ -3812,13 +3950,21 @@ function probaReussiteTir(distanceM, lateralM, adresse) {
   const skill = nombre(adresse) != null ? clamp((adresse - 70) * 0.004, -0.22, 0.1) : 0;
   return clamp(1.05 - dist / 150 - angle / 160 + skill, 0.12, 0.97);
 }
+// Drop : la cote du tir posé multipliée par l'écart sourcé drop / pénalité (rapports World Rugby du Tournoi des Six Nations) ;
+// EXACTEMENT la formule du moteur (rugby-engine.js, probaReussiteDrop, BUG-RM-024).
+const RAPPORT_COTE_DROP = (0.31 / 0.69) / (0.74 / 0.26);
+function probaReussiteDrop(distanceM, lateralM, adresse) {
+  const p = probaReussiteTir(distanceM, lateralM, adresse);
+  const cote = (p / (1 - p)) * RAPPORT_COTE_DROP;
+  return cote / (1 + cote);
+}
 function evaluerDrop(croyances, valeurTroisPoints, prixPossession) {
   const { moi, sens, defenseurs } = croyances;
   if (!moi.gestes || !(moi.gestes.drop >= 1) || croyances.dropInterdit) return null;
   if (!Number.isFinite(valeurTroisPoints) || !Number.isFinite(prixPossession)) return null;
   if (defenseurs.some((d) => Math.hypot(d.x - moi.x, d.y - moi.y) < 2.2)) return null;
   const distBut = sens > 0 ? LONGUEUR - moi.x : moi.x;
-  const p = probaReussiteTir(distBut, Math.abs(moi.y - LARGEUR / 2), moi.adresse) * 0.7;
+  const p = probaReussiteDrop(distBut, Math.abs(moi.y - LARGEUR / 2), moi.adresse);
   return { action: 'KICK', kick: 'DROP', chance: p, valeur: p * valeurTroisPoints - (1 - p) * prixPossession };
 }
 
@@ -3842,7 +3988,7 @@ function evaluerOptionsPorteur(croyances, prixPossession, valeurTroisPoints) {
   return options.sort((a, b) => b.valeur - a.valeur);
 }
 
-module.exports = { vitesseMs, evaluerOptionsPorteur, evaluerCoupsDePied, evaluerDrop, probaReussiteTir, evaluerCourses, evaluerPasse, projeterCourse, chanceCasser, avantageAuContact, horizon, DIRECTIONS };
+module.exports = { DT, vitesseMs, evaluerOptionsPorteur, evaluerCoupsDePied, evaluerDrop, probaReussiteTir, probaReussiteDrop, evaluerCourses, evaluerPasse, projeterCourse, chanceCasser, avantageAuContact, horizon, DIRECTIONS };
 
   };
   defs["scrum-call.js"] = function (module, exports, require) {
@@ -3861,7 +4007,40 @@ module.exports = { vitesseMs, evaluerOptionsPorteur, evaluerCoupsDePied, evaluer
  */
 'use strict';
 
+const { voix } = require('./personality.js');
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// Voix du joueur, lue dans ses caractéristiques (communication) : portée et rythme de ses paroles.
+const voixDe = (me) => voix(me && me.car ? me.car.communication : null);
+
+// Les rôles du dialogue se LISENT dans la situation, pas dans le numéro du maillot :
+//  - le « demi » est le joueur libre (hors du bloc) le plus proche de la base de la mêlée, tel que je le vois et que je me vois ;
+//  - le « relais » est le joueur libre le plus proche du demi (celui qu'il interroge sur la défense) ;
+//  - le 8 reste le joueur de queue de paquet (le moteur ne sait servir le ballon de la base que par lui).
+// Un 9 exclu ne laisse donc pas la mêlée muette : celui qui se tient au pied de la mêlée parle comme un demi.
+function librePres(b, base) {
+  return Object.values(b.teammates).filter((m) => m.age <= 1.5 && !m.lie && m.available !== false && !m.kickOffside && m.lastSeen)
+    .map((m) => ({ m, d: dist(m.lastSeen, base) }));
+}
+// Hypothèse d'ingénierie : on ne se prend pour le demi que si l'on se tient réellement au pied de la mêlée (le demi sert au tunnel,
+// à ~2,3 m de côté dans le moteur) ; un joueur libre loin de là, qui ne voit pas le demi, ne se met pas à poser les questions.
+const PORTEE_BASE_DEMI = 6;
+function estDemi(b, melee, me) {
+  if (!me || (b.self && b.self.lie)) return false;
+  const base = { x: melee.x, y: melee.y };
+  const moi = dist(me, base);
+  if (moi > PORTEE_BASE_DEMI) return false;
+  return !librePres(b, base).some((o) => o.d < moi);
+}
+// Le relais que le demi interroge : le partenaire libre le plus proche de lui (id de l'équipe + numéro, tel qu'il le voit).
+function relaisDuDemi(b, me) {
+  let meilleur = null;
+  for (const m of Object.values(b.teammates)) {
+    if (m.age > 1.5 || m.lie || m.available === false || m.kickOffside || !m.lastSeen || !Number.isInteger(m.numero)) continue;
+    const d = dist(m.lastSeen, me);
+    if (!meilleur || d < meilleur.d) meilleur = { numero: m.numero, d };
+  }
+  return meilleur ? meilleur.numero : null;
+}
 
 // Ce que le 10 voit de la défense autour de la mêlée : avis NEAR / WIDE / ADVANCE.
 function avisDuDix(b, melee) {
@@ -3870,7 +4049,7 @@ function avisDuDix(b, melee) {
   const proche = adv.filter((o) => dist(o.lastSeen, melee) <= 8).length;
   const large = (p) => Math.abs(p.y - melee.y) >= 12 && Math.abs(p.y - melee.y) <= 32 && Math.abs(p.x - melee.x) <= 14;
   const defLarge = adv.filter((o) => large(o.lastSeen)).length;
-  const attLarge = mates.filter((m) => m.numero >= 10 && large(m.lastSeen)).length + 1; // lui compris
+  const attLarge = mates.filter((m) => !m.lie && large(m.lastSeen)).length + 1; // lui compris
   if (attLarge > defLarge) return 'SCRUM_WIDE';
   return proche <= 2 ? 'SCRUM_NEAR' : 'SCRUM_ADVANCE';
 }
@@ -3889,16 +4068,37 @@ function huitPeutPartir(b, melee, me) {
   return score >= 0 ? { ok: true, colles, score: +score.toFixed(1) } : { ok: false, raison: 'PEU_SUR:' + colles, score: +score.toFixed(1) };
 }
 
-// Pick-and-go ou pick-and-pass. Près de la ligne adverse (≤ 15 m) on PORTE ; ailleurs il passe s'il voit le 10
-// démarqué et s'il passe assez bien (sa qualité de passe après contact) ; un 8 qui passe mal porte.
+// Portée de la passe du 8 à la base : celle que le MOTEUR accepte (_meleeSortieBallon), physique connue de tous.
+const PORTEE_PASSE_BASE = 20;
+// À qui le 8 passerait-il ? Il regarde CHAQUE partenaire qu'il voit : libre (hors du paquet : un joueur lié ne reçoit pas), à
+// hauteur ou derrière lui (loi 11, jamais vers l'avant), à portée du moteur, et qu'aucun adversaire ne marque de trop près. Il
+// retient celui que SA lecture juge le mieux servi : un compromis réduit à deux termes seulement (espace autour du receveur
+// 0,36 par mètre jusqu'à 12 m, longueur de la passe −0,16 par mètre), sur des positions brutes, SANS la projection d'open-play.js :
+// HYPOTHÈSES d'ingénierie à calibrer (cf. bugs.md). Ni le 10 ni aucun numéro n'est désigné.
+// Renvoie le numéro du receveur, ou null s'il n'en voit aucun.
+function huitReceveur(b, melee, me) {
+  const sens = me.sensAttaque || 1;
+  const adv = Object.values(b.opponents).filter((o) => o.age <= 1.5);
+  let meilleur = null;
+  for (const m of Object.values(b.teammates)) {
+    if (m.age > 1.5 || m.lie || m.available === false || m.kickOffside || !Number.isInteger(m.numero)) continue;
+    const p = m.lastSeen, longueur = dist(me, p);
+    if ((me.x - p.x) * sens < 0 || longueur > PORTEE_PASSE_BASE) continue;
+    const libre = adv.reduce((mn, o) => Math.min(mn, dist(o.lastSeen, p)), Infinity);
+    if (libre <= 3) continue; // un adversaire sur lui : je ne le sers pas
+    const valeur = 0.36 * Math.min(12, libre) - 0.16 * longueur;
+    if (!meilleur || valeur > meilleur.valeur + 1e-9 || (Math.abs(valeur - meilleur.valeur) <= 1e-9 && longueur < meilleur.longueur)) meilleur = { numero: m.numero, valeur, longueur };
+  }
+  return meilleur ? meilleur.numero : null;
+}
+
+// Pick-and-go ou pick-and-pass. Près de la ligne adverse (≤ 15 m) on PORTE ; ailleurs il passe s'il voit un receveur démarqué
+// (huitReceveur) et s'il passe assez bien (sa qualité de passe après contact) ; un 8 qui passe mal, ou qui ne voit personne, porte.
 function huitChoix(b, melee, me) {
   const sens = me.sensAttaque || 1;
   const versLigne = sens > 0 ? 100 - me.x : me.x;
   if (versLigne <= 15) return 'GO';
-  const dix = Object.values(b.teammates).find((m) => m.numero === 10 && m.age <= 1.5);
-  if (!dix || (me.x - dix.lastSeen.x) * sens < 0 || dist(me, dix.lastSeen) > 16) return 'GO';
-  const surDix = Object.values(b.opponents).filter((o) => o.age <= 1.5 && dist(o.lastSeen, dix.lastSeen) <= 3).length;
-  if (surDix > 0) return 'GO';
+  if (huitReceveur(b, melee, me) == null) return 'GO';
   const qualitePasse = me.car && typeof me.car.passeApresContact === 'number' ? me.car.passeApresContact : (me.passe ?? 50);
   const bruit = (((me.numero * 53 + (melee.id || 0) * 97) % 11) - 5);
   return (qualitePasse - 50) * 0.3 + bruit >= 0 ? 'PASSE' : 'GO';
@@ -3916,17 +4116,22 @@ class ScrumMind {
     this.vus = new Set();
     this.askDix = null; this.askHuit = null; this.dernierEmis = -Infinity;
     this.avis = null; this.reponseHuit = null;
-    this.decision = null;       // 9 : décision finale annoncée
+    this.decision = null;       // demi : décision finale annoncée
+    this.demi = false;          // je me tiens au pied de la mêlée : je parle comme un demi (lu dans la situation, verrouillé pour la phase)
+    this.appeleur = null;       // 8 : celui qui m'a demandé de partir (je lui réponds et lui annonce)
     this.demandeDuNeuf = false; // 8 : le 9 a demandé le départ
     this.annonce = null;        // 8 : 'GO' | 'PASSE' (annoncé), 'ABORT'
+    this.receveur = null;       // 8 : le partenaire qu'il a choisi pour la passe (numéro), lu dans ce qu'il voit
     this.cede = false;          // 9 : le 8 part, je me retire
   }
 
   // Intention transmise au moteur : seul le 8 qui a ANNONCÉ son départ peut le demander.
   demandeMoteur() { return this.agent.numero === 8 && (this.annonce === 'GO' || this.annonce === 'PASSE') ? this.annonce : null; }
+  // Receveur choisi par le 8 pour SA passe ; le moteur vérifie la légalité à l'instant de la passe.
+  receveurMoteur() { return this.demandeMoteur() === 'PASSE' ? this.receveur : null; }
 
   _emet(comm, me, t, kind, extra) {
-    const msg = Object.assign({ speakerId: this.id, team: this.agent.team, kind, x: me.x, y: me.y, time: t, phaseId: this.phaseId }, extra);
+    const msg = Object.assign({ speakerId: this.id, team: this.agent.team, kind, x: me.x, y: me.y, time: t, phaseId: this.phaseId, volume: voixDe(me) }, extra);
     const r = extra && extra.replyTo ? comm.emitReponse(msg) : comm.emit(msg);
     if (r.accepted) this.dernierEmis = t;
     return r;
@@ -3946,6 +4151,10 @@ class ScrumMind {
     if (!monBallon || !comm || !me || me.auSol > 0) return out;
     const sortie = m.etat === 'MELEE_SORTIE';
     const num = this.agent.numero;
+    const monId = this.id;
+    if (!this.demi && !sortie && num !== 8 && estDemi(b, m, me)) this.demi = true; // le rôle se prend avant la sortie du ballon
+    const demi = this.demi;
+    const delEquipe = (h) => typeof h.from === 'string' && h.from[0] === equipe;
 
     for (const h of b.heard) {
       const cle = h.id || (h.from + ':' + h.kind + ':' + h.age);
@@ -3953,32 +4162,35 @@ class ScrumMind {
       if (h.phaseId && h.phaseId !== this.phaseId) continue;
       this.vus.add(cle);
       const du = (n) => h.from === equipe + n;
-      if (num === 10 && h.kind === 'SCRUM_OPTIONS_ASK' && du(9) && h.toId === this.id) {
+      if (!demi && num !== 8 && h.kind === 'SCRUM_OPTIONS_ASK' && delEquipe(h) && h.toId === monId) {
         const avis = avisDuDix(b, m);
         const r = this._emet(comm, me, t, avis, { toId: h.from, replyTo: h.id });
         if (r.accepted) out.push({ type: 'SCRUM_ADVICE', avis, to: h.from });
-      } else if (num === 8 && h.kind === 'SCRUM_8_ASK' && du(9) && h.toId === this.id) {
+      } else if (num === 8 && h.kind === 'SCRUM_8_ASK' && delEquipe(h) && h.toId === monId) {
+        this.appeleur = h.from;
         const v = huitPeutPartir(b, m, me);
         const r = this._emet(comm, me, t, v.ok ? 'SCRUM_8_READY' : 'SCRUM_8_BLOCKED', { toId: h.from, replyTo: h.id });
         if (r.accepted) out.push({ type: v.ok ? 'SCRUM_8_READY_SAID' : 'SCRUM_8_BLOCKED_SAID', raison: v.raison || null, to: h.from });
-      } else if (num === 9 && du(10) && h.replyTo && h.replyTo === this.askDix) {
+      } else if (demi && delEquipe(h) && h.replyTo && h.replyTo === this.askDix) {
         this.avis = h.kind; out.push({ type: 'SCRUM_ADVICE_HEARD', avis: h.kind });
-      } else if (num === 9 && du(8) && h.replyTo && h.replyTo === this.askHuit) {
+      } else if (demi && du(8) && h.replyTo && h.replyTo === this.askHuit) {
         this.reponseHuit = h.kind; out.push({ type: 'SCRUM_8_ANSWER_HEARD', reponse: h.kind });
-      } else if (num === 8 && h.kind === 'SCRUM_8_BREAK' && du(9)) {
+      } else if (num === 8 && h.kind === 'SCRUM_8_BREAK' && delEquipe(h) && h.from === this.appeleur) { // seul celui qui m'a interrogé me lance
         this.demandeDuNeuf = true; out.push({ type: 'SCRUM_BREAK_HEARD' });
-      } else if (num === 9 && h.kind === 'SCRUM_8_GOING' && du(8)) {
+      } else if (demi && h.kind === 'SCRUM_8_GOING' && du(8)) {
         this.cede = true;
-        const r = this._emet(comm, me, t, 'SCRUM_9_ACK', { toId: h.from });
+        // L'annonce a pu expirer entre l'écoute et l'accusé (TTL court) : l'accusé refusé par le transport n'est pas une erreur d'agent.
+        let r; try { r = this._emet(comm, me, t, 'SCRUM_9_ACK', { toId: h.from }); } catch (e) { if (!(e instanceof TypeError)) throw e; r = { accepted: false }; }
         out.push({ type: 'SCRUM_9_REPLANS', accuse: r.accepted, vers: 'SOUTIEN' });
       }
     }
 
-    if (num === 9) {
-      const pasPlus = t - this.dernierEmis >= 0.75;
-      if (this.askDix === null && pasPlus) {
-        const r = this._emet(comm, me, t, 'SCRUM_OPTIONS_ASK', { toId: equipe + '10' });
-        if (r.accepted) { this.askDix = r.id; this.tAsk = t; out.push({ type: 'SCRUM_ASKED', to: equipe + '10' }); }
+    if (demi) {
+      const pasPlus = t - this.dernierEmis >= 0.75 / voixDe(me); // un joueur peu bavard enchaîne plus lentement
+      const relais = relaisDuDemi(b, me);
+      if (this.askDix === null && pasPlus && relais != null) {
+        const r = this._emet(comm, me, t, 'SCRUM_OPTIONS_ASK', { toId: equipe + relais });
+        if (r.accepted) { this.askDix = r.id; this.tAsk = t; out.push({ type: 'SCRUM_ASKED', to: equipe + relais }); }
       } else if (this.askHuit === null && this.askDix !== null && pasPlus) {
         const r = this._emet(comm, me, t, 'SCRUM_8_ASK', { toId: equipe + '8' });
         if (r.accepted) { this.askHuit = r.id; out.push({ type: 'SCRUM_ASKED', to: equipe + '8' }); }
@@ -3996,10 +4208,11 @@ class ScrumMind {
       const v = huitPeutPartir(b, m, me);
       if (v.ok) {
         const choix = huitChoix(b, m, me);
-        const r = this._emet(comm, me, t, 'SCRUM_8_GOING', { toId: equipe + '9' });
-        if (r.accepted) { this.annonce = choix; out.push({ type: 'SCRUM_8_GOING_SAID', choix }); }
+        const vers = choix === 'PASSE' ? huitReceveur(b, m, me) : null;
+        const r = this._emet(comm, me, t, 'SCRUM_8_GOING', { toId: this.appeleur || undefined });
+        if (r.accepted) { this.annonce = choix; this.receveur = vers; out.push({ type: 'SCRUM_8_GOING_SAID', choix, vers }); }
       } else {
-        const r = this._emet(comm, me, t, 'SCRUM_8_ABORT', { toId: equipe + '9' });
+        const r = this._emet(comm, me, t, 'SCRUM_8_ABORT', { toId: this.appeleur || undefined });
         this.annonce = 'ABORT';
         out.push({ type: 'SCRUM_8_ABORT_SAID', raison: v.raison, accuse: r.accepted });
       }
@@ -4008,7 +4221,7 @@ class ScrumMind {
   }
 }
 
-module.exports = { ScrumMind, avisDuDix, huitPeutPartir, huitChoix };
+module.exports = { ScrumMind, estDemi, relaisDuDemi, avisDuDix, huitPeutPartir, huitChoix, huitReceveur };
 
   };
   defs["world-model.js"] = function (module, exports, require) {

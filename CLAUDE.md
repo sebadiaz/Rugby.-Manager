@@ -21,6 +21,15 @@ Si une solution rapide viole l'un de ces points, ne pas la livrer : la dire à l
 sans script. Les réglages d'ingénierie (poids, seuils) sont des HYPOTHÈSES à calibrer, jamais des vérités de jeu.
 Voir aussi docs/SIMULATION_V4/16_PERSONNALITE_DES_AGENTS.md (personnalités : même règle).
 
+IMPORTANT — DÉCISIONS DU PROPRIÉTAIRE (13 décembre 2026) :
+1. **Seul le jeu des agents (GOAP) compte pour le joueur.** Le moteur LEGACY est abandonné (« complètement pourri ») : il n'est plus
+   proposé dans le jeu et doit être retiré par étapes (migrer les scripts qui construisent un moteur sans configuration vers GOAP,
+   puis supprimer les branches `aiMode`). Ne plus rien conserver ni préserver au nom de LEGACY.
+2. **Ne plus demander au moteur de décider.** Qui fait quoi (demi de mêlée de remplacement, receveur, lanceur, etc.) se règle par la
+   PAROLE entre agents (local-communication.js) ; le moteur ne fait que constater les faits physiques et appliquer les lois.
+3. **La parole dépend des caractéristiques.** Un joueur peu bavard (caractéristique `communication`) parle moins fort et plus
+   lentement (`voix()` dans engine/ai/personality.js) : tout ce qui s'organise autour de lui en souffre, et c'est voulu.
+
 IMPORTANT — DÉCISION DU PROPRIÉTAIRE (11 novembre 2026) : **L'ANCIEN MODÈLE (LEGACY) EST FAUX.**
 Le nouveau modèle d'agents (GOAP) ne doit PAS être calibré pour ressembler au moteur LEGACY, et
 l'écart avec LEGACY n'est PAS un critère de rejet. Ne pas multiplier les restrictions pour

@@ -18,7 +18,8 @@ const { lireTraits, decalage, ecart } = require('./personality.js');
 
 const P = require('./position-goals.js');
 const { deriveSituation } = require('./goals.js');
-const { rendezVous, vitesseDe, horizonDe, visibleJouable, espaceDevant, lireCouverture } = require('./open-play.js');
+const { rendezVous, vitesseDe, horizonDe, visibleJouable, espaceDevant, lireCouverture, projeter } = require('./open-play.js');
+const { evaluerPasse, vitesseMs, DT: PAS_PROJECTION } = require('./projection.js');
 
 const GAP_MIN = 11; // m : un intervalle observé plus large est « dangereux »
 
@@ -209,6 +210,61 @@ function lireAttaqueAdverse(b, s, me, porteur, fiche, sens) {
   return out;
 }
 
+// CONTACT IMMINENT : je vois un partenaire porter le ballon et un adversaire qui l'atteindra dans mon horizon de lecture. Renvoie
+// l'instant du contact, où je crois que sera le porteur et où seront les adversaires à ce moment, et ce que je peux atteindre
+// d'ici là avec MA vitesse (jamais une distance fixée d'avance).
+function lireContactImminent(b, s) {
+  if (s.phase !== 'PORTE' || s.aLeBallon || !s.ball.owner || s.ball.owner[0] !== s.team) return null;
+  const fiche = b.teammates[s.ball.owner];
+  if (!fiche || !visibleJouable(fiche)) return null;
+  const adv = Object.values(b.opponents).filter(visibleJouable);
+  if (!adv.length) return null;
+  const me = b.self, h = horizonDe(me), rayon = b.rayonPlaquage || 0;
+  let tContact = Infinity;
+  for (const d of adv) {
+    const pos = Object.assign({ qualites: d.qualites }, projeter(d, d.age)); // où je le crois maintenant
+    const r = rendezVous(pos, fiche, vitesseDe(pos, me.vitesse), h, rayon);
+    if (r.atteint && r.t < tContact) tContact = r.t;
+  }
+  if (!Number.isFinite(tContact)) return null;
+  const portee = vitesseDe(me, 0) * tContact;
+  const pq = fiche.qualites || null;
+  return { tContact, porteur: projeter(fiche, fiche.age + tContact), qualitesPorteur: pq,
+    adv: adv.map((d) => { const p = projeter(d, d.age + tContact); return { x: p.x, y: p.y, vitesse: d.qualites && d.qualites.vitesse, plaquage: d.qualites && d.qualites.plaquage, car: d.qualites || null }; }),
+    atteignable: (q) => P.dist(me, q) <= portee };
+}
+
+// OFFRE DE PASSE : contact imminent. Au lieu de rejoindre ma place de poste, je me demande où le PORTEUR me servirait le mieux :
+// je note chaque point que j'atteins avant le contact avec SA propre lecture d'une passe (projection.js, evaluerPasse : ce que
+// ferait le receveur avec SES caractéristiques, défenseurs à ses trousses, couloir d'interception du moteur, terrain rendu) et je
+// prends le meilleur, à une marge d'indifférence près (le plus proche de moi parmi les presque-meilleurs). Ma place de poste compte comme un point parmi les autres. Mes caractéristiques bornent
+// ce que j'atteins ; le porteur reste seul juge de me servir ou non.
+function lireOffrePasse(b, s, ref, contact) {
+  if (!contact) return null;
+  const me = b.self, sens = s.sens, por = contact.porteur;
+  const porteur = { x: por.x, y: por.y, vitesse: contact.qualitesPorteur && contact.qualitesPorteur.vitesse, car: contact.qualitesPorteur };
+  const valeur = (q) => {
+    const recul = (por.x - q.x) * sens;
+    if (recul < 0.45 || P.dist(por, q) < 3) return -Infinity;
+    const r = evaluerPasse(porteur, sens, { x: q.x, y: q.y, id: 'moi', vitesse: me.vitesse, car: me.car }, contact.adv);
+    return r ? r.valeur : -Infinity;
+  };
+  const points = [];
+  for (let dy = -21; dy <= 21; dy += 3) for (const recul of [1, 2.5, 4, 6]) {
+    points.push({ x: P.clamp(por.x - sens * recul, 0, 100), y: P.clamp(por.y + dy, 2, P.LARGEUR - 2) });
+  }
+  // Indifférence : deux points dont la valeur diffère de moins que ce que la projection sait distinguer (un pas de sa course, à MA
+  // vitesse) sont équivalents. Je cherche le MAXIMUM de tous les points atteignables (sans dépendre de l'ordre d'examen), puis je
+  // garde, parmi ceux qui sont à moins d'une marge de ce maximum, le plus proche de moi (ma place de poste comptant comme un point).
+  const marge = vitesseMs(me.vitesse ?? 0) * PAS_PROJECTION;
+  const evalues = (contact.atteignable(ref) ? [ref] : []).concat(points.filter((q) => contact.atteignable(q)))
+    .map((q) => ({ point: q, v: valeur(q), d: P.dist(me, q) })).filter((c) => Number.isFinite(c.v));
+  if (!evalues.length) return null;
+  const maxi = Math.max(...evalues.map((c) => c.v));
+  const meilleur = evalues.filter((c) => c.v >= maxi - marge).sort((c1, c2) => c1.d - c2.d)[0];
+  return meilleur;
+}
+
 function candidatsAttaque(b, s, pb, profile, jeuCourant) {
   const me = b.self, bal = s.ball && s.ball.lastSeen, sens = s.sens, num = b.agent.numero;
   if (!bal) return [{ id: 'RETURN_TO_PLAYBOOK', priority: 30, target: { x: me.x, y: me.y }, vmax: 0.6, reason: 'ballon inconnu' }];
@@ -216,7 +272,10 @@ function candidatsAttaque(b, s, pb, profile, jeuCourant) {
   const out = [];
   out.push({ id: 'RETURN_TO_PLAYBOOK', priority: 30, target: ref, vmax: 0.85, reason: 'poste nominal en attaque' });
   // BE_PASS_OPTION : profondeur et angle recevables derrière le porteur.
-  out.push({ id: 'BE_PASS_OPTION', priority: 46 * (profile.option ?? 0.5) + 20, target: ref, vmax: 1, reason: 'option de passe à ma profondeur de poste' });
+  const contact = jeuCourant ? lireContactImminent(b, s) : null;
+  const offre = lireOffrePasse(b, s, ref, contact);
+  out.push({ id: 'BE_PASS_OPTION', priority: 46 * (profile.option ?? 0.5) + 20, target: offre ? offre.point : ref, vmax: 1,
+    reason: offre ? 'je m\'offre là où le porteur me sert le mieux avant le contact' : 'option de passe à ma profondeur de poste' });
   // PRESERVE_WIDTH : un canal très large reste tenu même si le ballon est loin.
   // Une aile FERMÉE trop étroite (≤ 15 m entre le ballon et la touche) ne se joue pas : la tenir vaut peu.
   const fermeeEtroite = Math.sign(ref.y - bal.y) !== (bal.y < P.LARGEUR / 2 ? 1 : -1) && Math.min(bal.y, P.LARGEUR - bal.y) <= 15;
@@ -235,9 +294,11 @@ function candidatsAttaque(b, s, pb, profile, jeuCourant) {
     const coteNominal = Math.sign(ref.y - bal.y) || (bal.y < 35 ? 1 : -1);
     const decalage = P.clamp(Math.abs(ref.y - bal.y), 3.5, num <= 8 ? 9 : 17);
     for (const dy of adversaires.length ? [-3.5, 0, 3.5] : []) {
-      const cible = { x: P.clamp(bal.x - sens * (num <= 8 ? 1.8 : 2.8), 0, 100),
-        y: P.clamp(bal.y + coteNominal * decalage + dy, 3, P.LARGEUR - 3) };
-      if (Math.abs(cible.y - bal.y) < 3) continue;
+      // Contact imminent : je vise à hauteur de là où le porteur SERA, et seulement un intervalle que j'atteins avant lui.
+      const base = contact ? contact.porteur : bal;
+      const cible = { x: P.clamp(base.x - sens * (num <= 8 ? 1.8 : 2.8), 0, 100),
+        y: P.clamp(base.y + coteNominal * decalage + dy, 3, P.LARGEUR - 3) };
+      if (Math.abs(cible.y - base.y) < 3 || (contact && !contact.atteignable(cible))) continue;
       const air = espaceDevant(cible, sens, adversaires, 13, 0.55);
       const voisin = coequipiers.some(m => P.dist(m.lastSeen, cible) < 3);
       if (air < 4 || voisin) continue;

@@ -37,7 +37,9 @@ test('jeu rapide seulement si la défense perçue devant la marque est clairsem�
   assert.notStrictEqual(choixPenalite(croyances({ opps: ligne(75) }), pen, pb).choix, 'RAPIDE');
   // Aucun défenseur perçu devant la marque à moins de 15 m (deux derrière, un à 28 m) ; tir hors de portée du buteur.
   const desorganisee = { B4: [80, 10], B7: [55, 40], B9: [50, 20] };
-  const r = choixPenalite(croyances({ opps: desorganisee }), { x: 60, y: 30 }, Object.assign({}, pb, { porteeButeur: 30 }));
+  // Marque à 50 m de la ligne : la touche ne vaut que 1,4 contre 1,8 au jeu rapide. À 40 m (x = 60) la scène était une quasi-égalité
+  // (touche 1,9 contre 1,8) que l'ancien « bruit » tiré du numéro du capitaine départageait par hasard : le test ne prouvait rien.
+  const r = choixPenalite(croyances({ opps: desorganisee }), { x: 50, y: 30 }, Object.assign({}, pb, { porteeButeur: 30 }));
   assert.strictEqual(r.choix, 'RAPIDE', JSON.stringify(r.utilites));
 });
 

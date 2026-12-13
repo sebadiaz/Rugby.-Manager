@@ -128,13 +128,18 @@ for (const def of ['A', 'B']) {
   // SCÈNES EN MIROIR. Même géométrie au point de contact : l'attaquant X (90 kg) lié au-dessus du ballon, le 9 à la base,
   // le défenseur P (110 kg) déjà lié, le sujet S (112 kg) debout de son côté à 1,6 m. Seul change le soutien attaquant Y
   // (118 kg, à 4 m derrière le ballon) : il est AU SOL (déblayé, il ne viendra pas à temps) ou il COURT vers le ballon.
+  // Y est l'attaquant n° 1 (ou, s'il est le plaqué, le premier coéquipier libre). Avant le 12 décembre 2026, Y était le n° 4 :
+  // le ruck de départ est tiré d'un match réel, et quand l'histoire de ce match a changé (fin des combinaisons imposées en
+  // GOAP), le n° 4 de la graine 7 (B défend) a choisi d'être option de passe et s'est arrêté à 0,9 m du ruck. S, voyant que
+  // personne n'arrivait plus, poussait à juste titre, mais la scène ne montrait plus « un soutien qui arrive ». Le n° 1 était
+  // le Y effectif de cette graine avant le changement ; avec lui, la scène tient sur l'ancien et le nouveau moteur.
   // Tirage de la poussée fixé à mi-chemin entre la probabilité SANS et AVEC la poussée de S : le ballon ne change de camp
   // que si la poussée de S compte réellement (contrefactuel calculé sur les forces du moteur, pas sur une valeur supposée).
   function sceneMiroir(seed, yCourt) {
     const m = debutRuck(seed, def);
     const s = scene(m,
       [{ numero: 6, dx: 0.5, masse: 90, lie: true }, { numero: 9, dx: 1.6, dy: 1.5 },
-        yCourt ? { numero: 4, dx: 4.0, dy: 0.3, masse: 118, sprint: 7 } : { numero: 4, dx: 4.0, dy: 0.3, masse: 118, auSol: 8 }],
+        yCourt ? { numero: 1, dx: 4.0, dy: 0.3, masse: 118, sprint: 7 } : { numero: 1, dx: 4.0, dy: 0.3, masse: 118, auSol: 8 }],
       [{ numero: 4, dx: 0.5, dy: -0.5, masse: 110, lie: true }, { numero: 5, dx: 1.6, dy: 0.6, masse: 112 }]);
     const S = s.def[1], ag = agentDe(m, S), idS = S.team + S.numero;
     m.ruckDureeCible = 3; m._tirerFauteRuck = () => null;

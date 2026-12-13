@@ -527,7 +527,7 @@ node server/test-parcours-club.js
 ## Chargement navigateur (11 nov. 2026) — LIVRÉ
 `server/build-ai-bundle.js` fabrique `docs/rugby-ai.js` (modules `engine/ai/*.js` regroupés, `window.RugbyAI.configGOAP`) ; `docs/index.html` le charge ; `docs/js/main.js` : **LEGACY par défaut**, GOAP seulement avec `?ai=goap` dans l'adresse ou `localStorage['rugbyManager.aiMode']='GOAP'` (matchs rapides et matchs joués). `server/test-v4-browser-bundle.js` : bundle à jour, chargé dans un `vm` sans `require`, match GOAP identique à Node, branchement de `main.js`. Contrôlé dans Chromium : `?ai=goap` → GOAP, sans paramètre → LEGACY, aucune erreur console ; parcours navigateur 584/584. Après toute modif de `engine/ai/`, relancer `node server/build-ai-bundle.js`.
 
-**Bouton (11 nov.)** : case « 🧠 Joueurs IA individuels (expérimental) » sur l'accueil (`#chkIAAgents`), choix mémorisé dans `localStorage`, `?ai=goap` reste prioritaire. Contrôlé dans Chromium : décochée par défaut (LEGACY), cochée → match en GOAP, case conservée après rechargement, aucune erreur console.
+**Bouton (11 nov., RETIRÉ le 13 déc. 2026)** : la case « Joueurs IA individuels » n'existe plus ; les agents sont le seul mode proposé (décision du propriétaire, voir CLAUDE.md). `?ai=legacy` reste un crochet de test non affiché.
 
 ## RM4-G12 (partiel, 12 nov. 2026) — acteur de passe du 9 : PASS_TO_10 et SECURE_BALL réels
 - Moteur : l'intention d'un agent peut porter `passe: n` ; la demande n'est prise en compte que pour le **porteur**, le moteur tente alors la passe vers ce receveur par sa propre logique (légalité, couloir, interception, en-avant). Sans demande le jeu est identique (testé).

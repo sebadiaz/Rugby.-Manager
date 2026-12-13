@@ -38,11 +38,11 @@ test('même résultat que sous Node (déterminisme navigateur / serveur)', () =>
 test('index.html charge le bundle ; main.js : GOAP par défaut, LEGACY seulement sur ?ai=legacy ou réglage', () => {
   assert.ok(lire('docs/index.html').includes('<script src="rugby-ai.js"></script>'));
   const m = lire('docs/js/main.js');
-  assert.ok(m.includes("get('ai')") && m.includes('cfgAvecIA(configMatch)') && m.includes("'rugbyManager.aiMode'"));
+  assert.ok(m.includes("get('ai')") && m.includes('cfgAvecIA(configMatch)') && m.includes("'rugbyManager.aiModeTest'") && !m.includes("getItem('rugbyManager.aiMode')"), 'ancien réglage ignoré');
   assert.ok(m.includes("!== 'legacy'") && m.includes("!== 'LEGACY'"), 'GOAP par défaut');
 });
-test('accueil : case « Joueurs IA individuels » présente et branchée', () => {
-  assert.ok(lire('docs/index.html').includes('id="chkIAAgents"'));
-  assert.ok(lire('docs/js/main.js').includes("getElementById('chkIAAgents')"));
+test('accueil : plus de case pour l\'ancien moteur, les agents sont le seul mode proposé', () => {
+  assert.ok(!lire('docs/index.html').includes('chkIAAgents'));
+  assert.ok(!lire('docs/js/main.js').includes('chkIAAgents'));
 });
 console.log(`\n${ok} test(s) OK`);

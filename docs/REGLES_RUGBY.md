@@ -19,7 +19,7 @@ de loi).
 | Essai | 5 | ✅ `ESSAI`, +5 |
 | Transformation réussie | 2 | ✅ `TRANSFORMATION_REUSSIE`, +2 |
 | Pénalité au but réussie | 3 | ✅ `PENALITE_REUSSIE`, +3 |
-| Drop-goal | 3 | ✅ `DROP_GOAL_REUSSI`, +3 (l'équipe en possession dans la zone de tir 8–38 m travaille le ballon pour son ouvreur qui tente un drop en jeu courant, ~1,4 tentative/match, cf. `_tickPorte`) |
+| Drop-goal | 3 | ✅ `DROP_GOAL_REUSSI`, +3 (l'équipe en possession dans la zone de tir 8–38 m travaille le ballon pour son ouvreur qui tente un drop en jeu courant, ~1,4 tentative/match, cf. `_tickPorte`). **Mode GOAP** : l'ouvreur choisit seul de tenter le drop ; la réussite vaut celle d'un tir posé au même endroit, dont la cote est multipliée par l'écart drop / pénalité observé au Tournoi des Six Nations (≈ 0,16, `probaReussiteDrop`, BUG-RM-024) |
 | Essai de pénalité | 7 | ✅ `ESSAI_PENALITE`, +7 (faute à ≤ 5 m de la ligne d'en-but empêchant un essai probable, sans transformation, cf. `_traiterPenalite`), **toujours accompagné d'un carton jaune** (`CARTON_JAUNE`) pour le défenseur le plus proche de la faute |
 
 ### Temps maximum réglementaires pour botter (« shot clock »)

@@ -295,8 +295,19 @@ test('un autre joueur ne peut se faire passer pour le 8 ou le 9',()=>{
   const com=new LocalCommunication({cooldownSeconds:0});
   assert.throws(()=>com.emit(speaker('A7','SCRUM_8_GOING',50,35,0,
     {toId:'A9',phaseId:'S17'})),/numéro 8/);
+  // Le rôle de demi se lit dans la situation : un accusé n'est plus réservé au numéro 9, mais reste adressé au 8.
   assert.throws(()=>com.emit(speaker('A10','SCRUM_9_ACK',50,35,0,
-    {toId:'A8',phaseId:'S17'})),/numéro 9/);
+    {toId:'A7',phaseId:'S17'})),/répondre directement au 8|annonce du 8 entendue/);
+});
+test('un accusé ne se dit qu\'à une annonce du 8 ENTENDUE et adressée à soi, dans la même mêlée',()=>{
+  const com=new LocalCommunication({cooldownSeconds:0});
+  const sent=com.emit(speaker('A8','SCRUM_8_GOING',50,35,1,{toId:'A10',phaseId:'S20'}));
+  // A14 n'était pas visé ; A10 n'a pas encore entendu : aucun des deux ne peut accuser.
+  assert.throws(()=>com.emit(speaker('A14','SCRUM_9_ACK',80,35,1.2,{toId:'A8',phaseId:'S20'})),/annonce du 8 entendue/);
+  assert.throws(()=>com.emit(speaker('A10','SCRUM_9_ACK',51,35,1.2,{toId:'A8',phaseId:'S20'})),/annonce du 8 entendue/);
+  com.hear(actor('A10',51,35,1.2,{phaseId:'S20'}));
+  assert.strictEqual(com.emit(speaker('A10','SCRUM_9_ACK',51,35,1.3,{toId:'A8',replyTo:sent.id,phaseId:'S20'})).accepted,true);
+  assert.throws(()=>com.emit(speaker('A10','SCRUM_9_ACK',51,35,1.4,{toId:'A8',phaseId:'S21'})),/annonce du 8 entendue/);
 });
 test('le 8 annule, le 9 reçoit la nouvelle information sans boule magique',()=>{
   const com=new LocalCommunication({cooldownSeconds:0});
@@ -342,12 +353,20 @@ test('le signal de départ du 8 exige une phase actuelle',()=>{
     {toId:'A9'})),/phaseId obligatoire/);
 });
 
-test('8 doit prevenir le 9 explicitement, pas crier pour tout le monde',()=>{
+test('la voix (volume) réduit la portée : un joueur peu bavard est entendu moins loin que celui qui parle fort',()=>{
+  const com=new LocalCommunication({cooldownSeconds:0});
+  com.emit({...speaker('A9','SCRUM_NEAR',50,35,1,{phaseId:'S1'}),volume:0.5});
+  com.emit({...speaker('A10','SCRUM_NEAR',50,35,1,{phaseId:'S1'}),volume:1});
+  const a=com.hear(actor('A12',50,35+16,1.5,{phaseId:'S1'})); // 16 m : portée 24 m × 0,5 = 12 m, contre 24 m
+  assert.deepStrictEqual(a.map(x=>x.from),['A10']);
+  assert.throws(()=>com.emit({...speaker('A9','SCRUM_NEAR',50,35,3,{phaseId:'S1'}),volume:0}),/volume/);
+});
+test('le 8 doit prévenir un partenaire nommé (celui qui l\'a appelé), pas crier pour tout le monde',()=>{
   const com=new LocalCommunication({cooldownSeconds:0});
   assert.throws(()=>com.emit(speaker('A8','SCRUM_8_GOING',50,35,0,
-    {phaseId:'S-18'})),/prévenir directement le 9/);
+    {phaseId:'S-18'})),/destinataire invalide|prévenir directement le partenaire/);
   assert.throws(()=>com.emit(speaker('A8','SCRUM_8_ABORT',50,35,0,
-    {toId:'A10',phaseId:'S-18'})),/prévenir directement le 9/);
+    {toId:'A8',phaseId:'S-18'})),/destinataire invalide|prévenir directement le partenaire/);
   assert.throws(()=>com.emit(speaker('A9','SCRUM_9_ACK',50,35,0,
     {toId:'A10',phaseId:'S-18'})),/répondre directement au 8/);
 });

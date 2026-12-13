@@ -150,9 +150,10 @@ test('drop : jamais sans le geste, ni avec un défenseur sur moi, ni après un c
   assert.strictEqual(P.evaluerDrop({ moi: botteur(), sens: 1, defenseurs: [{ x: 77, y: 35 }] }, 120, 60), null);
   assert.strictEqual(P.evaluerDrop({ moi: botteur(), sens: 1, defenseurs: ligneSerree, dropInterdit: true }, 120, 60), null);
 });
-test('drop : la chance suit la formule du moteur (adresse, distance, angle), × 0,7 en pleine action', () => {
+test('drop : la chance suit la formule du moteur (adresse, distance, angle), cote du tir posé réduite (BUG-RM-024)', () => {
   const d = P.evaluerDrop({ moi: botteur(), sens: 1, defenseurs: [] }, 120, 60);
-  assert.ok(Math.abs(d.chance - P.probaReussiteTir(24, 0, 82) * 0.7) < 1e-12);
+  assert.ok(Math.abs(d.chance - P.probaReussiteDrop(24, 0, 82)) < 1e-12);
+  assert.ok(d.chance < P.probaReussiteTir(24, 0, 82), 'un drop est moins sûr qu\'un tir posé au même endroit');
   const loin = P.evaluerDrop({ moi: Object.assign(botteur(), { x: 55, y: 10 }), sens: 1, defenseurs: [] }, 120, 60);
   assert.ok(loin.chance < d.chance);
 });
@@ -162,6 +163,7 @@ test('la formule de tir de la projection est EXACTEMENT celle du moteur (garde-f
   const echappe = require('../engine/rugby-engine.js').echappeAuContact;
   for (const d of [5, 15, 25, 40, 55]) for (const l of [0, 10, 25]) for (const a of [20, 60, 70, 95, undefined]) {
     assert.strictEqual(P.probaReussiteTir(d, l, a), moteur(d, l, a), `tir ${d}/${l}/${a}`);
+    assert.strictEqual(P.probaReussiteDrop(d, l, a), require('../engine/rugby-engine.js').probaReussiteDrop(d, l, a), `drop ${d}/${l}/${a}`);
   }
   for (const ag of [20, 55, 90]) for (const eq of [30, 61, 95]) assert.strictEqual(P.avantageAuContact({ agilite: ag, equilibre: eq }), echappe({ car: { agilite: ag, equilibre: eq } }));
 });

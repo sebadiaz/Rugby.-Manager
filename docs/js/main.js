@@ -98,23 +98,17 @@
   // Chargée de façon asynchrone au démarrage ; si le chargement échoue (ex.
   // ouverture en file://), on garde le comportement par défaut.
   let configMatch = null;
-  // Mode d'IA (RM4-G11) : les 30 agents individuels (GOAP) sont le mode PAR DÉFAUT. « ?ai=legacy » dans l'adresse
-  // (ou localStorage 'rugbyManager.aiMode' = 'LEGACY', case de l'accueil décochée) rétablit l'ancien moteur.
+  // Mode d'IA : les 30 agents individuels (GOAP) sont le SEUL mode proposé au joueur (décision du propriétaire, 13 décembre 2026 :
+  // l'ancien moteur est abandonné). Il n'y a plus de case à l'accueil et l'ancien réglage mémorisé par cette case
+  // ('rugbyManager.aiMode') est IGNORÉ : un joueur qui l'avait décochée revient aux agents. Seuls « ?ai=legacy » et la clé de test
+  // 'rugbyManager.aiModeTest' (jamais écrite par le jeu) restent, réservés aux tests de parcours le temps de retirer l'ancien moteur.
   function modeIAgoap() {
     try {
       const q = new URLSearchParams(location.search).get('ai');
       if (q) return q.toLowerCase() !== 'legacy';
-      return localStorage.getItem('rugbyManager.aiMode') !== 'LEGACY';
+      return localStorage.getItem('rugbyManager.aiModeTest') !== 'LEGACY';
     } catch (e) { return true; }
   }
-  // Case à cocher de l'accueil : mémorise le choix (localStorage) ; « ?ai=legacy » / « ?ai=goap » restent prioritaires.
-  (function brancherCaseIA() {
-    const c = document.getElementById('chkIAAgents');
-    if (!c) return;
-    c.checked = modeIAgoap();
-    c.disabled = !window.RugbyAI;
-    c.addEventListener('change', () => { try { localStorage.setItem('rugbyManager.aiMode', c.checked ? 'GOAP' : 'LEGACY'); } catch (e) { /* stockage indisponible */ } });
-  })();
   // Gel des photos de croyances désactivé dans le jeu (plus d'un cinquième du temps de calcul) ; les tests le gardent actif.
   function cfgAvecIA(cfg) { return modeIAgoap() && window.RugbyAI ? window.RugbyAI.configGOAP(cfg, { agent: { perception: { gel: false } } }) : cfg; }
 
