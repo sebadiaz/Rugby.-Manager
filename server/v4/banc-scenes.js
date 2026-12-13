@@ -312,6 +312,7 @@ function jouerRelais(entourage, numeroRelayeur, attaque, graine, opts = {}) {
   for (const k of Object.keys(joueurs)) joueurs[k] = Object.assign({}, joueurs[k], { dx: joueurs[k].dx + av });
   const ctx = construire({ id: 'RELAIS-' + entourage, phase: 'RUCK', porteur: plaque, ballon: { dx: av, y: 35 }, joueurs }, attaque, graine);
   const { m, att, dfd, agent } = ctx;
+  const lireNegociation = opts.observer?.(ctx);
   // opts.contexte : temps de match et score posés AVANT le départ (état du tableau d'affichage, dit dans la trace).
   // Seconde période : la mi-temps est jouée (sinon le moteur sonne la fin de la 1re période dès 40 min, loi 5.7).
   if (opts.contexte) { m.tempsMatch = opts.contexte.t; m.miTempsJouee = opts.contexte.t >= m.dureeMiTemps; m.score = { A: 0, B: 0 }; m.score[attaque] = opts.contexte.ecart > 0 ? opts.contexte.ecart : 0; m.score[ctx.def] = opts.contexte.ecart < 0 ? -opts.contexte.ecart : 0; }
@@ -365,7 +366,7 @@ function jouerRelais(entourage, numeroRelayeur, attaque, graine, opts = {}) {
   });
   if (r.issue === 'ÉVÉNEMENT ABSENT' && o.sortie === null) r.issue = 'ÉVÉNEMENT ABSENT (pas de sortie)';
   return Object.assign(r, o, { decisions, miseEnPlace, attaque, graine, auSol: !!opts.auSol,
-    butsRelayeur: [...new Set(decisions.map((x) => x.but))] });
+    butsRelayeur: [...new Set(decisions.map((x) => x.but))], ...(lireNegociation ? { negociation: lireNegociation() } : {}) });
 }
 // Le relayeur posé à la base a reçu le ballon et a AGI (demande acceptée par le moteur) avant d'être plaqué.
 const verifierRelais = (r, attendu) => [
@@ -413,6 +414,7 @@ function jouerFixe(type, attaque, graine, opts = {}) {
   const { m, att, agent } = ctx;
   if (opts.contexte) { m.tempsMatch = opts.contexte.t; m.miTempsJouee = opts.contexte.t >= m.dureeMiTemps; m.score = { A: 0, B: 0 };
     m.score[attaque] = Math.max(0, opts.contexte.ecart); m.score[ctx.def] = Math.max(0, -opts.contexte.ecart); }
+  const lireNegociation = opts.observer?.(ctx);
   if (opts.avantDepart) opts.avantDepart(ctx);
   // Ce que les joueurs DISENT (dialogues de mêlée et de touche), lu en sortie de leur esprit, sans rien changer.
   const dits = [];
@@ -458,7 +460,7 @@ function jouerFixe(type, attaque, graine, opts = {}) {
       return null;
     },
   });
-  return Object.assign(r, o, { attaque, graine });
+  return Object.assign(r, o, { attaque, graine, ...(lireNegociation ? { negociation: lireNegociation() } : {}) });
 }
 const dit = (r, type, qui) => r.dits.find((d) => d.type === type && (qui == null || d.qui === qui));
 
@@ -897,6 +899,8 @@ require('./scenes-mouvements.js')(tactiques);
 require('./scenes-up-under.js')(tactiques);
 CAS.push(...tactiques.cas);
 CAS.push(...require('./scenes-conquete.js')({ construire, formationMelee, formationTouche }));
+
+CAS.push(...require('./scenes-negociation.js')({ jouerFixe, jouerRelais, jouerPorteur: tactiques.jouerPorteur }));
 
 // ---------------------------------------------------------------------------------------------------------------------
 function executer(cas, graines, opts) {

@@ -50,7 +50,7 @@ module.exports = function tactiques({ construire }) {
   }
   function jouerPorteur(a, g, spec) {
     const n = spec.porteur ?? 12;
-    const ctx = scene(spec.id, a, g, spec.joueurs, n);
+    const ctx = scene(spec.id, a, g, spec.joueurs, n, spec.graineProfils);
     const { m, att, dfd, s, def } = ctx;
     const p = att(n), depart = { x: p.x, y: p.y };
     if (spec.stats) spec.stats(ctx);

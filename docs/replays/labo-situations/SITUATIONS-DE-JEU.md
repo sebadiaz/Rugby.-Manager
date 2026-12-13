@@ -47,6 +47,8 @@ le même choix et laisse varier le tirage du moteur après la décision.
 
 ## Situations encore manquantes
 
+Le [lot sur les sorties négociées](../../SIMULATION_V4/24_CHOIX_DE_SORTIE_NEGOCIE.md) ajoute ensuite le départ au ras, le refus du 8, la décision du 9, la passe sous la montée et la chandelle sans chasseur en place.
+
 | Priorité | Situation à isoler | Témoin à ajouter |
 | --- | --- | --- |
 | 1 | Touche courte ou complète (nombre réel de joueurs), lancer devant/milieu/fond, ballon joué par le sauteur ou par le 9 | Même zone et mêmes spécialistes, appel différent ; compter les participants et mesurer le premier geste après capture. Un lancer sur le n°4 n’est pas une touche à quatre joueurs. |

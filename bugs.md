@@ -17,6 +17,8 @@ Aucune correction moteur ici. Priorité suivante côté maul : opposer deux scè
 - **Chandelle** (`UPUNDER-APPEL-AVANT`) : six chandelles choisies et bottées par le 9, aucune annonce `KICK_HIGH` avant la frappe. Attendu : annonce, audition locale, décision indépendante, ballon frappé seulement si l’option reste valide.
 - **Largeur** (`SOUTIEN-AILE-MIROIR`) : le rôle de l’ailier éloigné du ballon n’est pas invariant lorsque le terrain tourne (3 échecs côté B). Ne pas corriger en permutant les numéros dans le test ; relire le repère de la ligne.
 
+**Sorties négociées.** Le 10 choisit le plan, le 8 peut proposer une révision tardive, le 9 tranche et peut jouer au ras. [Contrats et onze scènes](docs/SIMULATION_V4/24_CHOIX_DE_SORTIE_NEGOCIE.md). Trois écarts suivis : dialogue ruck absent, révision du 8 entendue sans nouvelle décision tracée du 9, choix ras/passe asymétrique en miroir. Deux témoins supplémentaires : la défense qui monte peut bloquer le lâcher malgré une demande de passe ; un ailier devant le botteur ne constitue pas un chasseur prêt. Aucun changement de comportement du moteur dans cette tranche.
+
 ## Constat d'arbitrage du 5 décembre 2026 — décisions de porteur encore prises par le moteur
 
 ### [x] FUNC-RM-032 — Sans intention `jeu` de l'agent, le porteur GOAP retombe dans l'arbre de décision LEGACY — P1
