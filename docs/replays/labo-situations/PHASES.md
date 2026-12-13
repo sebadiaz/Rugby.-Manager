@@ -15,7 +15,9 @@ On peut aussi passer plusieurs identifiants exacts. Par défaut : graines 3, 5
 et 7, dans les deux sens. Aucun match n'est joué avant les scènes. Les horizons
 des séquences sont bornés en ticks à 0,1 s, même quand le chrono officiel est
 arrêté. Si la sortie n’arrive pas, on lit « ÉVÉNEMENT ABSENT », jamais « OK »
-par défaut. GitHub Actions lance les quatre nouvelles familles séparément.
+par défaut. GitHub Actions lance les familles couvertes séparément.
+
+Voir le [tableau des phases et cas à compléter](TABLEAU-PHASES.md) pour le périmètre étendu.
 
 | Phase | Question | Variante et observation |
 | --- | --- | --- |

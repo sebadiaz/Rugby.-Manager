@@ -890,6 +890,9 @@ const CAS = [
 ];
 
 CAS.push(...require('./scenes-phases.js')({ construire, espionnerMethode }));
+CAS.push(...require('./scenes-jeu-courant.js')({ construire }));
+CAS.push(...require('./scenes-territoire.js')({ construire }));
+CAS.push(...require('./scenes-reprises.js')({ construire }));
 
 // ---------------------------------------------------------------------------------------------------------------------
 function executer(cas, graines, opts) {

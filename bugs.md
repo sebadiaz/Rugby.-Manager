@@ -10,6 +10,8 @@ Neuf nouveaux cas testent le maul, l’avantage, l’enchaînement essai–trans
 
 Aucune correction moteur ici. Priorité suivante côté maul : opposer deux scènes non injectées (pack qui avance / défense qui bloque) et enregistrer qui demande effectivement la sortie, qui joue le ballon et quand. Le test actuel d’arbitrage à l’arrêt ne démontre pas cette décision d’agent.
 
+**Extension du même banc.** 44 cas supplémentaires : passes, ballons libres, touche rapide, jeu au pied et 50:22, marque, en-but, jeu rapide, sanctions, chrono, poussée du maul et discipline. Voir le [tableau des phases](docs/replays/labo-situations/TABLEAU-PHASES.md) pour les témoins, les limites et les prochains cas. Aucun correctif moteur n'est revendiqué.
+
 ## Constat d'arbitrage du 5 décembre 2026 — décisions de porteur encore prises par le moteur
 
 ### [x] FUNC-RM-032 — Sans intention `jeu` de l'agent, le porteur GOAP retombe dans l'arbre de décision LEGACY — P1
