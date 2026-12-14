@@ -52,3 +52,5 @@ python3 server/chronologies/dynamique.py dossier_XML > /tmp/dynamique.json
 python3 server/chronologies/test_dynamique.py
 python3 server/chronologies/test_duels.py
 ```
+
+Suite — [Les réactions individuelles se répètent-elles ?](32_REACTIONS.md)
