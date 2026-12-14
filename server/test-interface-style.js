@@ -69,4 +69,19 @@ els.importer.files = [{size:Buffer.byteLength(catalogue),text:async()=>catalogue
 els.importer.onchange({target:els.importer}).then(()=>{
   assert.equal(els.message.textContent,'20 scènes chargées.');
   console.log('OK import des 10 paires de sorties du 9');
+}).then(async()=>{
+  const text = fs.readFileSync(__dirname+'/chronologies/coordination.jsonl','utf8');
+  const scenes = text.trim().split('\n').map(l=>JSON.parse(l));
+  assert.equal(scenes.length,312);
+  await els.importer.onchange({target:{files:[{size:Buffer.byteLength(text),text:async()=>text}]}});
+  assert.equal(els.message.textContent,'312 scènes chargées.');
+  const {lancer} = require('../docs/situations/rejouer.js');
+  for (const [i,s] of scenes.entries()) {
+    assert.equal(s.porteur, i%2 ? 10 : 8);
+    assert.equal(s.acteur,scenes[i-i%2].acteur);
+    const {m} = lancer(s);
+    assert.ok(m.equipeA.find(j=>j.numero===s.porteur).auSol>0,s.id);
+    m.tick(0.1);
+  }
+  console.log('OK import et démarrage des 156 paires avec dernier porteur au sol');
 }).catch(err=>{console.error(err); process.exitCode=1;});

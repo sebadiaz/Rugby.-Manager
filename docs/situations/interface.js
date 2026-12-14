@@ -276,7 +276,7 @@
     ui('b').textContent = 'B · ' + s.equipes[1];
     ui('source').textContent = s.date + ' · période ' + s.periode + ' · ' + chrono(s.t)
       + ' · coordonnées source (' + s.x + ', ' + s.y + ') · réf. ' + s.id;
-    ui('fait').textContent = (nom ? nom + ' · ' : '') + s.observation + (s.porteur ? ' · n° ' + s.porteur : '');
+    ui('fait').textContent = (nom ? nom + ' · ' : '') + s.observation + (s.porteur ? (s.phase === 'RUCK' ? ' · dernier porteur n° ' : ' · n° ') + s.porteur : '');
     liste('suite',s.suite.map(([t,c,a]) => '+' + t + ' s · ' + c + ' · ' + a));
     afficher();
   }
@@ -386,7 +386,8 @@
             ![1,2].includes(s.periode) || !Array.isArray(s.equipes) || s.equipes.length !== 2 ||
             !s.equipes.every(v => typeof v === 'string') || !Array.isArray(s.suite) ||
             !s.suite.every(v => Array.isArray(v) && Number.isInteger(v[0]) && ['A','B'].includes(v[1]) && typeof v[2] === 'string') ||
-            !(s.phase === 'PORTE' ? Number.isInteger(s.porteur) && s.porteur >= 1 && s.porteur <= 15 : s.porteur === null)) throw Error();
+            !(s.phase === 'PORTE' ? Number.isInteger(s.porteur) && s.porteur >= 1 && s.porteur <= 15 :
+              s.porteur === null || (s.phase === 'RUCK' && [8,10].includes(s.porteur)))) throw Error();
       }
       charger(scenes);
       ui('message').textContent = scenes.length + ' scènes chargées.';

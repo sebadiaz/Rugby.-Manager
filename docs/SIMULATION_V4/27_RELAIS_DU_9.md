@@ -55,3 +55,5 @@ python3 server/chronologies/test_relais.py
 node server/test-interface-style.js
 node server/test-logistique.js
 ```
+
+Suite — [Le 8 ou le 10 vient de porter. Qui joue après le 9 ?](28_COORDINATION.md)
