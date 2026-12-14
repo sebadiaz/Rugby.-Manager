@@ -97,4 +97,19 @@ els.importer.onchange({target:els.importer}).then(()=>{
     lancer(s).m.tick(0.1);
   }
   console.log("OK import et démarrage des 21 paires passe et course");
+}).then(async()=>{
+  const text = fs.readFileSync(__dirname+'/chronologies/horizons.jsonl','utf8');
+  await els.importer.onchange({target:{files:[{size:Buffer.byteLength(text),text:async()=>text}]}});
+  assert.equal(els.message.textContent,'72 scènes chargées.');
+  assert.match(els.lien.textContent,/Départ 1\/3/);
+  const scenes = text.trim().split('\n').map(l=>JSON.parse(l));
+  for (const [i,s] of scenes.entries()) {
+    const a = scenes[i-i%3];
+    assert.equal(s.acteur,a.acteur);
+    assert.equal(s.id.split('-')[0],a.id.split('-')[0]);
+    if (i%3) assert.ok(s.t>scenes[i-1].t);
+    const {m} = lancer(s);
+    for (let k=0;k<10;k++) m.tick(0.1);
+  }
+  console.log('OK import et première seconde des 24 séquences à trois départs');
 }).catch(err=>{console.error(err); process.exitCode=1;});
