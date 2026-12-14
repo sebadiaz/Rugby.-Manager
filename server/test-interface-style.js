@@ -124,4 +124,16 @@ els.importer.onchange({target:els.importer}).then(()=>{
     for (let k=0;k<10;k++) m.tick(0.1);
   }
   console.log('OK import et première seconde des 68 départs de motifs');
+}).then(async()=>{
+  const text = fs.readFileSync(__dirname+'/chronologies/adaptation.jsonl','utf8');
+  await els.importer.onchange({target:{files:[{size:Buffer.byteLength(text),text:async()=>text}]}});
+  assert.equal(els.message.textContent,'60 scènes chargées.');
+  const scenes = text.trim().split('\n').map(l=>JSON.parse(l));
+  assert.equal(new Set(scenes.map(s=>s.id.split('-')[0])).size,20);
+  for (const [i,s] of scenes.entries()) {
+    if (i%3) assert.ok(s.x<=scenes[i-1].x && s.t>scenes[i-1].t);
+    const {m} = lancer(s);
+    for (let k=0;k<10;k++) m.tick(0.1);
+  }
+  console.log('OK import et première seconde des 60 départs après stagnation');
 }).catch(err=>{console.error(err); process.exitCode=1;});

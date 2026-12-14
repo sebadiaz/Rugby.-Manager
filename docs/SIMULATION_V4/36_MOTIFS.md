@@ -57,3 +57,5 @@ python3 server/chronologies/scenes_motifs.py dossier_XML > /tmp/motifs.jsonl
 python3 server/chronologies/test_motifs.py
 node server/test-interface-style.js
 ```
+
+Suite — [Quand l'attaque piétine, change-t-elle de distribution ?](37_ADAPTATION.md)
