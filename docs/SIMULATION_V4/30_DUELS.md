@@ -45,3 +45,5 @@ Le seuil d'affichage de 30 duels par rôle donne 250 profils de plaqueur et 240 
 OPENBLAS_NUM_THREADS=1 python3 server/chronologies/duels.py dossier_XML resultats
 python3 server/chronologies/test_duels.py
 ```
+
+Suite — [Charge récente, score et duel précédent](31_DYNAMIQUE_DUELS.md)

@@ -75,7 +75,9 @@ def lire(dossier,audit):
                      poste_p=effectif[c['PLID']]['PosID'],poste_d=effectif[a['PLID']]['PosID'],
                      course=c['ActionType'],score=int(c['score_advantage'])/7)
             yield dict(an=saison,match=fx,porteur=c['PLID'],plaqueur=a['PLID'],
-                       nom_p=nom(c),nom_d=nom(a),contexte=v,resultat=a['Actionresult'])
+                       nom_p=nom(c),nom_d=nom(a),contexte=v,resultat=a['Actionresult'],
+                       chrono_c=c['MatchTime'],chrono_d=a['MatchTime'],
+                       phase=(c['sequence_id'],c['SetNum'],c['PlayNum']))
 
 
 def ajuster(rows,penalite=10):
