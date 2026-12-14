@@ -17,7 +17,7 @@ from profils import joueur, sortie
 GESTES = ('3','1','4')  # passe, course, pied
 
 
-def observations(dossier):
+def observations(dossier, complement=None):
     matchs = set()
     for fichier in sorted(dossier.glob('*.xml')):
         r = ET.parse(fichier)
@@ -41,10 +41,13 @@ def observations(dossier):
             minute, seconde = divmod(int(a['MatchTime']),100)
             club = f['hometeam'] if a['team_id']==f['FxHTID'] else f['awayteam']
             mg,sg = divmod(int(lignes[j]['MatchTime']),100)
-            yield dict(saison=saison,match=fx,cle=cle,x=x,y=y,t=minute*60+seconde,
+            ligne = dict(saison=saison,match=fx,cle=cle,x=x,y=y,t=minute*60+seconde,
                        id=fx+'-'+a['ID'],rang=int(a['PlayNum']),possession=a['SetNum'],
                        sequence=a['sequence_id'],temps_geste=60*mg+sg,
                        periode=int(a['period']),club=club,geste=GESTES.index(lignes[j]['action']))
+            if complement:
+                ligne.update(complement(lignes,i,j,effectif))
+            yield ligne
 
 
 def bande(x):

@@ -62,3 +62,11 @@ assert.equal(els.metres.textContent,22);
 els.copierR.onclick();
 assert.equal(els.metres.textContent,69);
 console.log('OK réglage du ruck et rappel des coordonnées de la scène');
+
+w.RugbyRejeu.lancer = lancer;
+const catalogue = fs.readFileSync(__dirname+'/chronologies/relais.jsonl','utf8');
+els.importer.files = [{size:Buffer.byteLength(catalogue),text:async()=>catalogue}];
+els.importer.onchange({target:els.importer}).then(()=>{
+  assert.equal(els.message.textContent,'20 scènes chargées.');
+  console.log('OK import des 10 paires de sorties du 9');
+}).catch(err=>{console.error(err); process.exitCode=1;});

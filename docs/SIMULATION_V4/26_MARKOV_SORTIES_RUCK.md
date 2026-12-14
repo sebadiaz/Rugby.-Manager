@@ -49,3 +49,5 @@ python3 server/chronologies/test_markov.py
 ```
 
 Dans le bilan, les effectifs par rang suivent l’ordre passe, course, pied. La clé 5 regroupe les phases 5 et suivantes. Les trois valeurs de vers_B sont la probabilité initiale de B puis les probabilités de rejoindre B depuis A et depuis B.
+
+Suite — [Qui botte après la sortie du 9 ?](27_RELAIS_DU_9.md)
