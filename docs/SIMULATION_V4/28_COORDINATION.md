@@ -47,3 +47,5 @@ python3 server/chronologies/scenes_coordination.py dossier_XML > /tmp/coordinati
 python3 server/chronologies/test_coordination.py
 node server/test-interface-style.js
 ```
+
+Suite — [Mesurer le répertoire au pied](29_MESURES_PIED.md)
