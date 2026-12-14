@@ -48,3 +48,5 @@ python3 server/chronologies/scenes_horizons.py dossier_XML > /tmp/horizons.jsonl
 (cd server/chronologies && python3 -m unittest test_horizons test_valeur test_coordination test_relais)
 node server/test-interface-style.js
 ```
+
+Suite — [Les enchaînements récurrents entre rucks](36_MOTIFS.md)

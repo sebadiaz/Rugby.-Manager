@@ -112,4 +112,16 @@ els.importer.onchange({target:els.importer}).then(()=>{
     for (let k=0;k<10;k++) m.tick(0.1);
   }
   console.log('OK import et première seconde des 24 séquences à trois départs');
+}).then(async()=>{
+  const text = fs.readFileSync(__dirname+'/chronologies/motifs.jsonl','utf8');
+  await els.importer.onchange({target:{files:[{size:Buffer.byteLength(text),text:async()=>text}]}});
+  assert.equal(els.message.textContent,'68 scènes chargées.');
+  assert.match(els.lien.textContent,/Motif 121212/);
+  const scenes = text.trim().split('\n').map(l=>JSON.parse(l));
+  assert.equal(new Set(scenes.map(s=>s.id.split('-')[0])).size,16);
+  for (const s of scenes) {
+    const {m} = lancer(s);
+    for (let k=0;k<10;k++) m.tick(0.1);
+  }
+  console.log('OK import et première seconde des 68 départs de motifs');
 }).catch(err=>{console.error(err); process.exitCode=1;});
