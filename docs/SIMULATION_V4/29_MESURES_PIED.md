@@ -43,3 +43,5 @@ python3 server/chronologies/mesures_pied.py dossier_XML resultats
 python3 server/chronologies/diversite.py dossier_XML > resultats/diversite.json
 python3 server/chronologies/test_mesures_pied.py
 ```
+
+Suite — [Difficulté du duel et effets individuels](30_DUELS.md)
