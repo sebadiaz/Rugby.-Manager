@@ -84,4 +84,17 @@ els.importer.onchange({target:els.importer}).then(()=>{
     m.tick(0.1);
   }
   console.log('OK import et démarrage des 156 paires avec dernier porteur au sol');
+}).then(async()=>{
+  const text = fs.readFileSync(__dirname+"/chronologies/valeur.jsonl","utf8");
+  await els.importer.onchange({target:{files:[{size:Buffer.byteLength(text),text:async()=>text}]}});
+  assert.equal(els.message.textContent,"42 scènes chargées.");
+  const scenes = text.trim().split("\n").map(l=>JSON.parse(l));
+  for (const [i,s] of scenes.entries()) {
+    const a = scenes[i-i%2];
+    assert.equal(s.acteur,a.acteur);
+    assert.equal(s.porteur,a.porteur);
+    assert.equal(s.suite[0][2],i%2 ? "course" : "passe");
+    lancer(s).m.tick(0.1);
+  }
+  console.log("OK import et démarrage des 21 paires passe et course");
 }).catch(err=>{console.error(err); process.exitCode=1;});

@@ -47,3 +47,5 @@ OPENBLAS_NUM_THREADS=1 python3 server/chronologies/reseau.py dossier_XML resulta
 python3 server/chronologies/carte_reseau.py resultats/reseau.json > resultats/reseau.svg
 python3 server/chronologies/test_reseau.py
 ```
+
+Suite — [Passe ou départ du 9, quel objectif ?](34_VALEUR.md)
