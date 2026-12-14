@@ -52,3 +52,5 @@ python3 server/chronologies/scenes_adaptation.py dossier_XML > /tmp/adaptation.j
 (cd server/chronologies && python3 -m unittest test_adaptation test_motifs)
 node server/test-interface-style.js
 ```
+
+Suite — [Les styles des clubs persistent-ils ?](38_STYLES_CLUBS.md)
