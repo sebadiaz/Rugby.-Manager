@@ -54,3 +54,5 @@ python3 server/chronologies/styles_clubs.py dossier_XML resultats
 python3 server/chronologies/carte_clubs.py resultats/styles_clubs.csv > resultats/styles_clubs.svg
 (cd server/chronologies && python3 -m unittest test_styles_clubs test_adaptation test_motifs)
 ```
+
+[Suite — Que reste-t-il du profil après un changement de club ?](39_CHANGEMENTS_CLUB.md)
