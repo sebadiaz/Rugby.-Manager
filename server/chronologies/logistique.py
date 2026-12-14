@@ -40,7 +40,10 @@ def observations(dossier):
                 continue
             minute, seconde = divmod(int(a['MatchTime']),100)
             club = f['hometeam'] if a['team_id']==f['FxHTID'] else f['awayteam']
+            mg,sg = divmod(int(lignes[j]['MatchTime']),100)
             yield dict(saison=saison,match=fx,cle=cle,x=x,y=y,t=minute*60+seconde,
+                       id=fx+'-'+a['ID'],rang=int(a['PlayNum']),possession=a['SetNum'],
+                       sequence=a['sequence_id'],temps_geste=60*mg+sg,
                        periode=int(a['period']),club=club,geste=GESTES.index(lignes[j]['action']))
 
 

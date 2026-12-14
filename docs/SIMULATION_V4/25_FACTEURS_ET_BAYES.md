@@ -61,3 +61,5 @@ OPENBLAS_NUM_THREADS=1 python3 server/chronologies/test_facteurs.py
 ```
 
 Voir aussi les repères sur l’[analyse parallèle et sélection de facteurs](https://pmc.ncbi.nlm.nih.gov/articles/PMC9014734/) et [modèles hiérarchiques pour essais binaires répétés](https://cran.r-project.org/web/packages/rstanarm/vignettes/pooling.html).
+
+Suite de l’analyse — [Le 9 change-t-il d’état au fil des rucks ?](26_MARKOV_SORTIES_RUCK.md)
