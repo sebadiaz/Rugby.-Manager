@@ -32,3 +32,5 @@ OPENBLAS_NUM_THREADS=1 python3 server/chronologies/fiches.py dossier_XML docs/si
 node server/test-fiches-saisons.js
 node server/test-profils-reels.js
 ```
+
+[Suite — Analyse multivariée et prévision des profils](47_ANALYSE_MULTIVARIEE.md)
