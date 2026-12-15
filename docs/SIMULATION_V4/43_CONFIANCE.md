@@ -33,3 +33,5 @@ Pour la prochaine passe, 4 001 cas d’apprentissage et 3 443 cas de test sur 11
 OPENBLAS_NUM_THREADS=1 python3 server/chronologies/confiance.py dossier_XML resultats
 (cd server/chronologies && python3 -B -m unittest discover)
 ```
+
+[Suite — Qui porte le premier ballon quand le jeu se bloque ?](44_INITIATIVE.md)
