@@ -39,3 +39,5 @@ Pour les replays, suivre séparément le joueur qui propose une solution, celui 
 OPENBLAS_NUM_THREADS=1 python3 server/chronologies/initiative.py dossier_XML resultats
 (cd server/chronologies && python3 -B -m unittest discover)
 ```
+
+[Suite — Les profils individuels se retrouvent-ils la saison suivante ?](45_PROFILS_CROISES.md)
