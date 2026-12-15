@@ -14,6 +14,13 @@ canvas{display:block;width:100%;margin:auto;max-height:62vh;object-fit:contain}#
 ol{padding:0;list-style:none;margin:0;max-height:230px;overflow:auto}li{padding:6px 0;border-bottom:1px solid #284751}b{color:#8cdfff}strong{color:#ffb996}
 @media(max-width:640px){main{padding:10px}.deux{grid-template-columns:1fr}section{padding:10px}button{flex:auto}}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:8px 4px;border-bottom:1px solid #284751}th:first-child,td:first-child{text-align:left}td:nth-child(2){color:#8af0bf}#mesures{overflow:auto}#mesures table{min-width:440px}
+#saisons{margin:18px 0 24px;font-variant-numeric:tabular-nums}
+.indicateur:not([hidden]){display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #33505a}
+.indicateur small,.indicateur div span{display:block;color:#b9d1d6;font-size:13px}
+.indicateur b{color:#8af0bf;font-size:17px}
+.echelle{margin:7px 0;height:5px;border-radius:4px;position:relative;background:linear-gradient(to right,#294854 var(--bas),#79bdda var(--bas),#79bdda var(--haut),#294854 var(--haut))}
+.echelle:after{content:"";position:absolute;background:#8af0bf;width:3px;height:11px;top:-3px;left:var(--p)}
+@media(max-width:640px){.indicateur:not([hidden]){grid-template-columns:1fr 1fr;gap:6px 12px}.indicateur>span:first-child{grid-column:1/-1}.indicateur small,.indicateur div span{font-size:12px}}
 </style>
 <main>
 <nav><a href="../index.html">← Rugby Manager</a><span id="nombre"></span></nav>
@@ -95,6 +102,18 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
 <label class="large">Rejouer une scène associée<select id="exemples"></select></label>
 </div>
 <p id="volume"></p>
+<div id="saisons">
+<nav><h2>Tendances par saison</h2><button id="exportSaisons">Exporter la fiche JSON</button></nav>
+<div id="noticeSaisons">
+<p>Le repère vert indique la probabilité estimée, le trait bleu son intervalle de crédibilité à 95 % sur une échelle de 0 à 100 %. Sous chaque estimation figurent les cas observés, le nombre d’occasions et la référence.</p>
+<details><summary>Comment lire ces estimations ?</summary>
+<p>Pour le 9, la référence est la distribution des autres demis après ruck sur toute la saison. Elle pèse autant que 30 sorties supplémentaires. Pour les autres gestes, la référence tient compte du contexte des actions de ce joueur. Les petits effectifs rapprochent l’estimation de cette référence.</p>
+<p>Les taux portent sur les situations observées, toutes zones confondues. Les indicateurs peuvent partager des actions. Seules les trois options du 9 forment un total de 100 % avant arrondi. Ces estimations ne modifient pas le rejeu.</p></details>
+</div>
+<div class="indicateur" id="enteteSaisons"><span>Indicateur</span><b>2017–2018</b><b>2018–2019</b></div>
+<div id="tendances"></div>
+</div>
+<h2>Compteurs des deux saisons</h2>
 <label>Zone du ruck · trois premières lignes<select id="zone"><option value="">Tout le terrain</option>
 <option>0-22</option><option>23-50</option><option>51-77</option><option>78-100</option></select></label>
 <div id="mesures"><table><thead><tr><th>Indicateur</th><th>Joueur</th><th>Actions / base</th><th>Autres au poste</th></tr></thead><tbody id="valeurs"></tbody></table></div>
@@ -112,5 +131,6 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
 <script src="duos-2017.js"></script><script src="duos-2018.js"></script>
 <script src="exemples.js"></script><script src="profils.js"></script><script src="zones.js"></script><script src="comportements.js"></script>
 <script src="modele-ruck.js"></script><script src="logistique.js"></script>
+<script src="estimations-2017.js"></script><script src="estimations-2018.js"></script><script src="fiche-saisons.js"></script>
 <script src="catalogue.js"></script><script src="interface.js"></script>
 </html>

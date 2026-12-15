@@ -52,3 +52,5 @@ cd server/chronologies
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 profils_croises.py dossier_XML initiative_joueurs.csv resultats
 python3 -B -m unittest discover
 ```
+
+[Suite — Fiches individuelles et intervalles par saison](46_FICHES.md)

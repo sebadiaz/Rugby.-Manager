@@ -216,6 +216,7 @@
   function afficherProfil(cle) {
     const {fiche,id,poste,lignes} = comparerProfil(profils,cle,window.sortiesRuck[ui('zone').value]);
     ui('fiche').value = cle;
+    window.afficherSaisons(cle);
     ui('volume').textContent = fiche.nom + ' · ' + fiche.clubs.join(' / ') + ' · ' + (fiche.matchs || 0) +
       ' matchs avec temps positif · ' + (fiche.minutes || 0) + ' min · poste ' + poste + ' · PLID ' + id;
     ui('valeurs').replaceChildren(...lignes.map(({label,unite,joueur,poste}) => {
@@ -414,4 +415,5 @@
     }
   }
   if (ui('copierR').disabled) prevoir(); else reprendreRuck();
+  if (Object.hasOwn(profils,params.get('fiche'))) afficherProfil(params.get('fiche'));
 })();
