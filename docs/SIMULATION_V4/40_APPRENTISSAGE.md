@@ -35,3 +35,5 @@ Une mise à jour peut simplement réduire le bruit d’estimation d’un niveau 
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 server/chronologies/apprentissage.py dossier_XML resultats
 (cd server/chronologies && python3 -B -m unittest discover)
 ```
+
+[Suite — Le 9 adapte-t-il son choix à la situation ?](41_DECISIONS_NEUF.md)
