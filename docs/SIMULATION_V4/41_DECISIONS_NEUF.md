@@ -41,3 +41,5 @@ Ce chapitre cumule les essais (5, ou 7 pour le code 209), transformations réuss
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 server/chronologies/decisions_neuf.py dossier_XML resultats
 (cd server/chronologies && python3 -B -m unittest discover)
 ```
+
+[Suite — Le 9 change-t-il de relais après une phase sans gain ?](42_REVISION_RELAIS.md)
