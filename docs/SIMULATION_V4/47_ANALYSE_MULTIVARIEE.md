@@ -75,3 +75,5 @@ OPENBLAS_NUM_THREADS=1 python3 multivariee.py dossier_XML initiative_joueurs.csv
 python3 carte_multivariee.py croises_liens.csv > resultats/multivariee.svg
 python3 -B -m unittest discover
 ```
+
+[Suite — PLS2, Ridge et p-values](48_PLS.md)
