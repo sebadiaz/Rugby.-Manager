@@ -16,7 +16,7 @@ from latentes import lignes
 CIBLES = ('offload', 'gain_ligne', 'soutien')
 
 
-def feuilles(dossier):
+def feuilles(dossier, dates=None):
     clubs = defaultdict(set)
     noms = defaultdict(set)
     presences = set()
@@ -25,6 +25,8 @@ def feuilles(dossier):
         date = datetime.strptime(r.find('.//FixData/Data').get('FxDate'), '%d/%m/%Y')
         saison = date.year - (date.month < 7)
         fx = next(r.iter('ActionRow')).get('FXID')
+        if dates is not None:
+            dates[fx] = date
         for p in r.iter('Player'):
             if int(p.get('MINS')) <= 0:
                 continue
@@ -56,14 +58,13 @@ def effets(ids, y, p, variance=None):
     return dict(zip(joueurs, variance*u/(1+variance*info))), variance
 
 
-def previsions(rows, groupes):
+def plis(rows, groupes):
     # Même règle de partition pour les deux cohortes, déterminée par le PLID seul.
     train = [r for r in rows if r[0] == 2017]
     test = [r for r in rows if r[0] == 2018 and groupes.get(r[2]) in ('stable', 'change')]
     for pli in range(5):
         base = [r for r in train if int(r[2]) % 5 != pli]
         hist = [r for r in train if int(r[2]) % 5 == pli]
-        postes = {(r[2], r[4]['poste']) for r in hist}
         connus = {r[2] for r in hist}
         futur = [r for r in test if r[2] in connus]
         if not futur:
@@ -74,9 +75,15 @@ def previsions(rows, groupes):
         modele = LogisticRegression(C=.25, max_iter=1500, tol=1e-7).fit(X, y)
         _, var = effets([r[2] for r in base], y, modele.predict_proba(X)[:, 1])
         ph = modele.predict_proba(enc.transform(r[4] for r in hist))[:, 1]
-        corr, _ = effets([r[2] for r in hist], np.array([r[5] for r in hist]), ph, var)
         logits = modele.decision_function(enc.transform(r[4] for r in futur))
         clubs = {r[3] for r in base}
+        yield hist, ph, var, futur, logits, clubs
+
+
+def previsions(rows, groupes):
+    for hist, ph, var, futur, logits, clubs in plis(rows, groupes):
+        postes = {(r[2], r[4]['poste']) for r in hist}
+        corr, _ = effets([r[2] for r in hist], np.array([r[5] for r in hist]), ph, var)
         for r, z in zip(futur, logits):
             _, fx, ident, club, contexte, cible = r
             yield (groupes[ident], ident, fx, club, (ident, contexte['poste']) in postes,

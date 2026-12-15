@@ -35,3 +35,5 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 python3 server/chronologies/changements_club.py dossier_XML resultats
 (cd server/chronologies && python3 -m unittest discover)
 ```
+
+[Suite — Les six premières apparitions révèlent-elles une vitesse d’apprentissage ?](40_APPRENTISSAGE.md)
