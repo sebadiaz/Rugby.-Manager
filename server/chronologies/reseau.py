@@ -61,7 +61,7 @@ def extraire(actions,team,players,audit):
         v = dict(poste=poste,club=team,club_poste=team+'_'+poste,zone=zone,
                  bande=bord,rang=rang,poste_zone=poste+'_'+zone,poste_bande=poste+'_'+bord,
                  poste_rang=poste+'_'+rang)
-        yield dict(ids=ids,src=src,dest=dest,contexte=v,t=chrono(a))
+        yield dict(index=i,ids=ids,src=src,dest=dest,contexte=v,t=chrono(a))
 
 
 def lire(dossier,audit,noms):

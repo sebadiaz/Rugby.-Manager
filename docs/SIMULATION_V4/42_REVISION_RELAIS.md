@@ -29,3 +29,5 @@ Après un premier relais par le 8 sans gain, seuls 3 retours vers le même joueu
 OPENBLAS_NUM_THREADS=1 python3 server/chronologies/revision_relais.py dossier_XML resultats
 (cd server/chronologies && python3 -B -m unittest discover)
 ```
+
+[Suite — Le 9 revient-il vers un partenaire après une erreur ?](43_CONFIANCE.md)
