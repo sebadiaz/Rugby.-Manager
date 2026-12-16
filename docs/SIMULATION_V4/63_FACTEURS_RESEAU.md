@@ -65,3 +65,5 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -B facteurs_reseau.py /chemin/ve
 ```
 
 [Dimensions](../../server/chronologies/af_reseau_dimensions.csv) · [Charges](../../server/chronologies/af_reseau_charges.csv) · [Stabilité](../../server/chronologies/af_reseau_stabilite.csv) · [Contrôles](../../server/chronologies/af_reseau_controle.csv) · [Liens](../../server/chronologies/af_reseau_liens.csv) · [Classes](../../server/chronologies/af_reseau_classes.csv) · [Calcul](../../server/chronologies/facteurs_reseau.py)
+
+Suite — [CCA et PLS entre gestes et réseau](64_BLOCS_TECHNIQUE.md).
