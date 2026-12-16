@@ -41,3 +41,5 @@ OPENBLAS_NUM_THREADS=1 python -B partenaire_apres_geste.py /chemin/vers/Data /tm
 ```
 
 [Douze comparaisons et effectifs](../../server/chronologies/partenaire_apres_geste.csv) · [Calcul](../../server/chronologies/partenaire_apres_geste.py)
+
+Suite — [Rôles dans les réseaux de passes](62_CENTRALITES.md).
