@@ -48,3 +48,5 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -B gestes_directs.py /chemin/ver
 ```
 
 [Résultats complets](../../server/chronologies/gestes_directs.csv) · [Calcul](../../server/chronologies/gestes_directs.py)
+
+Suite — [Retour du défenseur après un plaquage manqué](57_RETOUR_DEFENSE.md).
