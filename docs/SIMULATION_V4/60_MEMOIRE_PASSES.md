@@ -51,3 +51,5 @@ OPENBLAS_NUM_THREADS=1 python -B memoire_passes.py /chemin/vers/Data /tmp/d60
 ```
 
 [Tests et coefficients](../../server/chronologies/memoire_passes.csv) · [Fréquences](../../server/chronologies/memoire_frequences.csv) · [Calcul](../../server/chronologies/memoire_passes.py)
+
+Suite — [Distribution après le geste du partenaire](61_PARTENAIRE_APRES_GESTE.md).
