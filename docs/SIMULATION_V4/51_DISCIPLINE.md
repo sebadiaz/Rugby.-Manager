@@ -58,3 +58,5 @@ observations = lignes(xml, discipline.preparateur(index, preparer))
 ```
 
 Les 59 variables candidates des chapitres 49 à 51 restent facultatives. Les résultats d’un match complet figurant en fin de ligne du fichier équipe-match servent exclusivement au contrôle et aux cibles.
+
+Suite — [Dynamique spatiale entre rucks](52_DYNAMIQUE_SPATIALE.md).
