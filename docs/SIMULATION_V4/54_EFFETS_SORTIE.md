@@ -54,3 +54,5 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -B effets_sortie.py /chemin/vers
 ```
 
 [Résultats complets, scores de Brier et réglages](../../server/chronologies/effets_sortie.csv)
+
+Suite — [Réactions individuelles des demis de mêlée](55_PENTES_NEUF.md).
