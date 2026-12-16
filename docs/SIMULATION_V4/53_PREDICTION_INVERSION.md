@@ -42,3 +42,5 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -B prediction_inversion.py /tmp/
 ```
 
 [Résultats complets et réglages](../../server/chronologies/prediction_inversion.csv)
+
+Suite — [Club, poste et joueur en sortie de ruck](54_EFFETS_SORTIE.md).
