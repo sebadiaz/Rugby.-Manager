@@ -54,3 +54,5 @@ OPENBLAS_NUM_THREADS=1 python -B blocs_technique.py /chemin/vers/Data centralite
 ```
 
 [Tests et p-values](../../server/chronologies/blocs_tests.csv) · [Poids et charges](../../server/chronologies/blocs_charges.csv) · [Erreurs par indicateur](../../server/chronologies/blocs_prevision.csv) · [Calcul](../../server/chronologies/blocs_technique.py)
+
+Suite — [Modèles structurels et rôles entre saisons](65_MODELES_STRUCTURELS.md).
