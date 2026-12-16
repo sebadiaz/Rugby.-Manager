@@ -56,3 +56,5 @@ for nom, observation in lignes(xml, preparateur(calendrier(xml))):
 ```
 
 Les valeurs absentes restent vides dans le fichier. L’interface pour la régression ajoute un indicateur suffixé `_absent` à la place du champ manquant. Les entraînements futurs devront estimer les paramètres de standardisation sur leur seul ensemble d’apprentissage.
+
+[Suite — Expérience, gabarit et habitudes entre partenaires](50_PARTENAIRES.md)
