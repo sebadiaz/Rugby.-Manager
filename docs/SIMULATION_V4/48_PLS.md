@@ -54,3 +54,5 @@ OPENBLAS_NUM_THREADS=1 python3 pls.py dossier_XML initiative_joueurs.csv resulta
 python3 carte_pls.py resultats/pls_variables.csv > resultats/pls.svg
 python3 -B -m unittest discover
 ```
+
+[Suite — 18 variables de contexte avant le geste](49_CONTEXTE_ENRICHI.md)

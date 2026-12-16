@@ -14,7 +14,7 @@ from sklearn.linear_model import LogisticRegression
 
 from profils import joueur, sortie
 
-def lignes(dossier):
+def evenements(dossier, preparer=None):
     vus = set()
     for path in sorted(dossier.glob('*.xml')):
         r = ET.parse(path)
@@ -27,6 +27,7 @@ def lignes(dossier):
         if fx in vus or saison not in (2017,2018):
             raise ValueError(path)
         vus.add(fx)
+        complement = preparer(date,fx,effectif,actions) if preparer else None
         for i,a in enumerate(actions):
             if a['period'] not in ('1','2') or a['action'] not in ('1','2','3','4','23'):
                 continue
@@ -72,11 +73,25 @@ def lignes(dossier):
                 cibles['box'] = typ=='346'
                 cibles['occupation'] = typ=='190'
                 cibles['rasant'] = typ=='191'
-            for nom,cible in cibles.items():
-                contexte = v
-                if nom in ('offload','erreur_course','gain_ligne','assistance','dominant'):
-                    contexte = dict(v,type_geste=typ)
-                yield nom,(saison,fx,ident,club,contexte,int(cible))
+            if cibles:
+                ajout = complement(i,ident,club) if complement else {}
+                yield saison,fx,ident,club,v,typ,cibles,ajout,a['ID']
+
+
+def lignes(dossier, preparer=None):
+    for saison,fx,ident,club,v,typ,cibles,ajout,_ in evenements(dossier,preparer):
+        if ajout:
+            v = dict(v)
+            for k,valeur in ajout.items():
+                if valeur is None:
+                    v[k+'_absent'] = 1
+                else:
+                    v[k] = valeur
+        for nom,cible in cibles.items():
+            contexte = v
+            if nom in ('offload','erreur_course','gain_ligne','assistance','dominant'):
+                contexte = dict(v,type_geste=typ)
+            yield nom,(saison,fx,ident,club,contexte,int(cible))
 
 
 def ajuster(train,test):
