@@ -47,3 +47,5 @@ python -B dynamique_spatiale.py /chemin/vers/Data /tmp/d52
 Le script produit dynamique_rucks.csv.gz, le [bilan des tests](../../server/chronologies/dynamique_bilan.csv) et [quatre exemples](../../server/chronologies/dynamique_exemples.json). Les suffixes 0 et 1 du bilan désignent respectivement les situations sans et avec blocage. Les exemples couvrent les quatre combinaisons de blocage et d’inversion avec déplacements francs. Les identifiants origine, intermediaire, action_id et cible_ruck permettent de retrouver A à D dans le XML.
 
 Pour un test du moteur, initialiser les agents à C avec l’historique A→B→C et masquer D. Comparer les fréquences simulées par marge sur les mêmes chaînes, en suivant séparément la fréquence de conservation jusqu’à D. Le 9 doit pouvoir choisir selon ses soutiens, la défense et l’espace disponible. Aucune inversion automatique après deux échecs et aucun coefficient individuel de personnalité ne sont justifiés ici.
+
+Suite — [Prévision des renversements sur la saison suivante](53_PREDICTION_INVERSION.md).
