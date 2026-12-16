@@ -14,17 +14,19 @@ from prediction_inversion import comparer, par_match, pertes
 from pls import holm
 
 
-def grille(n):
+def grille(n, constante_seule=False):
     z, w = roots_hermitenorm(n)
+    if constante_seule:
+        return z, np.zeros_like(z), w/np.sqrt(2*np.pi)
     u, v = np.meshgrid(z, z)
     return u.ravel(), v.ravel(), np.outer(w, w).ravel()/(2*np.pi)
 
 
-def ajuster(x, y, ids, z, n, depart):
+def ajuster(x, y, ids, z, n, depart, constante_seule=False):
     """Intégration jointe des deux effets gaussiens indépendants par PLID."""
     joueurs, idx = np.unique(ids, return_inverse=True)
     groupe = csr_matrix((np.ones(len(y)), (idx, np.arange(len(y)))))
-    u, v, poids = grille(n)
+    u, v, poids = grille(n, constante_seule)
     zv = z[:, None]*v
     signe = 2*y[:, None]-1
 
@@ -50,8 +52,8 @@ def ajuster(x, y, ids, z, n, depart):
     return res.x, objectif(res.x, True)
 
 
-def prevoir(x, ids, z, n, theta, post):
-    u, v, prior = grille(n)
+def prevoir(x, ids, z, n, theta, post, constante_seule=False):
+    u, v, prior = grille(n, constante_seule)
     poids = np.array([post.get(pid, prior) for pid in ids])
     eta = (x@theta[:-2])[:, None]+theta[-2]*u+theta[-1]*z[:, None]*v
     return (poids*expit(eta)).sum(axis=1)

@@ -45,3 +45,5 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -B pentes_neuf.py /chemin/vers/D
 ```
 
 [Résultats complets](../../server/chronologies/pentes_neuf.csv)
+
+Suite — [Courses du 9 et passes après contact](56_GESTES_DIRECTS.md).
