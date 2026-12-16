@@ -11,6 +11,11 @@ from pls import holm
 from prediction_inversion import comparer
 
 
+def distance(a,b):
+    if all(k in r for r in (a,b) for k in ("x","y")):
+        return float(np.hypot(a["x"]-b["x"],a["y"]-b["y"]))
+
+
 def fenetres(rows, horizon=300):
     groupes = defaultdict(list)
     for r in rows:
@@ -32,6 +37,8 @@ def fenetres(rows, horizon=300):
             retour = next((j for j,b in enumerate(suite,1)
                            if b['plaqueur']==a['plaqueur']),None)
             yield dict(an=a['an'], match=a['match'], joueur=a['plaqueur'],
+                       delai=suite[0]['debut']-a['fin'],
+                       distance=distance(a,suite[0]),
                        manque=int(a['resultat']=='161'), immediat=int(retour==1),
                        meme_possession=int(suite[0]['phase'][:2]==a['phase'][:2]),
                        rapide=int(suite[0]['debut']-a['fin']<=15),

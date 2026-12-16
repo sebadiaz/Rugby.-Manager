@@ -45,3 +45,5 @@ python -B retour_defense.py /chemin/vers/Data /tmp/d57
 ```
 
 [Tests et effectifs](../../server/chronologies/retour_defense.csv) · [Détail des délais et possessions](../../server/chronologies/retour_detail.csv) · [Calcul](../../server/chronologies/retour_defense.py)
+
+Suite — [Retour du défenseur à distance et délai comparables](58_DISTANCE_DEFENSE.md).

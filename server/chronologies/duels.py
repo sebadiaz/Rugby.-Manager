@@ -74,7 +74,7 @@ def lire(dossier,audit):
                      attaque=c['team_id'],defense=a['team_id'],rang=str(min(5,int(c['PlayNum']))),
                      poste_p=effectif[c['PLID']]['PosID'],poste_d=effectif[a['PLID']]['PosID'],
                      course=c['ActionType'],score=int(c['score_advantage'])/7)
-            yield dict(an=saison,match=fx,porteur=c['PLID'],plaqueur=a['PLID'],
+            yield dict(an=saison,match=fx,x=x,y=y,porteur=c['PLID'],plaqueur=a['PLID'],
                        nom_p=nom(c),nom_d=nom(a),contexte=v,resultat=a['Actionresult'],
                        chrono_c=c['MatchTime'],chrono_d=a['MatchTime'],
                        phase=(c['sequence_id'],c['SetNum'],c['PlayNum']))
