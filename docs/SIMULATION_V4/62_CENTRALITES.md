@@ -59,3 +59,5 @@ OPENBLAS_NUM_THREADS=1 python -B centralites.py /chemin/vers/Data /tmp/d62
 ```
 
 [Tests](../../server/chronologies/centralites_tests.csv) · [Joueurs](../../server/chronologies/centralites_joueurs.csv) · [Postes](../../server/chronologies/centralites_postes.csv) · [Groupes par match](../../server/chronologies/centralites_groupes.csv) · [Calcul](../../server/chronologies/centralites.py)
+
+Suite — [Analyse factorielle des gestes et des réseaux](63_FACTEURS_RESEAU.md).
