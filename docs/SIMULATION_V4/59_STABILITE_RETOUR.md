@@ -43,3 +43,5 @@ OPENBLAS_NUM_THREADS=1 python -B stabilite_retour.py /chemin/vers/Data /tmp/d59
 ```
 
 [Corrélations](../../server/chronologies/stabilite_retour.csv) · [Modèles mixtes](../../server/chronologies/prevision_retour.csv) · [Calcul](../../server/chronologies/stabilite_retour.py)
+
+Suite — [Historique des partenaires de passe](60_MEMOIRE_PASSES.md).

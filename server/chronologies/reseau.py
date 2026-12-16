@@ -61,7 +61,7 @@ def extraire(actions,team,players,audit):
         v = dict(poste=poste,club=team,club_poste=team+'_'+poste,zone=zone,
                  bande=bord,rang=rang,poste_zone=poste+'_'+zone,poste_bande=poste+'_'+bord,
                  poste_rang=poste+'_'+rang)
-        yield dict(index=i,ids=ids,src=src,dest=dest,contexte=v,t=chrono(a))
+        yield dict(index=i,ids=ids,src=src,dest=dest,contexte=v,t=chrono(a),fin=chrono(b))
 
 
 def lire(dossier,audit,noms):
@@ -81,7 +81,7 @@ def lire(dossier,audit,noms):
             noms[p.get('PLID')] = ' '.join((p.get('PLFORN')+' '+p.get('PLSURN')).split())
         for team,players in clubs.items():
             for a in extraire(actions,team,players,audit):
-                yield dict(a,match=fx,an=saison)
+                yield dict(a,match=fx,an=saison,jour=date.toordinal())
 
 
 def ajuster(rows,niveau):
