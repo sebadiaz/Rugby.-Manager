@@ -48,3 +48,5 @@ python -B distance_defense.py /chemin/vers/Data /tmp/d58
 ```
 
 [Comparaisons](../../server/chronologies/distance_defense.csv) · [Fréquences par zone](../../server/chronologies/distance_zones.csv) · [Calcul](../../server/chronologies/distance_defense.py)
+
+Suite — [Stabilité individuelle des retours entre saisons](59_STABILITE_RETOUR.md).

@@ -37,6 +37,7 @@ def fenetres(rows, horizon=300):
             retour = next((j for j,b in enumerate(suite,1)
                            if b['plaqueur']==a['plaqueur']),None)
             yield dict(an=a['an'], match=a['match'], joueur=a['plaqueur'],
+                       poste=a['contexte'].get('poste_d'), club=a['contexte']['defense'],
                        delai=suite[0]['debut']-a['fin'],
                        distance=distance(a,suite[0]),
                        manque=int(a['resultat']=='161'), immediat=int(retour==1),
