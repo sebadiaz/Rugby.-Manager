@@ -56,3 +56,5 @@ OPENBLAS_NUM_THREADS=1 python -B sem_roles.py /chemin/vers/Data centralites_joue
 ```
 
 [Qualité d’ajustement](../../server/chronologies/sem_ajustement.csv) · [Charges](../../server/chronologies/sem_charges.csv) · [Corrélations latentes](../../server/chronologies/sem_relations.csv) · [Chemins entre saisons](../../server/chronologies/sem_chemins.csv) · [Calcul](../../server/chronologies/sem_roles.py)
+
+Suite — [Percussion, contacts et rythme vidéo](66_PERCUSSION.md).
