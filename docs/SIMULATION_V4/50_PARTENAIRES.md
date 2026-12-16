@@ -62,3 +62,5 @@ observations = lignes(xml, preparer)
 ```
 
 Les analyses précédentes et les décisions GOAP ne sont pas modifiées. Pour la prochaine comparaison, évaluer d’abord la valeur ajoutée des historiques de passes au-delà des départs communs, du poste et du volume d’activité.
+
+[Suite — Sanctions, arbitrage et opposition](51_DISCIPLINE.md)
