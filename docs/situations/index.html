@@ -13,6 +13,14 @@ canvas{display:block;width:100%;margin:auto;max-height:62vh;object-fit:contain}#
 #curseur{accent-color:#7ee4bc;border:0;padding:0;min-height:24px}.deux{display:grid;grid-template-columns:1fr 1fr;gap:14px}.deux section{margin:0}
 ol{padding:0;list-style:none;margin:0;max-height:230px;overflow:auto}li{padding:6px 0;border-bottom:1px solid #284751}b{color:#8cdfff}strong{color:#ffb996}
 @media(max-width:640px){main{padding:10px}.deux{grid-template-columns:1fr}section{padding:10px}button{flex:auto}}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:8px 4px;border-bottom:1px solid #284751}th:first-child,td:first-child{text-align:left}td:nth-child(2){color:#8af0bf}#mesures{overflow:auto}#mesures table{min-width:440px}
+#saisons{margin:18px 0 24px;font-variant-numeric:tabular-nums}
+.indicateur:not([hidden]){display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #33505a}
+.indicateur small,.indicateur div span{display:block;color:#b9d1d6;font-size:13px}
+.indicateur b{color:#8af0bf;font-size:17px}
+.echelle{margin:7px 0;height:5px;border-radius:4px;position:relative;background:linear-gradient(to right,#294854 var(--bas),#79bdda var(--bas),#79bdda var(--haut),#294854 var(--haut))}
+.echelle:after{content:"";position:absolute;background:#8af0bf;width:3px;height:11px;top:-3px;left:var(--p)}
+@media(max-width:640px){.indicateur:not([hidden]){grid-template-columns:1fr 1fr;gap:6px 12px}.indicateur>span:first-child{grid-column:1/-1}.indicateur small,.indicateur div span{font-size:12px}}
 </style>
 <main>
 <nav><a href="../index.html">← Rugby Manager</a><span id="nombre"></span></nav>
@@ -24,19 +32,36 @@ ol{padding:0;list-style:none;margin:0;max-height:230px;overflow:auto}li{padding:
 <label class="large">Match et chronomètre<select id="cas"></select></label>
 <label id="pagination">Page (100 scènes)<input type="number" id="page" min="1" value="1"></label>
 </div>
+<div class="ligne">
+<label id="duos" hidden>Départ du rejeu<select id="depart">
+<option value="toutes">Catalogue général</option>
+<option id="parJoueur" value="joueurs">Une scène par joueur</option>
+<option value="avant">Pied adverse avant la touche</option>
+<option value="apres">Touche après ce pied</option>
+</select></label>
+<span id="lien"></span>
+</div>
 <p id="source"></p>
+<details><summary>Comparer deux décisions de sortie de ruck</summary>
+<p>Choisis un demi de mêlée pour le 9 de A ou lance un exemple. Le style et les autres variantes se testent séparément. La référence conserve la même graine.</p>
+<p><a href="?scene=118074-15001518&amp;graine=7&amp;demi=2691-9">Wigglesworth · passe au 7</a> · <a href="?scene=118132-16144038&amp;graine=7&amp;demi=21626-9">De Klerk · course puis passe</a></p>
+<p>Observe les intentions à 5,8 s et le journal à 6 s. Le profil testé peut appartenir à un autre joueur que celui du match historique.</p>
+</details>
 <div class="ligne">
 <label class="large">Variante<select id="variante"><option value="base">Référence</option><option value="audace">A · Prise de risque à 90/100</option>
 <option value="lecture">A · Lecture du jeu à 35/100</option>
 <option value="fatigue">A · Fatigue initiale de 75 %</option>
 <option value="occupation">A · Jeu au pied fréquent</option>
 <option value="silence">Sans annonces vocales</option><option value="retard">Soutiens 6 et 7 plus loin</option><option value="pression">Défense rapprochée</option></select></label>
+<label class="large">Style du 9 de A en sortie de ruck<select id="demi"></select></label>
 <label>Durée<select id="duree"><option value="0">Auto</option><option value="20">20 s</option><option value="75">75 s</option><option value="90">90 s</option></select></label>
 <label>Graine<input id="seed" type="number" min="1" max="999999" value="1"></label>
 </div>
 </section>
 <div class="ligne"><b id="a"></b><strong id="b"></strong><span id="temps"></span></div>
 <canvas id="terrain" width="1320" height="888" aria-label="Terrain vu du dessus, attaque bleue vers la droite"></canvas>
+<p id="effet" hidden></p>
+<p id="suivi"></p>
 <input type="range" id="curseur" min="0" max="0" value="0" aria-label="Parcourir les instants déjà simulés">
 <div class="ligne"><button id="play">Jouer</button><button id="pas">+ 0,1 s</button><button id="reset">Repartir</button><button id="next">Suivante →</button></div>
 <p>En mode auto, les touches et les mêlées durent 75 s, les autres scènes 20 s. Le curseur permet de revoir les instants déjà joués. Change la graine pour une autre réalisation.</p>
@@ -46,12 +71,54 @@ ol{padding:0;list-style:none;margin:0;max-height:230px;overflow:auto}li{padding:
 </div>
 <section>
 <div class="ligne"><h2>Décisions individuelles</h2><label>Joueur observé<select id="joueur"></select></label></div>
-<p>Les choix du porteur et les annonces peuvent se répéter avant l’exécution. Le journal du match indique les actions réalisées. Un plan introuvable peut être temporaire, par exemple si le ballon est indisponible.</p>
+<p>Le cercle blanc suit le joueur sélectionné. Les pointillés indiquent sa cible au dernier pas, sous réserve des règles du moteur. Les choix du porteur et les annonces peuvent se répéter avant l’exécution. Le journal du match indique les actions réalisées. Un plan introuvable peut être temporaire, par exemple si le ballon est indisponible.</p>
 <div class="deux">
 <div><h2 id="profil"></h2><p id="bilan"></p><ol id="intentions"></ol></div>
 <div id="temoin" hidden><h2>Référence · même graine</h2><p id="bilanBase"></p><ol id="intentionsBase"></ol></div>
 </div>
 <p id="ecart"></p>
+</section>
+<section>
+<h2>Que choisira le 9 après le ruck ?</h2>
+<p>Probabilités estimées si le 9 joue le premier ballon. Déplace le ruck ou change de joueur pour comparer les prévisions. Ces réglages ne commandent pas la simulation.</p>
+<div class="ligne">
+<label>Abscisse · <span id="metres"></span> m<input type="range" min="0" max="100" value="27" id="rx"></label>
+<label>Largeur · <span id="largeur"></span> m<input type="range" min="0" max="68" value="48" id="ry"></label>
+<label>Chronomètre · <span id="instant"></span><input type="range" min="0" max="5400" value="2725" id="rt"></label>
+</div>
+<div class="ligne">
+<label>Période<select id="periodeR"><option value="1">Première</option><option value="2" selected>Deuxième</option></select></label>
+<label>Club<select id="clubR"></select></label><label>Demi de mêlée<select id="nomR"></select></label>
+<button id="copierR">Reprendre le ruck affiché</button>
+</div>
+<table><thead><tr><th>Variables</th><th>Passe</th><th>Course</th><th>Pied</th></tr></thead><tbody id="probas"></tbody></table>
+<p>Le contexte comprend la position, la période et le chronomètre. Le premier modèle a le meilleur score de prévision sur 2018–2019. Les deux autres ajoutent successivement le club et le joueur. Une combinaison inédite reste hypothétique.</p>
+</section>
+<section>
+<h2>Profils observés · 2017–2019</h2>
+<p id="identite"></p>
+<div class="ligne">
+<label class="large">Joueur et poste déclaré<select id="fiche"></select></label>
+<label class="large">Rejouer une scène associée<select id="exemples"></select></label>
+</div>
+<p id="volume"></p>
+<div id="saisons">
+<nav><h2>Tendances par saison</h2><button id="exportSaisons">Exporter la fiche JSON</button></nav>
+<div id="noticeSaisons">
+<p>Le repère vert indique la probabilité estimée, le trait bleu son intervalle de crédibilité à 95 % sur une échelle de 0 à 100 %. Sous chaque estimation figurent les cas observés, le nombre d’occasions et la référence.</p>
+<details><summary>Comment lire ces estimations ?</summary>
+<p>Pour le 9, la référence est la distribution des autres demis après ruck sur toute la saison. Elle pèse autant que 30 sorties supplémentaires. Pour les autres gestes, la référence tient compte du contexte des actions de ce joueur. Les petits effectifs rapprochent l’estimation de cette référence.</p>
+<p>Les taux portent sur les situations observées, toutes zones confondues. Les indicateurs peuvent partager des actions. Seules les trois options du 9 forment un total de 100 % avant arrondi. Ces estimations ne modifient pas le rejeu.</p></details>
+</div>
+<div class="indicateur" id="enteteSaisons"><span>Indicateur</span><b>2017–2018</b><b>2018–2019</b></div>
+<div id="tendances"></div>
+</div>
+<h2>Compteurs des deux saisons</h2>
+<label>Zone du ruck · trois premières lignes<select id="zone"><option value="">Tout le terrain</option>
+<option>0-22</option><option>23-50</option><option>51-77</option><option>78-100</option></select></label>
+<div id="mesures"><table><thead><tr><th>Indicateur</th><th>Joueur</th><th>Actions / base</th><th>Autres au poste</th></tr></thead><tbody id="valeurs"></tbody></table></div>
+<p>Après ruck, on compte le premier geste identifié du joueur. Les autres au poste sont regroupés par nombre d’actions ou de minutes. Les petits échantillons sont fragiles. Les codes 2 et 12 peuvent se recouper et sont comptés séparément. Les codes 16 à 23 correspondent à des remplaçants sans poste précis.</p>
+<p>La fiche décrit le match réel et les autres apparitions au même poste. Sélectionne un style en haut pour tester un demi de mêlée face à la référence. Les autres agents gardent leurs paramètres.</p>
 </section>
 <section><details><summary>Sources et catalogue complet</summary>
 <p>Opta SuperScout, rugby anglais 2017–2019. Une scène par rencontre, sélection diversifiée. Score, fatigue, annonces et trajectoires historiques ne sont pas reconstruits. Les horloges de la scène et du match sont distinctes.</p>
@@ -61,5 +128,9 @@ ol{padding:0;list-style:none;margin:0;max-height:230px;overflow:auto}li{padding:
 </main>
 <script src="../rugby-engine.js"></script><script src="../rugby-ai.js"></script>
 <script src="scenario-harness.js"></script><script src="rejouer.js"></script>
+<script src="duos-2017.js"></script><script src="duos-2018.js"></script>
+<script src="exemples.js"></script><script src="profils.js"></script><script src="zones.js"></script><script src="comportements.js"></script>
+<script src="modele-ruck.js"></script><script src="logistique.js"></script>
+<script src="estimations-2017.js"></script><script src="estimations-2018.js"></script><script src="fiche-saisons.js"></script>
 <script src="catalogue.js"></script><script src="interface.js"></script>
 </html>

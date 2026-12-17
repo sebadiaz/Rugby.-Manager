@@ -169,3 +169,5 @@ prudent et un 14 audacieux voient ainsi leurs préférences de poste déformées
 - **Complexité** : une fonction utilitaire, des constantes nommées, une tâche à la fois, `PERS-01` toujours vert.
 - **Coût de calcul** : le mode agents est déjà lent (environ une minute par match) ; les traits sont lus une fois par
   agent, les décalages sont de simples multiplications.
+
+[Étude des variables latentes et des limites de mesure](24_VARIABLES_LATENTES.md)

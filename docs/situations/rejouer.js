@@ -49,9 +49,10 @@
     return {id, seed, phase, setup:{ball, possession:'A', players}};
   }
 
-  function lancer(scene, seed = 1, variante = 'base') {
+  function lancer(scene, seed = 1, variante = 'base', style = null) {
     const tactique = variante === 'occupation' ? {attaqueA:{tauxJeuAuPied:2.5}} : {};
-    const config = configGOAP(tactique, {voix: variante !== 'silence'});
+    const agent = style ? {profilsRuck:{A9:style.cle},zonesRuck:style.zones} : {};
+    const config = configGOAP(tactique, {voix: variante !== 'silence',agent});
     const m = createScenarioEngine(fixture(scene, seed, variante), {strict:true, enCoursDeJeu:true, config});
     // Modifier une seule dimension avant la première perception des agents.
     for (const j of m.equipeA) {
