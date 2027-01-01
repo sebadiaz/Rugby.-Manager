@@ -24,10 +24,10 @@ const scenario = (id, ticks = 20) => {
 };
 const vrais = (r) => Object.entries(r.facts).filter(([, v]) => v).map(([k]) => k).sort();
 
-test('ontologie : exactement les 30 faits du catalogue 05, noms identiques', () => {
+test('ontologie : exactement les 31 faits du catalogue 05, noms identiques', () => {
   const doc = fs.readFileSync(path.join(__dirname, '../docs/SIMULATION_V4/05_CATALOGUE_GOALS_ACTIONS.md'), 'utf8');
   const noms = [...doc.matchAll(/^\| `([A-Z][A-Z0-9_]*)` \| (?:bool|[^|]*)\| (?:individuel|partagé|équipe|agent|phase|résultat)/gm)].map((m) => m[1]);
-  assert.strictEqual(noms.length, 30, `${noms.length} faits lus dans le catalogue`);
+  assert.strictEqual(noms.length, 31, `${noms.length} faits lus dans le catalogue`);
   assert.deepStrictEqual([...noms].sort(), [...FACT_NAMES].sort());
 });
 
@@ -35,7 +35,7 @@ test('orthographe canonique SCRUM_BALL_IN ; aucune variante', () => {
   assert.ok(FACT_NAMES.includes('SCRUM_BALL_IN'));
   assert.ok(!FACT_NAMES.some((n) => /SCRUM_BALLIN|SCRUMBALL_IN|SCRUM_BALL_INN/.test(n)));
   for (const f of Object.values(FACTS)) assert.ok(['individuel', 'partagé', 'équipe', 'agent', 'phase', 'résultat'].includes(f.scope));
-  assert.strictEqual(FACT_SCHEMA_VERSION, '1.0.0');
+  assert.strictEqual(FACT_SCHEMA_VERSION, '1.1.0');
 });
 
 test('validation : fait inconnu ou non booléen refusé', () => {

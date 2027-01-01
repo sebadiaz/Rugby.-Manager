@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="930" height="664" viewBox="0 0 930 664">
+<rect width="100%" height="100%" fill="white"/><g font-family="sans-serif" fill="#15334c">
+<text x="26" y="40" font-weight="bold" font-size="24">Qui porte en premier après le ruck ?</text>
+<text x="26" y="70" font-size="16">Part des avants parmi les premiers porteurs identifiés, moins la part attendue, en points.</text>
+<path d="M224 120 V597" stroke="#e3ebee" stroke-width="2"/>
+<text x="224" y="109" text-anchor="middle">-12</text>
+<path d="M316 120 V597" stroke="#e3ebee" stroke-width="2"/>
+<text x="316" y="109" text-anchor="middle">-8</text>
+<path d="M408 120 V597" stroke="#e3ebee" stroke-width="2"/>
+<text x="408" y="109" text-anchor="middle">-4</text>
+<path d="M500 120 V597" stroke="#6f8796" stroke-width="2"/>
+<text x="500" y="109" text-anchor="middle">0</text>
+<path d="M592 120 V597" stroke="#e3ebee" stroke-width="2"/>
+<text x="592" y="109" text-anchor="middle">4</text>
+<path d="M684 120 V597" stroke="#e3ebee" stroke-width="2"/>
+<text x="684" y="109" text-anchor="middle">8</text>
+<text x="789" y="109" text-anchor="middle" fill="#955111">2017–18</text>
+<text x="876" y="109" text-anchor="middle" fill="#006e70">2018–19</text>
+<text x="26" y="147" font-weight="bold">Gloucester</text>
+<path d="M560.789 142 H714.843" stroke="#b1bfcb" stroke-width="3"/>
+<circle cx="560.789" cy="142" r="8" fill="#955111"/>
+<text x="789" y="147" text-anchor="middle" fill="#955111">+2,6</text>
+<circle cx="714.843" cy="142" r="5" fill="#006e70"/>
+<text x="876" y="147" text-anchor="middle" fill="#006e70">+9,3</text>
+<text x="26" y="190" font-weight="bold">Saracens</text>
+<path d="M647.89 185 H690.5550000000001" stroke="#b1bfcb" stroke-width="3"/>
+<circle cx="647.89" cy="185" r="8" fill="#955111"/>
+<text x="789" y="190" text-anchor="middle" fill="#955111">+6,4</text>
+<circle cx="690.5550000000001" cy="185" r="5" fill="#006e70"/>
+<text x="876" y="190" text-anchor="middle" fill="#006e70">+8,3</text>
+<text x="26" y="233" font-weight="bold">Wasps</text>
+<path d="M556.442 228 H683.793" stroke="#b1bfcb" stroke-width="3"/>
+<circle cx="556.442" cy="228" r="8" fill="#955111"/>
+<text x="789" y="233" text-anchor="middle" fill="#955111">+2,5</text>
+<circle cx="683.793" cy="228" r="5" fill="#006e70"/>
+<text x="876" y="233" text-anchor="middle" fill="#006e70">+8,0</text>
+<text x="26" y="276" font-weight="bold">Leicester</text>
+<path d="M600.97 271 H577.165" stroke="#b1bfcb" stroke-width="3"/>
+<circle cx="600.97" cy="271" r="8" fill="#955111"/>
+<text x="789" y="276" text-anchor="middle" fill="#955111">+4,4</text>
+<circle cx="577.165" cy="271" r="5" fill="#006e70"/>
+<text x="876" y="276" text-anchor="middle" fill="#006e70">+3,4</text>
+<text x="26" y="319" font-weight="bold">Bath</text>
+<path d="M607.41 314 H541.722" stroke="#b1bfcb" stroke-width="3"/>
+<circle cx="607.41" cy="314" r="8" fill="#955111"/>
+<text x="789" y="319" text-anchor="middle" fill="#955111">+4,7</text>
+<circle cx="541.722" cy="314" r="5" fill="#006e70"/>
+<text x="876" y="319" text-anchor="middle" fill="#006e70">+1,8</text>
+<text x="26" y="362" font-weight="bold">Sale</text>
+<path d="M596.324 357 H508.74" stroke="#b1bfcb" stroke-width="3"/>
+<circle cx="596.324" cy="357" r="8" fill="#955111"/>
+<text x="789" y="362" text-anchor="middle" fill="#955111">+4,2</text>
+<circle cx="508.74" cy="357" r="5" fill="#006e70"/>
+<text x="876" y="362" text-anchor="middle" fill="#006e70">+0,4</text>
+<text x="26" y="405" font-weight="bold">Harlequins</text>
+<path d="M527.37 400 H484.245" stroke="#b1bfcb" stroke-width="3"/>
+<circle cx="527.37" cy="400" r="8" fill="#955111"/>
+<text x="789" y="405" text-anchor="middle" fill="#955111">+1,2</text>
+<circle cx="484.245" cy="400" r="5" fill="#006e70"/>
+<text x="876" y="405" text-anchor="middle" fill="#006e70">-0,7</text>
+<text x="26" y="448" font-weight="bold">Northampton</text>
+<path d="M406.942 443 H409.978" stroke="#b1bfcb" stroke-width="3"/>
+<circle cx="406.942" cy="443" r="8" fill="#955111"/>
+<text x="789" y="448" text-anchor="middle" fill="#955111">-4,0</text>
+<circle cx="409.978" cy="443" r="5" fill="#006e70"/>
+<text x="876" y="448" text-anchor="middle" fill="#006e70">-3,9</text>
+<text x="26" y="491" font-weight="bold">Exeter</text>
+<path d="M392.153 486 H403.354" stroke="#b1bfcb" stroke-width="3"/>
+<circle cx="392.153" cy="486" r="8" fill="#955111"/>
+<text x="789" y="491" text-anchor="middle" fill="#955111">-4,7</text>
+<circle cx="403.354" cy="486" r="5" fill="#006e70"/>
+<text x="876" y="491" text-anchor="middle" fill="#006e70">-4,2</text>
+<text x="26" y="534" font-weight="bold">Worcester</text>
+<path d="M416.096 529 H357.86" stroke="#b1bfcb" stroke-width="3"/>
+<circle cx="416.096" cy="529" r="8" fill="#955111"/>
+<text x="789" y="534" text-anchor="middle" fill="#955111">-3,6</text>
+<circle cx="357.86" cy="529" r="5" fill="#006e70"/>
+<text x="876" y="534" text-anchor="middle" fill="#006e70">-6,2</text>
+<text x="26" y="577" font-weight="bold">Newcastle</text>
+<path d="M316.115 572 H221.332" stroke="#b1bfcb" stroke-width="3"/>
+<circle cx="316.115" cy="572" r="8" fill="#955111"/>
+<text x="789" y="577" text-anchor="middle" fill="#955111">-8,0</text>
+<circle cx="221.332" cy="572" r="5" fill="#006e70"/>
+<text x="876" y="577" text-anchor="middle" fill="#006e70">-12,1</text>
+<text x="26" y="635" font-size="15">Zéro = fréquence prévue par le contexte. Un écart positif indique davantage de portés par les avants.</text>
+</g></svg>

@@ -9,10 +9,11 @@ const matchs = [];
 for (let i = 0; i < n; i++) {
   const graine = debut + i;
   const moteur = new MatchEngine(graine, 4800, configGOAP());
+  const touches = process.env.TRACER_TOUCHES === "1" ? require("./origines-touches").observer(moteur) : undefined;
   moteur.jouerJusquAuSifflet(0.1);
   const {score, stats, tempsJeuEffectif} = moteur.getState();
   matchs.push(stats);
-  console.log(JSON.stringify({graine, score, stats, tempsJeuEffectif}));
+  console.log(JSON.stringify({graine, score, stats, tempsJeuEffectif, touches}));
 }
 const {reperes, distribution} = require('./reperes');
 for (const [cle, reel] of Object.entries(reperes)) {

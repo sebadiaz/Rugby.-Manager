@@ -345,7 +345,7 @@ function receveurPrefere(b, s, profile, playbook) {
 // par la projection : leurs scores ne sont pas sur la même échelle (mètres attendus). Activé par l'option d'agent
 // `projection: true` ; désactivé par défaut (le match ne change pas sans elle).
 const { evaluerOptionsPorteur } = require('./projection.js');
-function lirePorteurParProjection(b, s, profile, playbook) {
+function lirePorteurParProjection(b, s, profile, playbook, sortie) {
   if (s.phase !== 'PORTE' || !s.aLeBallon || !s.available || !s.onside || s.ball.age > 0.35) return null;
   const ancienne = lirePorteur(b, s, profile, playbook);
   if (ancienne && ancienne.chistera) return ancienne; // la chistera reste lue par l'ancienne lecture tant qu'elle n'est pas projetée
@@ -380,19 +380,25 @@ function lirePorteurParProjection(b, s, profile, playbook) {
   const traits = lireTraits(me.car);
   const garde = decalage(traits.egoisme, K_EGOISME) - decalage(traits.altruisme, K_ALTRUISME);
   for (const o of options) if (o.action === 'RUN') o.valeur += garde;
+  // Ne modifier que les options déjà projetées. Le drop reste lié au score.
+  if (sortie) for (const o of options) {
+    if (o.kick === 'DROP') continue;
+    o.bonusRuck = sortie.bonus[o.action] ?? 0;
+    o.valeur += o.bonusRuck;
+  }
   options.sort((p, q) => q.valeur - p.valeur);
   const choix = options[0];
   if (!choix) return null;
   if (choix.action === 'PASS') {
     const rec = partenaires.find((p) => p.id === choix.vers);
-    return rec ? { action: 'PASS', vers: rec.numero, options, age: s.ball.age, score: choix.valeur, projection: true } : null;
+    return rec ? { action: 'PASS', vers: rec.numero, options, age: s.ball.age, score: choix.valeur, projection: true, ...(sortie ? {sortie} : {}) } : null;
   }
   if (choix.action === 'KICK') {
-    return { action: 'KICK', kick: choix.kick, cibleX: choix.cibleX, cibleY: choix.cibleY, options, age: s.ball.age, score: choix.valeur, projection: true };
+    return { action: 'KICK', kick: choix.kick, cibleX: choix.cibleX, cibleY: choix.cibleY, options, age: s.ball.age, score: choix.valeur, projection: true, ...(sortie ? {sortie} : {}) };
   }
   // Direction de course -> demande latérale au moteur (le moteur avance à 6 m/s de composante avant ; bornée à ±3).
   const decal = clamp(6 * Math.tan((choix.angle * Math.PI) / 180), -3, 3);
-  return { action: 'RUN', decalage: decal, options, age: s.ball.age, score: choix.valeur, projection: true };
+  return { action: 'RUN', decalage: decal, options, age: s.ball.age, score: choix.valeur, projection: true, ...(sortie ? {sortie} : {}) };
 }
 
 module.exports = { projeter, lirePorteurParProjection, lirePorteur, lirePetitPied, lireDrop, receveurPrefere, optionsDePasse, surnombreCote, lirePassePied, lireChistera, intercepter, rendezVous, vitesseDe, horizonDe, visibleJouable, espaceDevant, lireCouverture };

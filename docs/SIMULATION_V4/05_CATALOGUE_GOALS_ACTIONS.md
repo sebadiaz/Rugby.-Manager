@@ -33,6 +33,7 @@ Les libellés suivants doivent être centralisés dans `engine/ai/facts.js` ; **
 | `SCRUM_BALL_IN` | bool | phase | capteur ballon mêlée |
 | `MAUL_BIND_LEGAL` | bool | phase | graphe de liaisons |
 | `KICK_CHASE_ONSIDE` | bool | individuel | loi 10 et remise en jeu |
+| `SELF_WIDE` | bool | résultat | A15, largeur tenue par cet agent à 1 m de sa cible, sans effet sur le marquage du 10 |
 | `RECEIVER_OPEN` | bool | individuel | menace et couloir passe |
 | `DISTRIBUTED` | bool | résultat | passe réellement reçue |
 | `POSSESSION_SECURED` | bool | équipe | moteur de conservation |
@@ -128,7 +129,7 @@ La colonne "effet prédit" n'est jamais une autorisation d'écrire directement l
 | A12 | `FIX_DEFENDER` | porteur ou leurre, défenseur proche | adversaire fixé | direction/engagement observés |
 | A13 | `RUN_SUPPORT_INSIDE` | disponible, ligne soutien légale | soutien intérieur | position au temps de contact |
 | A14 | `RUN_SUPPORT_OUTSIDE` | idem, côté ouvert accessible | soutien extérieur | position au temps de passe |
-| A15 | `HOLD_WIDTH` | disponible, couloir libre, rôle | largeur préservée | bande latérale tenue |
+| A15 | `HOLD_WIDTH` | disponible, couloir libre, rôle | `SELF_WIDE` | bande latérale tenue |
 | A16 | `FOLD_TO_GAP` | défense disponible, trou estimé | premier trou fermé | couverture mesurée |
 | A17 | `SLIDE_TO_ROLE` | ligne défensive déjà rétablie | créneau retrouvé | aucune ouverture critique créée |
 | A18 | `TRACK_RECEIVER` | receveur menace, onside | pression | distance / angle légal |

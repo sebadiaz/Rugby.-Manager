@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 530" font-family="sans-serif" fill="#163340">
+<title>Poids des neuf indicateurs sur le premier facteur par saison</title>
+<rect width="940" height="530" rx="14" fill="#f3f8fa"/>
+<text x="24" y="36" text-anchor="start" font-size="23" font-weight="700">Le poids du pick and go change fortement entre les deux saisons</text>
+<circle cx="32" cy="65" r="6" fill="#007675" stroke="white" stroke-width="1.5"/>
+<text x="47" y="71" text-anchor="start" font-size="16" font-weight="600">2017–2018</text>
+<circle cx="240" cy="65" r="6" fill="#b64a20" stroke="white" stroke-width="1.5"/>
+<text x="255" y="71" text-anchor="start" font-size="16" font-weight="600">2018–2019</text>
+<path d="M324.0 112V473" stroke="#d3e2e7"/>
+<text x="324.0" y="102" text-anchor="middle" font-size="14" font-weight="500">-0,4</text>
+<path d="M392.0 112V473" stroke="#d3e2e7"/>
+<text x="392.0" y="102" text-anchor="middle" font-size="14" font-weight="500">-0,2</text>
+<path d="M460.0 112V473" stroke="#738a94"/>
+<text x="460.0" y="102" text-anchor="middle" font-size="14" font-weight="500">0,0</text>
+<path d="M528.0 112V473" stroke="#d3e2e7"/>
+<text x="528.0" y="102" text-anchor="middle" font-size="14" font-weight="500">0,2</text>
+<path d="M596.0 112V473" stroke="#d3e2e7"/>
+<text x="596.0" y="102" text-anchor="middle" font-size="14" font-weight="500">0,4</text>
+<path d="M664.0 112V473" stroke="#d3e2e7"/>
+<text x="664.0" y="102" text-anchor="middle" font-size="14" font-weight="500">0,6</text>
+<path d="M732.0 112V473" stroke="#d3e2e7"/>
+<text x="732.0" y="102" text-anchor="middle" font-size="14" font-weight="500">0,8</text>
+<path d="M800.0 112V473" stroke="#d3e2e7"/>
+<text x="800.0" y="102" text-anchor="middle" font-size="14" font-weight="500">1,0</text>
+<text x="24" y="138" text-anchor="start" font-size="16" font-weight="400">Pick and go</text>
+<path d="M574.26 130L779.32 136" stroke="#96a9b0" stroke-width="3"/>
+<circle cx="574.26" cy="130" r="6" fill="#007675" stroke="white" stroke-width="1.5"/>
+<circle cx="779.32" cy="136" r="6" fill="#b64a20" stroke="white" stroke-width="1.5"/>
+<text x="24" y="178" text-anchor="start" font-size="16" font-weight="400">Passe après contact</text>
+<path d="M587.12 170L534.62 176" stroke="#96a9b0" stroke-width="3"/>
+<circle cx="587.12" cy="170" r="6" fill="#007675" stroke="white" stroke-width="1.5"/>
+<circle cx="534.62" cy="176" r="6" fill="#b64a20" stroke="white" stroke-width="1.5"/>
+<text x="24" y="218" text-anchor="start" font-size="16" font-weight="400">Plaquage de couverture</text>
+<path d="M427.89 210L487.8 216" stroke="#96a9b0" stroke-width="3"/>
+<circle cx="427.89" cy="210" r="6" fill="#007675" stroke="white" stroke-width="1.5"/>
+<circle cx="487.8" cy="216" r="6" fill="#b64a20" stroke="white" stroke-width="1.5"/>
+<text x="24" y="258" text-anchor="start" font-size="16" font-weight="400">Passe incomplète</text>
+<path d="M542.3 250L467.25 256" stroke="#96a9b0" stroke-width="3"/>
+<circle cx="542.3" cy="250" r="6" fill="#007675" stroke="white" stroke-width="1.5"/>
+<circle cx="467.25" cy="256" r="6" fill="#b64a20" stroke="white" stroke-width="1.5"/>
+<text x="24" y="298" text-anchor="start" font-size="16" font-weight="400">Plaquage dominant</text>
+<path d="M421.38 290L462.72 296" stroke="#96a9b0" stroke-width="3"/>
+<circle cx="421.38" cy="290" r="6" fill="#007675" stroke="white" stroke-width="1.5"/>
+<circle cx="462.72" cy="296" r="6" fill="#b64a20" stroke="white" stroke-width="1.5"/>
+<text x="24" y="338" text-anchor="start" font-size="16" font-weight="400">Aide au plaquage</text>
+<path d="M552.93 330L430.55 336" stroke="#96a9b0" stroke-width="3"/>
+<circle cx="552.93" cy="330" r="6" fill="#007675" stroke="white" stroke-width="1.5"/>
+<circle cx="430.55" cy="336" r="6" fill="#b64a20" stroke="white" stroke-width="1.5"/>
+<text x="24" y="378" text-anchor="start" font-size="16" font-weight="400">Course de soutien</text>
+<path d="M372.56 370L415.82 376" stroke="#96a9b0" stroke-width="3"/>
+<circle cx="372.56" cy="370" r="6" fill="#007675" stroke="white" stroke-width="1.5"/>
+<circle cx="415.82" cy="376" r="6" fill="#b64a20" stroke="white" stroke-width="1.5"/>
+<text x="24" y="418" text-anchor="start" font-size="16" font-weight="400">Erreur en course</text>
+<path d="M353.41 410L410.61 416" stroke="#96a9b0" stroke-width="3"/>
+<circle cx="353.41" cy="410" r="6" fill="#007675" stroke="white" stroke-width="1.5"/>
+<circle cx="410.61" cy="416" r="6" fill="#b64a20" stroke="white" stroke-width="1.5"/>
+<text x="24" y="458" text-anchor="start" font-size="16" font-weight="400">Ligne d’avantage dépassée</text>
+<path d="M400.98 450L393.81 456" stroke="#96a9b0" stroke-width="3"/>
+<circle cx="400.98" cy="450" r="6" fill="#007675" stroke="white" stroke-width="1.5"/>
+<circle cx="393.81" cy="456" r="6" fill="#b64a20" stroke="white" stroke-width="1.5"/>
+<text x="24" y="507" text-anchor="start" font-size="15" font-weight="400">Charges factorielles, signes alignés entre saisons. Minimum de 20 occasions par indicateur.</text>
+</svg>

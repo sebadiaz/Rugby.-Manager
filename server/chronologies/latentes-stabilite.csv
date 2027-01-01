@@ -1,0 +1,10 @@
+indicateur_2017;indicateur_2018;joueurs;rho_spearman
+gain_ligne;gain_ligne;229;0.3872
+gain_ligne;offload;229;0.1233
+gain_ligne;soutien;229;0.0056
+offload;gain_ligne;229;-0.1466
+offload;offload;229;0.4011
+offload;soutien;229;-0.1266
+soutien;gain_ligne;229;0.1194
+soutien;offload;229;-0.0938
+soutien;soutien;229;0.2238

@@ -143,3 +143,219 @@ Le mode types conserve le premier exemple de chaque libellé dans l’ordre du f
 Le comparateur suit, par agent des deux camps, la liste ordonnée des choix de porteur et annonces, répétitions comprises. Le journal compare les couples équipe et type dans l’ordre. Les deux comparaisons ignorent le seul décalage temporel. Un changement de trajectoire ou de destinataire peut donc laisser le journal identique. Les compteurs de passes et pieds sont cumulés sur les fenêtres, sans extrapolation à 80 minutes.
 
 La colonne erreurs relève les erreurs de décision, effectifs invalides ou positions non finies. Les événements NO_PLAN et ACTION_FAILED sont des indices à analyser en contexte. Un événement peut être légitime si la cible disparaît. Ces cas ont été sélectionnés pour leur diversité et partagent une seule graine. Aucune fréquence ne sert de probabilité de décision.
+
+## Suivre une offre de passe
+
+[Ouvrir la scène du 10 dans le laboratoire](../situations/index.html?scene=118053-14687004&joueur=A10&graine=7). Observer à partir de 44,8 s. Le cercle identifie le joueur suivi. Le segment en pointillés rejoint la cible demandée au dernier pas. Le moteur peut limiter le déplacement. Une cible reste une intention, sans garantie de réception. Le curseur restitue la cible enregistrée à cet instant.
+
+Le placement individuel du joueur qui se propose à la passe fournit déjà sa cible. Une seconde planification tentait de tenir la largeur sans ordonnée, puis écartait cette action trois secondes. En plein jeu, l’agent suit maintenant directement son choix de placement. Pendant un ruck, les déplacements propres à la phase restent prioritaires. Une première expérience appliquant la cible de plein jeu dès le ruck a été abandonnée après quatre matchs (graines 1, 3, 4 et 5, moyennes de 176,5 passes réussies et 49 touches).
+
+[Comparaison sur les 35 références](../../server/chronologies/offre-passe-35.csv) de la graine 7 en durée automatique. Les colonnes avant et après additionnent les événements NO_PLAN de tous les agents et de tous les buts. La valeur initiale provient de la campagne précédente. Les autres compteurs décrivent la version corrigée. Le total passe de 8 509 à 4 235. Aucun NO_PLAN pour BE_PASS_OPTION, aucun DECISION_ERROR. Les autres buts peuvent rencontrer des impasses temporaires. Ce bilan n’établit pas à lui seul la qualité des placements.
+
+```sh
+node server/test-v4-offre-passe.js
+node server/build-ai-bundle.js --check
+node server/test-v4-ruck-release.js
+```
+
+### Contrôle après correction sur dix matchs complets
+
+[Relevés par graine](../../server/chronologies/offre-passe-10-matchs.csv), révision 2d0396a, graines 1 à 10, pas de 0,1 s. Les deux camps sont cumulés, sauf les scores. La référence avant changement figure dans « Mesure GOAP ».
+
+| Moyenne par match | Avant | Après |
+|---|---:|---:|
+| Points | 45 | 49,3 |
+| Essais | 5 | 6,3 |
+| Passes réussies | 264 | 241 |
+| Rucks | 215,8 | 198,2 |
+| Mêlées | 18,2 | 19,7 |
+| Touches | 38,4 | 41,2 |
+| Coups de pied | 41,3 | 42,8 |
+| Pénalités | 22,5 | 21,1 |
+
+**Verdict en attente.** Le défaut local du receveur est corrigé. Les volumes de passes et de touches se dégradent sur cet échantillon. La médiane de touches atteint 41 (25 dans la référence anglaise). Conserver le correctif en brouillon. Examiner les motifs de sortie, les choix du 9 et les appels entendus, puis répéter les comparaisons sur d’autres graines. Aucun quota ajouté.
+
+## Rejouer avant et après le pied
+
+Le sélecteur « Départ du rejeu » donne accès à 888 paires sur deux saisons, dont 507 coups de pied d’occupation, 375 box kicks, 5 pieds rasants et un petit pied. Dans chaque paire, on peut rejouer la décision du porteur puis sélectionner le lancer historique. Le camp A désigne le camp actif au départ, donc il change entre les deux scènes. Les deux simulations sont indépendantes. Le jeu ne force ni le coup de pied ni la sortie. Les temps proviennent du chronomètre du match.
+
+Exemple Gloucester – Exeter du 1er septembre 2017, première période. [Choix du 9 de Gloucester à 0′31](../situations/index.html?scene=118011-14394655&joueur=A9&graine=7) et [lancer d’Exeter à 0′46](../situations/index.html?scene=118011-14394658&joueur=A2&graine=7). Changer le départ conserve la paire et réinitialise le filtre de situation.
+
+Sur les 4 649 touches admissibles, le dernier geste retenu est un pied du camp lanceur dans 2 302 cas, un pied adverse dans 1 132 cas, un plaquage ou une perte dans 626 cas. Pour 589 autres cas, le contexte reste indéterminé. Ces proximités dans le flux ne prouvent pas la cause de la sortie. En particulier, un pied du camp lanceur ne suffit pas à identifier une pénaltouche.
+
+La recherche remonte au plus 31 lignes de la même période, ignore les codes 15, 17 et 26, et s’arrête au premier autre geste. Un pied de code 4 et résultat 193 doit précéder le lancer de 0 à 90 secondes. Parmi les 1 132 pieds adverses, 888 satisfont aussi les critères de position, numéro et catégorie du convertisseur. Les deux fichiers JS sont générés depuis le JSONL enrichi, dans un répertoire de sortie vide.
+
+```sh
+python3 server/chronologies/situations.py dossier_XML enrichi.jsonl --toutes
+mkdir saisons
+python3 server/chronologies/duos.py enrichi.jsonl saisons
+node server/test-rejeu-duos.js
+```
+
+## Décision du 9
+
+Le fait SELF_WIDE représente la largeur tenue par le joueur. RECEIVER_OPEN reste une perception du 10. Quand celui-ci est marqué à moins de 3 m, se décaler soi-même ne suffit plus à remplir la précondition de PASS_TO_10. Le 9 peut encore chercher un groupe d’avants ou un autre partenaire si les conditions le permettent. Sans cible de placement, aucun HOLD_WIDTH n’est lancé pour se proposer.
+
+Les deux incidents de la graine 7 sont couverts par `node server/test-rejeu-distribution.js`. Sur les mêmes 35 scènes que le relevé précédent, les refus sans cible passent de 4 à 0. Le total NO_PLAN passe de 4 235 à 4 237 (+1 sur 118011-14394650 et 118012-14401665). Aucun NO_PLAN sur BE_PASS_OPTION, aucune erreur de décision. Les nombres de passes et pieds du camp A et la longueur du journal sont identiques scène par scène.
+
+## Mesurer les sorties
+
+```sh
+TRACER_TOUCHES=1 node server/chronologies/comparer.js 10 1 > traces.jsonl
+node server/chronologies/bilan-touches.js < traces.jsonl
+```
+
+Le relevé sépare attribution, remise rapide, incrément du compteur lineouts et événement TOUCHE_LANCER. Les six dernières colonnes répartissent uniquement les incréments. Une sortie directe est détectée en vol, un rebond pendant la course au ballon au sol. Les 50:22 et plaquages en touche sont isolés grâce au journal. Le champ type de chaque trace conserve la nature du ballon en vol, y compris les ballons échappés. Le contrôle échoue si le total ne correspond pas au compteur des deux camps.
+
+## Profils individuels sur 242 matchs
+
+Dans le laboratoire, « Profils observés » relie une fiche à ses scènes. Le sélecteur « Une scène par joueur » donne accès à 616 joueurs. Le catalogue général, les paires et ces exemples représentent ensemble 2 625 points de départ distincts. Ces exemples privilégient les porteurs et les suites renseignées. Les statistiques sont calculées sur les 242 XML entiers, sans se limiter aux scènes choisies.
+
+Le regroupement par identifiant PLID puis PosID donne **682 joueurs et 1 395 fiches joueur–poste**. Les homonymes restent distincts et les changements de club sont conservés. Le numéro de maillot sert au placement. Le poste déclaré dans la feuille sert à la comparaison, même si le joueur change de rôle en cours de jeu. Les codes 16 à 23 sont présentés séparément. Cinq fiches contiennent des actions sans minutes positives, avec des taux par 80 minutes indisponibles.
+
+### Attribuer une décision
+
+Le code collectif du ruck ne désigne pas le 9. On part des rucks gagnés (23, résultat 401), puis on cherche le premier geste 1, 3 ou 4 en ordre du flux. Le camp, la période, le SetNum et la séquence doivent rester identiques. Seuls les codes 2 et 12 du même camp peuvent s’intercaler. On vérifie le PLID et le club du participant avant d’attribuer ce geste. Il peut s’agir d’un autre joueur que le demi de mêlée. Une course identifiée après ruck ne prouve pas un départ au ras.
+
+**41 797 gestes attribués** dont 41 794 avec une abscisse du ruck dans [0,100]. Les quatre bandes utilisent la coordonnée source. Les autres au poste sont tous les autres PLID au même PosID, pondérés par leurs occasions. L’abscisse n’est pas transformée en distance à sa propre ligne faute de validation de l’orientation de chaque rencontre.
+
+| Exemple à rejouer | Passes après ruck, x 23–50 | Pieds | Courses | Part au pied | Autres 9 au pied |
+|---|---:|---:|---:|---:|---:|
+| [Faf de Klerk](../situations/index.html?scene=118014-14423024&joueur=A9) | 326 | 118 | 14 | 25,8 % | 20,2 % |
+| [Nic White](../situations/index.html?scene=118011-14394694&joueur=A9) | 378 | 121 | 8 | 23,9 % | 20,2 % |
+| [Willi Heinz](../situations/index.html?scene=118011-14394852&joueur=A9) | 391 | 85 | 4 | 17,7 % | 20,6 % |
+| [Danny Care](../situations/index.html?scene=118015-14420495&joueur=A9) | 453 | 99 | 10 | 17,6 % | 20,6 % |
+
+Les liens montrent une scène du joueur, toutes zones confondues. Pour retrouver les chiffres du tableau, sélectionner 23-50 dans la fiche. Le taux de pieds après ruck inclut le premier geste de code 4. Le volume de pieds de jeu par 80 minutes et les types de pieds utilisent les qualifiants 185 et 186. Les plaquages (2) et manqués (12) peuvent se recouvrir. Ils restent séparés. Les taux décrivent l’utilisation du joueur dans son équipe, avec les adversaires et le contexte de ces saisons. Ils ne mesurent directement ni son agilité ni sa personnalité. La consultation seule ne modifie aucun agent. Le test de style optionnel est décrit plus bas.
+
+### Reconstruction
+
+Depuis la racine, écrire dans un répertoire vide et conserver les fichiers JS ensemble dans docs/situations pour le navigateur. Les anciens JSONL sans acteur restent lisibles. Régénérer le fichier pour accéder aux noms.
+
+```sh
+mkdir export
+python3 server/chronologies/profils.py dossier_XML export/profils.js export/zones.js
+python3 server/chronologies/situations.py dossier_XML export/catalogue.js
+python3 server/chronologies/situations.py dossier_XML export/complet.jsonl --toutes
+python3 server/chronologies/duos.py export/complet.jsonl export
+python3 server/chronologies/exemples.py export/complet.jsonl export/exemples.js
+python3 server/chronologies/test_profils.py
+node server/test-profils-reels.js
+```
+
+[Table des 1 395 fiches pour 682 joueurs](../../server/chronologies/profils-682.csv), encodage UTF-8 et séparateur point-virgule. Utiliser PLID et PosID ensemble pour la jointure. Les colonnes rp, rk et rc correspondent aux nombres de passes, pieds et courses après ruck. Le suffixe indique la bande d’abscisse, le champ sans suffixe couvre tout le terrain. Le champ matchs compte les apparitions avec minutes positives. Les valeurs sont des comptages. Pour recalculer la part au pied d’une zone, diviser rk par la somme rp + rk + rc de la même zone. Si la somme vaut zéro, laisser le taux vide.
+
+```sh
+node server/chronologies/export-profils.js > profils-682.csv
+```
+
+## Contrôle après séparation du passeur et du receveur
+
+[Dix rencontres complètes et origine des lancers](../../server/chronologies/touches-10-matchs.csv). Graines 1 à 10, pas de 0,1 s, configuration GOAP standard avec placement actif. La campagne a été lancée après séparation des faits, avant le changement de version du schéma et le retrait du plan symbolique pour le mode sans placement. Comparaison avec le moteur de main et la première correction du 10.
+
+| Moyenne par match | main | Correction du 10 | Avec correction du 9 |
+|---|---:|---:|---:|
+| Points | 45 | 49,3 | 49,4 |
+| Essais | 5 | 6,3 | 6,3 |
+| Passes réussies | 264 | 241 | 240,2 |
+| Rucks | 215,8 | 198,2 | 197,8 |
+| Mêlées | 18,2 | 19,7 | 19,8 |
+| Touches | 38,4 | 41,2 | 41,6 |
+| Coups de pied | 41,3 | 42,8 | 42,6 |
+| Pénalités | 22,5 | 21,1 | 21,5 |
+
+Score moyen 25,9 à 23,5. Les graines 3 et 4 changent de score depuis la correction du 10. La graine 3 présente sept cartons jaunes, à examiner. Sur 428 attributions, 416 lancers comptés et journalisés, six remises rapides et six attributions sans lancer ni remise rapide. Les 416 comprennent 148 pénaltouches, 56 plaquages en touche et 212 sorties sur pied de type TOUCHE (102 directes, 108 après rebond et deux 50:22). Les 212 sorties ne représentent pas tous les coups de pied tentés. Le relevé n’établit pas le taux de réussite des tentatives de touche.
+
+**Verdict à corriger.** Médiane simulée de 41 lancers, médiane réelle de 25. Vérifier la préférence pour la touche dans les choix au pied et le poids des pénaltouches selon zone, score et pression. Comparer les tentatives et leurs issues à définition égale, sur d’autres graines. Les fiches nominatives n’interviennent pas dans ces simulations.
+
+## Tester le style du demi de mêlée
+
+Le laboratoire propose 54 profils de n° 9 avec au moins une zone renseignée. Choisir « Style du 9 de A en sortie de ruck » relance la scène et la référence à graine identique. Un changement de variante désactive le style, pour isoler son effet. La fiche historique et le style testé restent indépendants. Aucun rapprochement automatique entre un joueur de club et une personne réelle.
+
+| Rejeu à graine 7 | Choix à 5,8 s sans profil | Choix avec profil | Première passe observée dans la simulation |
+|---|---|---|---|
+| [Exeter – Newcastle, Faf de Klerk](../situations/index.html?scene=118132-16144038&graine=7&demi=21626-9) | Passe au 2 | Course | Passe au 2 à 6 s contre 5,9 s en référence |
+| [London Irish – Saracens, Richard Wigglesworth](../situations/index.html?scene=118074-15001518&graine=7&demi=2691-9) | Course | Passe au 7 | Passe au 7 à 5,9 s, aucune passe dans les 7 premières secondes du témoin |
+| [Gloucester – Exeter, Faf de Klerk](../situations/index.html?scene=118011-14394650&graine=7&demi=21626-9) | Pied | Pied | Aucune avant 7 s dans les deux cas |
+
+Le profil influence une seule lecture par projection lorsque le 9 devient directement porteur à la sortie d’un ruck de son équipe. Le passage par un ballon en vol, une autre possession ou un autre porteur annule le contexte. Les coordonnées de la simulation sont orientées dans le sens de l’attaque. Une bande sans données reste neutre. Le 9 peut revoir sa décision dès la perception suivante. Une intention peut être refusée par le moteur.
+
+Pour chaque geste déjà possible, p est sa fréquence chez les autres 9 de la zone. Le profil dispose de n gestes dont c de ce type. La proportion lissée vaut (c + 100 p) / (n + 100). L’ajustement de valeur est trois fois le logarithme naturel du rapport entre cette proportion et p, borné en valeur absolue à 2 × min(1, n / 100) mètres. Quand p vaut zéro, aucun ajustement. Les paramètres 100, 3 et 2 sont des hypothèses de jeu. Aucun ajustement direct du drop, des qualités techniques, des partenaires ou de la défense. Les options restent celles de la projection. Le test vérifie leurs valeurs avant ajustement.
+
+Pour une simulation Node, passer à configGOAP un second argument de la forme
+`{agent:{profilsRuck:{A9:'21626-9',B9:'2691-9'},zonesRuck:sortiesRuck}}`.
+Les identifiants sont propres au match. Sans ce paramètre, les agents conservent leurs décisions habituelles. Le laboratoire active uniquement A9.
+
+### Vérification temporelle des tendances
+
+[Script de validation](../../server/chronologies/valider-styles.py). Estimation sur 130 rencontres 2017–2018, évaluation sur les 112 rencontres suivantes, saison 2018–2019. Pour chaque 9 et zone, la référence utilise les autres 9 de la première saison. Le modèle individuel ajoute les observations du joueur avec le lissage décrit plus haut. Trois issues sont comparées par score de Brier multiclasse, somme des écarts quadratiques sur passe, pied et course, moyennée par geste. Plus le score est bas, meilleure est la prévision. Les 2 433 gestes sans historique du joueur dans la zone sont exclus de ce comparatif.
+
+| Zone | Gestes évalués | Poste seul | Profil lissé |
+|---|---:|---:|---:|
+| 0–22 | 1 022 | 0,50313 | 0,49495 |
+| 23–50 | 3 618 | 0,35465 | 0,35107 |
+| 51–77 | 5 536 | 0,07179 | 0,07168 |
+| 78–100 | 3 487 | 0,08459 | 0,08459 |
+| Ensemble | 13 663 | 0,18223 | 0,18062 |
+
+Baisse relative de 0,88 %. Le signal est modeste et presque nul dans la dernière bande. Ces résultats portent sur les fréquences historiques. Ils ne valident ni l’échelle des bonus ni la qualité du match simulé. Le club, l’adversaire et les consignes restent confondus avec le style personnel. Les fiches du laboratoire regroupent les deux saisons. Pour contrôler le sens des abscisses, 1 386 des 1 500 pieds codés « dans ses 22 » du club recevant et 1 422 des 1 527 du visiteur ont x entre 0 et 22. L’accord est partiel.
+
+```sh
+python3 server/chronologies/valider-styles.py dossier_XML
+node server/test-style-ruck.js
+node server/test-interface-style.js
+node server/test-v4-projection.js
+node server/build-ai-bundle.js --check
+node server/chronologies/match-profil.js 7 21626-9
+```
+
+### Dix matchs avec le style de Faf de Klerk
+
+[Résultats et écarts par graine](../../server/chronologies/styles-10-matchs.csv). Seul A9 reçoit le profil 21626-9. Référence sans style dans touches-10-matchs.csv, mêmes graines 1 à 10. Les colonnes delta soustraient cette référence à la variante.
+
+| Moyenne par match | Sans profil | A9 avec profil |
+|---|---:|---:|
+| Score A | 25,9 | 32,1 |
+| Score B | 23,5 | 20,3 |
+| Essais | 6,3 | 6,4 |
+| Passes réussies | 240,2 | 228 |
+| Rucks | 197,8 | 189,5 |
+| Mêlées | 19,8 | 18,7 |
+| Touches | 41,6 | 39,4 |
+| Pieds | 42,6 | 42,7 |
+| Pénalités | 21,5 | 22,3 |
+
+354 lectures ajustées, 64 changements de famille de geste en retirant le bonus des mêmes options, aucune erreur de décision. Les graines 1, 7 et 9 donnent les mêmes résultats. Les scores divergent fortement aux graines 8 et 10. Les trajectoires peuvent diverger après une seule décision. Cet essai ne mesure pas un avantage propre au joueur. **Verdict à corriger.** Les passes reculent et les touches restent élevées. Le profil reste optionnel.
+
+```sh
+for i in 1 2 3 4 5 6 7 8 9 10
+do
+  node server/chronologies/match-profil.js "$i" 21626-9
+done > matchs.jsonl
+node server/chronologies/bilan-styles.js < matchs.jsonl
+```
+
+## Prévoir le choix du 9 par régression logistique multinomiale
+
+Dans le laboratoire, le tableau « Que choisira le 9 après le ruck ? » permet de déplacer le ruck, changer le chronomètre, le club et le demi. Cliquer sur « Reprendre le ruck affiché » copie le contexte de la scène. Les trois probabilités sont conditionnelles à un ruck gagné où le 9 joue le premier geste identifié. On ne prédit ni qui prendra la balle ni la réussite de la décision. Le nom de l’acteur historique sert à sélectionner le profil lorsqu’il est connu. Ce calcul est indépendant de la simulation GOAP.
+
+[Entraînement reproductible](../../server/chronologies/logistique.py) · [Mesures](../../server/chronologies/logistique-bilan.json) · [Coefficients](../situations/modele-ruck.js)
+
+Les 19 364 gestes de 2017–2018 servent à l’estimation. Les 16 096 de 2018–2019 servent au test. Le premier modèle utilise les variables mesurées avant le geste, dont l’abscisse, zone, segments linéaires continus pour la distance, proximité de la touche et son carré, chronomètre et période. Les modèles suivants ajoutent des indicatrices de club puis de joueur. Une catégorie inconnue n’ajoute aucun coefficient. La normalisation softmax donne les probabilités de passe, course et pied. La régularisation L2 utilise C = 0,25. Les 13 663 cas communs sont ceux où un historique du joueur existe dans la zone.
+
+| Modèle | Brier sur tout le test | Brier sur les cas communs |
+|---|---:|---:|
+| Proportions individuelles lissées par zone | — | 0,18062 |
+| Contexte | 0,17151 | 0,16839 |
+| Contexte et club | 0,17169 | 0,16852 |
+| Contexte, club et joueur | 0,17190 | 0,16878 |
+
+Un score bas indique une meilleure prévision. Sur les cas communs, le modèle de contexte réduit le Brier de 6,77 % par rapport aux proportions individuelles lissées. L’ajout de l’identité après le club donne un écart de +0,00021, avec intervalle à 95 % de −0,00077 à +0,00125 par rééchantillonnage de 2 000 lots de matchs de test entiers, modèles fixes. Le gain de prévision individuel reste incertain. Le placement défensif, les annonces et les partenaires disponibles manquent à ces données. Ces associations ne permettent pas d’inférer une cause ou un caractère.
+
+Environnement testé avec NumPy 2.3.5 et scikit-learn 1.8.0. Produire le fichier des coefficients sous un nouveau nom, puis comparer les prévisions Python et JavaScript après actualisation des deux fichiers générés.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python3 server/chronologies/logistique.py dossier_XML modele-ruck.js > logistique-bilan.json
+node server/test-logistique.js
+node server/test-interface-style.js
+```

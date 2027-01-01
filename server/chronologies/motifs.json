@@ -1,0 +1,2152 @@
+{
+  "chaines": [
+    2146,
+    1806
+  ],
+  "longueurs": {
+    "3": {
+      "train": 7637,
+      "test": 5940,
+      "frequents": [
+        [
+          "111",
+          1351,
+          1205
+        ],
+        [
+          "121",
+          900,
+          691
+        ],
+        [
+          "211",
+          709,
+          530
+        ]
+      ]
+    },
+    "4": {
+      "train": 5491,
+      "test": 4134,
+      "frequents": [
+        [
+          "1111",
+          580,
+          546
+        ],
+        [
+          "1211",
+          338,
+          256
+        ],
+        [
+          "1121",
+          328,
+          275
+        ]
+      ]
+    },
+    "5": {
+      "train": 3984,
+      "test": 2930,
+      "frequents": [
+        [
+          "11111",
+          268,
+          266
+        ],
+        [
+          "11211",
+          148,
+          119
+        ],
+        [
+          "12111",
+          132,
+          97
+        ]
+      ]
+    },
+    "6": {
+      "train": 2907,
+      "test": 2085,
+      "frequents": [
+        [
+          "111111",
+          131,
+          137
+        ],
+        [
+          "112111",
+          65,
+          50
+        ],
+        [
+          "000000",
+          58,
+          51
+        ]
+      ]
+    },
+    "7": {
+      "train": 2117,
+      "test": 1495,
+      "frequents": [
+        [
+          "1111111",
+          65,
+          75
+        ],
+        [
+          "0000000",
+          34,
+          29
+        ],
+        [
+          "1112111",
+          27,
+          23
+        ]
+      ]
+    },
+    "8": {
+      "train": 1546,
+      "test": 1080,
+      "frequents": [
+        [
+          "11111111",
+          36,
+          40
+        ],
+        [
+          "00000000",
+          21,
+          16
+        ],
+        [
+          "11112111",
+          12,
+          12
+        ]
+      ]
+    },
+    "9": {
+      "train": 1130,
+      "test": 765,
+      "frequents": [
+        [
+          "111111111",
+          22,
+          25
+        ],
+        [
+          "000000000",
+          14,
+          8
+        ],
+        [
+          "112111111",
+          7,
+          3
+        ]
+      ]
+    },
+    "10": {
+      "train": 826,
+      "test": 543,
+      "frequents": [
+        [
+          "1111111111",
+          14,
+          14
+        ],
+        [
+          "0000000000",
+          8,
+          2
+        ],
+        [
+          "2111111111",
+          5,
+          1
+        ]
+      ]
+    }
+  },
+  "motifs": {
+    "111": {
+      "train": 1351,
+      "test": 1205,
+      "matchs": 110,
+      "clubs": 12,
+      "chaines": 616,
+      "attendu_train": 1388.1361361361362,
+      "attendu_test": 1236.8458169163384,
+      "p": 0.94942,
+      "p_corrige": 1.0
+    },
+    "121": {
+      "train": 900,
+      "test": 691,
+      "matchs": 111,
+      "clubs": 12,
+      "chaines": 551,
+      "attendu_train": 752.3963963963964,
+      "attendu_test": 591.005220104402,
+      "p": 2e-05,
+      "p_corrige": 0.0034800000000000005,
+      "attendu_zone": 586.2018600930046,
+      "p_zone_corrige": 0.0087
+    },
+    "211": {
+      "train": 709,
+      "test": 530,
+      "matchs": 110,
+      "clubs": 12,
+      "chaines": 469,
+      "attendu_train": 753.7517517517517,
+      "attendu_test": 591.1653633072661,
+      "p": 0.99998,
+      "p_corrige": 1.0
+    },
+    "112": {
+      "train": 704,
+      "test": 594,
+      "matchs": 109,
+      "clubs": 12,
+      "chaines": 524,
+      "attendu_train": 753.8278278278278,
+      "attendu_test": 590.9607192143843,
+      "p": 0.43784,
+      "p_corrige": 1.0
+    },
+    "212": {
+      "train": 607,
+      "test": 444,
+      "matchs": 110,
+      "clubs": 12,
+      "chaines": 372,
+      "attendu_train": 509.4224224224224,
+      "attendu_test": 383.320086401728,
+      "p": 0.00018,
+      "p_corrige": 0.03132,
+      "attendu_zone": 382.90799539977,
+      "p_zone_corrige": 0.0261
+    },
+    "221": {
+      "train": 560,
+      "test": 400,
+      "matchs": 105,
+      "clubs": 12,
+      "chaines": 369,
+      "attendu_train": 512.3373373373373,
+      "attendu_test": 383.31128622572453,
+      "p": 0.12484,
+      "p_corrige": 1.0
+    },
+    "122": {
+      "train": 525,
+      "test": 394,
+      "matchs": 105,
+      "clubs": 12,
+      "chaines": 361,
+      "attendu_train": 512.03003003003,
+      "attendu_test": 383.4140282805656,
+      "p": 0.23372,
+      "p_corrige": 1.0
+    },
+    "222": {
+      "train": 356,
+      "test": 264,
+      "matchs": 86,
+      "clubs": 12,
+      "chaines": 192,
+      "attendu_train": 385.72572572572574,
+      "attendu_test": 272.9034780695614,
+      "p": 0.78362,
+      "p_corrige": 1.0
+    },
+    "000": {
+      "train": 286,
+      "test": 276,
+      "matchs": 65,
+      "clubs": 12,
+      "chaines": 114,
+      "attendu_train": 200.7027027027027,
+      "attendu_test": 188.3752675053501,
+      "p": 2e-05,
+      "p_corrige": 0.0034800000000000005,
+      "attendu_zone": 200.16475823791188,
+      "p_zone_corrige": 0.0087
+    },
+    "110": {
+      "train": 225,
+      "test": 165,
+      "matchs": 74,
+      "clubs": 12,
+      "chaines": 154,
+      "attendu_train": 227.17617617617617,
+      "attendu_test": 161.69493389867796,
+      "p": 0.38102,
+      "p_corrige": 1.0
+    },
+    "011": {
+      "train": 181,
+      "test": 148,
+      "matchs": 72,
+      "clubs": 12,
+      "chaines": 140,
+      "attendu_train": 227.15715715715714,
+      "attendu_test": 161.64715294305887,
+      "p": 0.93662,
+      "p_corrige": 1.0
+    },
+    "101": {
+      "train": 178,
+      "test": 96,
+      "matchs": 60,
+      "clubs": 12,
+      "chaines": 92,
+      "attendu_train": 226.54054054054055,
+      "attendu_test": 161.6807536150723,
+      "p": 1.0,
+      "p_corrige": 1.0
+    },
+    "100": {
+      "train": 149,
+      "test": 121,
+      "matchs": 68,
+      "clubs": 12,
+      "chaines": 110,
+      "attendu_train": 112.48448448448448,
+      "attendu_test": 96.51561031220625,
+      "p": 0.00038,
+      "p_corrige": 0.06612
+    },
+    "210": {
+      "train": 103,
+      "test": 52,
+      "matchs": 40,
+      "clubs": 11,
+      "chaines": 50,
+      "attendu_train": 99.38038038038039,
+      "attendu_test": 63.923638472769454,
+      "p": 0.96086,
+      "p_corrige": 1.0
+    },
+    "120": {
+      "train": 102,
+      "test": 80,
+      "matchs": 53,
+      "clubs": 12,
+      "chaines": 76,
+      "attendu_train": 99.44444444444444,
+      "attendu_test": 63.892037840756814,
+      "p": 0.01706,
+      "p_corrige": 1.0
+    },
+    "201": {
+      "train": 97,
+      "test": 66,
+      "matchs": 54,
+      "clubs": 12,
+      "chaines": 65,
+      "attendu_train": 99.45945945945945,
+      "attendu_test": 63.92107842156843,
+      "p": 0.40848,
+      "p_corrige": 1.0
+    },
+    "012": {
+      "train": 96,
+      "test": 52,
+      "matchs": 39,
+      "clubs": 12,
+      "chaines": 50,
+      "attendu_train": 99.05105105105105,
+      "attendu_test": 63.97251945038901,
+      "p": 0.96044,
+      "p_corrige": 1.0
+    },
+    "021": {
+      "train": 89,
+      "test": 60,
+      "matchs": 44,
+      "clubs": 12,
+      "chaines": 59,
+      "attendu_train": 99.1921921921922,
+      "attendu_test": 64.0322406448129,
+      "p": 0.73144,
+      "p_corrige": 1.0
+    },
+    "001": {
+      "train": 85,
+      "test": 77,
+      "matchs": 51,
+      "clubs": 12,
+      "chaines": 72,
+      "attendu_train": 112.44544544544544,
+      "attendu_test": 96.53065061301226,
+      "p": 0.99878,
+      "p_corrige": 1.0
+    },
+    "102": {
+      "train": 70,
+      "test": 41,
+      "matchs": 33,
+      "clubs": 11,
+      "chaines": 40,
+      "attendu_train": 99.82882882882883,
+      "attendu_test": 63.99439988799776,
+      "p": 0.99976,
+      "p_corrige": 1.0
+    },
+    "010": {
+      "train": 67,
+      "test": 40,
+      "matchs": 26,
+      "clubs": 11,
+      "chaines": 36,
+      "attendu_train": 112.41941941941941,
+      "attendu_test": 96.60217204344087,
+      "p": 1.0,
+      "p_corrige": 1.0
+    },
+    "220": {
+      "train": 54,
+      "test": 42,
+      "matchs": 37,
+      "clubs": 12,
+      "chaines": 41,
+      "attendu_train": 55.25525525525526,
+      "attendu_test": 38.26662533250665,
+      "p": 0.264,
+      "p_corrige": 1.0
+    },
+    "202": {
+      "train": 39,
+      "test": 39,
+      "matchs": 33,
+      "clubs": 12,
+      "chaines": 37,
+      "attendu_train": 55.251251251251254,
+      "attendu_test": 38.25328506570131,
+      "p": 0.47276,
+      "p_corrige": 1.0
+    },
+    "200": {
+      "train": 30,
+      "test": 17,
+      "matchs": 14,
+      "clubs": 11,
+      "chaines": 17,
+      "attendu_train": 29.425425425425427,
+      "attendu_test": 15.166403328066561,
+      "p": 0.3369,
+      "p_corrige": 1.0
+    },
+    "022": {
+      "train": 27,
+      "test": 29,
+      "matchs": 28,
+      "clubs": 12,
+      "chaines": 29,
+      "attendu_train": 55.61661661661662,
+      "attendu_test": 38.24834496689934,
+      "p": 0.97012,
+      "p_corrige": 1.0
+    },
+    "002": {
+      "train": 27,
+      "test": 10,
+      "matchs": 10,
+      "clubs": 8,
+      "chaines": 10,
+      "attendu_train": 29.28228228228228,
+      "attendu_test": 15.1805036100722,
+      "p": 0.95946,
+      "p_corrige": 1.0
+    },
+    "020": {
+      "train": 20,
+      "test": 7,
+      "matchs": 6,
+      "clubs": 7,
+      "chaines": 7,
+      "attendu_train": 29.25925925925926,
+      "attendu_test": 15.176383527670554,
+      "p": 0.9969,
+      "p_corrige": 1.0
+    },
+    "1111": {
+      "train": 580,
+      "test": 546,
+      "matchs": 100,
+      "clubs": 12,
+      "chaines": 269,
+      "attendu_train": 594.6206206206206,
+      "attendu_test": 563.2367847356948,
+      "p": 0.86054,
+      "p_corrige": 1.0
+    },
+    "1211": {
+      "train": 338,
+      "test": 256,
+      "matchs": 96,
+      "clubs": 12,
+      "chaines": 228,
+      "attendu_train": 292.51851851851853,
+      "attendu_test": 238.0734614692294,
+      "p": 0.0774,
+      "p_corrige": 1.0
+    },
+    "1121": {
+      "train": 328,
+      "test": 275,
+      "matchs": 97,
+      "clubs": 12,
+      "chaines": 252,
+      "attendu_train": 292.55155155155154,
+      "attendu_test": 237.95067901358027,
+      "p": 0.00158,
+      "p_corrige": 0.27492
+    },
+    "2111": {
+      "train": 283,
+      "test": 188,
+      "matchs": 90,
+      "clubs": 12,
+      "chaines": 177,
+      "attendu_train": 293.2842842842843,
+      "attendu_test": 238.01206024120484,
+      "p": 1.0,
+      "p_corrige": 1.0
+    },
+    "1112": {
+      "train": 265,
+      "test": 237,
+      "matchs": 96,
+      "clubs": 12,
+      "chaines": 225,
+      "attendu_train": 293.4114114114114,
+      "attendu_test": 237.87267745354907,
+      "p": 0.54562,
+      "p_corrige": 1.0
+    },
+    "1212": {
+      "train": 258,
+      "test": 176,
+      "matchs": 80,
+      "clubs": 12,
+      "chaines": 146,
+      "attendu_train": 197.8068068068068,
+      "attendu_test": 138.71121422428448,
+      "p": 0.00082,
+      "p_corrige": 0.14268
+    },
+    "1221": {
+      "train": 255,
+      "test": 154,
+      "matchs": 81,
+      "clubs": 12,
+      "chaines": 145,
+      "attendu_train": 199.54254254254255,
+      "attendu_test": 138.72501450029,
+      "p": 0.08088,
+      "p_corrige": 1.0
+    },
+    "2121": {
+      "train": 228,
+      "test": 166,
+      "matchs": 81,
+      "clubs": 12,
+      "chaines": 141,
+      "attendu_train": 198.03003003003002,
+      "attendu_test": 138.72483449668994,
+      "p": 0.00998,
+      "p_corrige": 1.0
+    },
+    "2122": {
+      "train": 205,
+      "test": 108,
+      "matchs": 68,
+      "clubs": 12,
+      "chaines": 103,
+      "attendu_train": 142.04804804804806,
+      "attendu_test": 100.2180243604872,
+      "p": 0.18914,
+      "p_corrige": 1.0
+    },
+    "2112": {
+      "train": 185,
+      "test": 138,
+      "matchs": 73,
+      "clubs": 12,
+      "chaines": 132,
+      "attendu_train": 198.41741741741743,
+      "attendu_test": 138.75611512230245,
+      "p": 0.54368,
+      "p_corrige": 1.0
+    },
+    "2212": {
+      "train": 179,
+      "test": 134,
+      "matchs": 68,
+      "clubs": 12,
+      "chaines": 122,
+      "attendu_train": 142.46846846846847,
+      "attendu_test": 100.12982259645193,
+      "p": 4e-05,
+      "p_corrige": 0.006960000000000001,
+      "attendu_zone": 101.17145857292864,
+      "p_zone_corrige": 0.0348
+    },
+    "2211": {
+      "train": 175,
+      "test": 114,
+      "matchs": 73,
+      "clubs": 12,
+      "chaines": 114,
+      "attendu_train": 199.75075075075074,
+      "attendu_test": 138.65339306786134,
+      "p": 0.99438,
+      "p_corrige": 1.0
+    },
+    "0000": {
+      "train": 167,
+      "test": 153,
+      "matchs": 43,
+      "clubs": 12,
+      "chaines": 59,
+      "attendu_train": 105.61861861861861,
+      "attendu_test": 97.99353987079742,
+      "p": 2e-05,
+      "p_corrige": 0.0034800000000000005,
+      "attendu_zone": 107.87474373718686,
+      "p_zone_corrige": 0.0087
+    },
+    "1122": {
+      "train": 142,
+      "test": 116,
+      "matchs": 72,
+      "clubs": 12,
+      "chaines": 114,
+      "attendu_train": 199.20620620620622,
+      "attendu_test": 138.72571451429027,
+      "p": 0.99026,
+      "p_corrige": 1.0
+    },
+    "2221": {
+      "train": 136,
+      "test": 110,
+      "matchs": 70,
+      "clubs": 12,
+      "chaines": 109,
+      "attendu_train": 141.8048048048048,
+      "attendu_test": 100.16816336326727,
+      "p": 0.12286,
+      "p_corrige": 1.0
+    },
+    "1222": {
+      "train": 118,
+      "test": 104,
+      "matchs": 61,
+      "clubs": 12,
+      "chaines": 101,
+      "attendu_train": 141.98298298298297,
+      "attendu_test": 100.25930518610372,
+      "p": 0.33932,
+      "p_corrige": 1.0
+    },
+    "2222": {
+      "train": 113,
+      "test": 69,
+      "matchs": 40,
+      "clubs": 12,
+      "chaines": 55,
+      "attendu_train": 117.82682682682683,
+      "attendu_test": 75.45368907378148,
+      "p": 0.82996,
+      "p_corrige": 1.0
+    },
+    "1110": {
+      "train": 100,
+      "test": 73,
+      "matchs": 41,
+      "clubs": 12,
+      "chaines": 70,
+      "attendu_train": 93.13213213213213,
+      "attendu_test": 64.20230404608093,
+      "p": 0.09734,
+      "p_corrige": 1.0
+    },
+    "1101": {
+      "train": 75,
+      "test": 45,
+      "matchs": 33,
+      "clubs": 12,
+      "chaines": 43,
+      "attendu_train": 92.61861861861861,
+      "attendu_test": 64.24454489089781,
+      "p": 0.99902,
+      "p_corrige": 1.0
+    },
+    "0111": {
+      "train": 69,
+      "test": 64,
+      "matchs": 45,
+      "clubs": 12,
+      "chaines": 62,
+      "attendu_train": 93.009009009009,
+      "attendu_test": 64.18574371487429,
+      "p": 0.5387,
+      "p_corrige": 1.0
+    },
+    "1100": {
+      "train": 67,
+      "test": 67,
+      "matchs": 46,
+      "clubs": 12,
+      "chaines": 63,
+      "attendu_train": 36.7947947947948,
+      "attendu_test": 30.079081581631634,
+      "p": 2e-05,
+      "p_corrige": 0.0034800000000000005,
+      "attendu_zone": 32.91804590229511,
+      "p_zone_corrige": 0.0087
+    },
+    "1000": {
+      "train": 61,
+      "test": 74,
+      "matchs": 49,
+      "clubs": 11,
+      "chaines": 65,
+      "attendu_train": 35.474474474474476,
+      "attendu_test": 36.55859117182344,
+      "p": 2e-05,
+      "p_corrige": 0.0034800000000000005,
+      "attendu_zone": 39.827191359567976,
+      "p_zone_corrige": 0.0087
+    },
+    "1011": {
+      "train": 61,
+      "test": 44,
+      "matchs": 35,
+      "clubs": 12,
+      "chaines": 43,
+      "attendu_train": 92.78078078078079,
+      "attendu_test": 64.272485449709,
+      "p": 0.99928,
+      "p_corrige": 1.0
+    },
+    "1210": {
+      "train": 51,
+      "test": 24,
+      "matchs": 22,
+      "clubs": 10,
+      "chaines": 24,
+      "attendu_train": 40.7957957957958,
+      "attendu_test": 25.44122882457649,
+      "p": 0.64946,
+      "p_corrige": 1.0
+    },
+    "1201": {
+      "train": 46,
+      "test": 39,
+      "matchs": 35,
+      "clubs": 12,
+      "chaines": 39,
+      "attendu_train": 40.71571571571572,
+      "attendu_test": 25.44006880137603,
+      "p": 0.00554,
+      "p_corrige": 0.9639599999999999
+    },
+    "2110": {
+      "train": 45,
+      "test": 30,
+      "matchs": 24,
+      "clubs": 11,
+      "chaines": 30,
+      "attendu_train": 41.02002002002002,
+      "attendu_test": 25.491409828196563,
+      "p": 0.19902,
+      "p_corrige": 1.0
+    },
+    "0121": {
+      "train": 44,
+      "test": 21,
+      "matchs": 18,
+      "clubs": 9,
+      "chaines": 21,
+      "attendu_train": 40.3993993993994,
+      "attendu_test": 25.49544990899818,
+      "p": 0.85168,
+      "p_corrige": 1.0
+    },
+    "2101": {
+      "train": 43,
+      "test": 21,
+      "matchs": 21,
+      "clubs": 11,
+      "chaines": 21,
+      "attendu_train": 40.72172172172172,
+      "attendu_test": 25.477569551391028,
+      "p": 0.85314,
+      "p_corrige": 1.0
+    },
+    "1012": {
+      "train": 40,
+      "test": 16,
+      "matchs": 16,
+      "clubs": 8,
+      "chaines": 16,
+      "attendu_train": 40.866866866866864,
+      "attendu_test": 25.464989299785994,
+      "p": 0.98626,
+      "p_corrige": 1.0
+    },
+    "0211": {
+      "train": 37,
+      "test": 27,
+      "matchs": 23,
+      "clubs": 12,
+      "chaines": 26,
+      "attendu_train": 41.030030030030034,
+      "attendu_test": 25.49894997899958,
+      "p": 0.40772,
+      "p_corrige": 1.0
+    },
+    "1120": {
+      "train": 37,
+      "test": 30,
+      "matchs": 25,
+      "clubs": 11,
+      "chaines": 30,
+      "attendu_train": 40.608608608608606,
+      "attendu_test": 25.431808636172722,
+      "p": 0.19488,
+      "p_corrige": 1.0
+    },
+    "0112": {
+      "train": 36,
+      "test": 24,
+      "matchs": 22,
+      "clubs": 12,
+      "chaines": 24,
+      "attendu_train": 40.63763763763764,
+      "attendu_test": 25.454109082181645,
+      "p": 0.64982,
+      "p_corrige": 1.0
+    },
+    "2011": {
+      "train": 35,
+      "test": 25,
+      "matchs": 25,
+      "clubs": 11,
+      "chaines": 25,
+      "attendu_train": 40.92092092092092,
+      "attendu_test": 25.445288905778117,
+      "p": 0.56736,
+      "p_corrige": 1.0
+    },
+    "1021": {
+      "train": 33,
+      "test": 20,
+      "matchs": 19,
+      "clubs": 11,
+      "chaines": 20,
+      "attendu_train": 40.745745745745744,
+      "attendu_test": 25.485489709794194,
+      "p": 0.89632,
+      "p_corrige": 1.0
+    },
+    "0011": {
+      "train": 30,
+      "test": 33,
+      "matchs": 28,
+      "clubs": 11,
+      "chaines": 33,
+      "attendu_train": 36.95895895895896,
+      "attendu_test": 30.07740154803096,
+      "p": 0.29872,
+      "p_corrige": 1.0
+    },
+    "2120": {
+      "train": 30,
+      "test": 25,
+      "matchs": 22,
+      "clubs": 10,
+      "chaines": 25,
+      "attendu_train": 22.73973973973974,
+      "attendu_test": 14.855937118742375,
+      "p": 0.00734,
+      "p_corrige": 1.0
+    },
+    "0001": {
+      "train": 30,
+      "test": 46,
+      "matchs": 33,
+      "clubs": 10,
+      "chaines": 43,
+      "attendu_train": 35.493493493493496,
+      "attendu_test": 36.566691333826675,
+      "p": 0.02166,
+      "p_corrige": 1.0
+    },
+    "2210": {
+      "train": 30,
+      "test": 15,
+      "matchs": 15,
+      "clubs": 8,
+      "chaines": 15,
+      "attendu_train": 22.525525525525527,
+      "attendu_test": 14.868317366347327,
+      "p": 0.52412,
+      "p_corrige": 1.0
+    },
+    "0100": {
+      "train": 29,
+      "test": 17,
+      "matchs": 16,
+      "clubs": 9,
+      "chaines": 17,
+      "attendu_train": 35.852852852852855,
+      "attendu_test": 36.59595191903838,
+      "p": 1.0,
+      "p_corrige": 1.0
+    },
+    "1001": {
+      "train": 26,
+      "test": 12,
+      "matchs": 12,
+      "clubs": 9,
+      "chaines": 12,
+      "attendu_train": 36.91491491491492,
+      "attendu_test": 30.082561651233025,
+      "p": 1.0,
+      "p_corrige": 1.0
+    },
+    "1220": {
+      "train": 25,
+      "test": 19,
+      "matchs": 18,
+      "clubs": 11,
+      "chaines": 19,
+      "attendu_train": 22.55255255255255,
+      "attendu_test": 14.887397747954958,
+      "p": 0.16298,
+      "p_corrige": 1.0
+    },
+    "2012": {
+      "train": 24,
+      "test": 20,
+      "matchs": 20,
+      "clubs": 9,
+      "chaines": 20,
+      "attendu_train": 22.514514514514513,
+      "attendu_test": 14.875737514750295,
+      "p": 0.11162,
+      "p_corrige": 1.0
+    },
+    "1010": {
+      "train": 23,
+      "test": 8,
+      "matchs": 7,
+      "clubs": 6,
+      "chaines": 8,
+      "attendu_train": 36.608608608608606,
+      "attendu_test": 30.144382887657752,
+      "p": 1.0,
+      "p_corrige": 1.0
+    },
+    "2021": {
+      "train": 22,
+      "test": 17,
+      "matchs": 16,
+      "clubs": 11,
+      "chaines": 16,
+      "attendu_train": 22.72072072072072,
+      "attendu_test": 14.87059741194824,
+      "p": 0.31772,
+      "p_corrige": 1.0
+    },
+    "1102": {
+      "train": 21,
+      "test": 8,
+      "matchs": 8,
+      "clubs": 7,
+      "chaines": 8,
+      "attendu_train": 41.18018018018018,
+      "attendu_test": 25.517990359807197,
+      "p": 1.0,
+      "p_corrige": 1.0
+    },
+    "0110": {
+      "train": 20,
+      "test": 14,
+      "matchs": 12,
+      "clubs": 8,
+      "chaines": 12,
+      "attendu_train": 36.64464464464464,
+      "attendu_test": 30.12232244644893,
+      "p": 0.99996,
+      "p_corrige": 1.0
+    },
+    "2102": {
+      "train": 20,
+      "test": 13,
+      "matchs": 12,
+      "clubs": 9,
+      "chaines": 12,
+      "attendu_train": 22.45845845845846,
+      "attendu_test": 14.843156863137263,
+      "p": 0.73174,
+      "p_corrige": 1.0
+    },
+    "0010": {
+      "train": 20,
+      "test": 17,
+      "matchs": 14,
+      "clubs": 8,
+      "chaines": 17,
+      "attendu_train": 35.47747747747748,
+      "attendu_test": 36.61735234704694,
+      "p": 1.0,
+      "p_corrige": 1.0
+    },
+    "0212": {
+      "train": 20,
+      "test": 8,
+      "matchs": 8,
+      "clubs": 7,
+      "chaines": 8,
+      "attendu_train": 22.30930930930931,
+      "attendu_test": 14.886757735154703,
+      "p": 0.98398,
+      "p_corrige": 1.0
+    },
+    "2201": {
+      "train": 20,
+      "test": 15,
+      "matchs": 15,
+      "clubs": 10,
+      "chaines": 15,
+      "attendu_train": 22.686686686686688,
+      "attendu_test": 14.880837616752334,
+      "p": 0.52898,
+      "p_corrige": 1.0
+    },
+    "0122": {
+      "train": 20,
+      "test": 10,
+      "matchs": 10,
+      "clubs": 7,
+      "chaines": 10,
+      "attendu_train": 22.7027027027027,
+      "attendu_test": 14.866717334346687,
+      "p": 0.93518,
+      "p_corrige": 1.0
+    },
+    "11111": {
+      "train": 268,
+      "test": 266,
+      "matchs": 76,
+      "clubs": 12,
+      "chaines": 125,
+      "attendu_train": 265.04704704704704,
+      "attendu_test": 272.87155743114863,
+      "p": 0.71304,
+      "p_corrige": 1.0
+    },
+    "11211": {
+      "train": 148,
+      "test": 119,
+      "matchs": 70,
+      "clubs": 12,
+      "chaines": 110,
+      "attendu_train": 118.5935935935936,
+      "attendu_test": 102.74805496109923,
+      "p": 0.03488,
+      "p_corrige": 1.0
+    },
+    "12111": {
+      "train": 132,
+      "test": 97,
+      "matchs": 62,
+      "clubs": 12,
+      "chaines": 91,
+      "attendu_train": 118.81781781781781,
+      "attendu_test": 102.79015580311606,
+      "p": 0.7757,
+      "p_corrige": 1.0
+    },
+    "11121": {
+      "train": 127,
+      "test": 118,
+      "matchs": 75,
+      "clubs": 12,
+      "chaines": 114,
+      "attendu_train": 118.4014014014014,
+      "attendu_test": 102.66767335346707,
+      "p": 0.03678,
+      "p_corrige": 1.0
+    },
+    "21221": {
+      "train": 104,
+      "test": 44,
+      "matchs": 35,
+      "clubs": 11,
+      "chaines": 44,
+      "attendu_train": 56.05805805805806,
+      "attendu_test": 35.0587611752235,
+      "p": 0.06778,
+      "p_corrige": 1.0
+    },
+    "11112": {
+      "train": 104,
+      "test": 94,
+      "matchs": 62,
+      "clubs": 12,
+      "chaines": 91,
+      "attendu_train": 119.03503503503504,
+      "attendu_test": 102.7282545650913,
+      "p": 0.87396,
+      "p_corrige": 1.0
+    },
+    "21111": {
+      "train": 102,
+      "test": 70,
+      "matchs": 49,
+      "clubs": 12,
+      "chaines": 68,
+      "attendu_train": 118.87487487487488,
+      "attendu_test": 102.7695153903078,
+      "p": 0.99996,
+      "p_corrige": 1.0
+    },
+    "12112": {
+      "train": 94,
+      "test": 72,
+      "matchs": 52,
+      "clubs": 12,
+      "chaines": 70,
+      "attendu_train": 75.06006006006007,
+      "attendu_test": 53.27242544850897,
+      "p": 0.00616,
+      "p_corrige": 1.0
+    },
+    "00000": {
+      "train": 94,
+      "test": 92,
+      "matchs": 32,
+      "clubs": 12,
+      "chaines": 39,
+      "attendu_train": 56.988988988988986,
+      "attendu_test": 55.65455309106182,
+      "p": 2e-05,
+      "p_corrige": 0.0034800000000000005,
+      "attendu_zone": 62.69388469423471,
+      "p_zone_corrige": 0.0087
+    },
+    "12121": {
+      "train": 90,
+      "test": 77,
+      "matchs": 49,
+      "clubs": 12,
+      "chaines": 64,
+      "attendu_train": 74.82082082082083,
+      "attendu_test": 53.25214504290086,
+      "p": 0.0017,
+      "p_corrige": 0.2958
+    },
+    "12211": {
+      "train": 89,
+      "test": 45,
+      "matchs": 39,
+      "clubs": 12,
+      "chaines": 45,
+      "attendu_train": 75.96396396396396,
+      "attendu_test": 53.31528630572611,
+      "p": 0.90694,
+      "p_corrige": 1.0
+    },
+    "21121": {
+      "train": 88,
+      "test": 60,
+      "matchs": 42,
+      "clubs": 12,
+      "chaines": 58,
+      "attendu_train": 75.07307307307308,
+      "attendu_test": 53.30060601212024,
+      "p": 0.1853,
+      "p_corrige": 1.0
+    },
+    "12122": {
+      "train": 84,
+      "test": 37,
+      "matchs": 31,
+      "clubs": 12,
+      "chaines": 37,
+      "attendu_train": 55.83783783783784,
+      "attendu_test": 35.13594271885438,
+      "p": 0.39618,
+      "p_corrige": 1.0
+    },
+    "11212": {
+      "train": 76,
+      "test": 59,
+      "matchs": 44,
+      "clubs": 11,
+      "chaines": 59,
+      "attendu_train": 75.2102102102102,
+      "attendu_test": 53.250785015700316,
+      "p": 0.21208,
+      "p_corrige": 1.0
+    },
+    "21211": {
+      "train": 76,
+      "test": 62,
+      "matchs": 44,
+      "clubs": 11,
+      "chaines": 61,
+      "attendu_train": 75.11611611611612,
+      "attendu_test": 53.31462629252585,
+      "p": 0.11222,
+      "p_corrige": 1.0
+    },
+    "21212": {
+      "train": 75,
+      "test": 45,
+      "matchs": 31,
+      "clubs": 11,
+      "chaines": 36,
+      "attendu_train": 55.4974974974975,
+      "attendu_test": 35.14608292165843,
+      "p": 0.06648,
+      "p_corrige": 1.0
+    },
+    "22111": {
+      "train": 72,
+      "test": 34,
+      "matchs": 31,
+      "clubs": 12,
+      "chaines": 34,
+      "attendu_train": 75.48348348348348,
+      "attendu_test": 53.17806356127122,
+      "p": 0.99922,
+      "p_corrige": 1.0
+    },
+    "12212": {
+      "train": 71,
+      "test": 56,
+      "matchs": 40,
+      "clubs": 12,
+      "chaines": 53,
+      "attendu_train": 56.054054054054056,
+      "attendu_test": 35.09052181043621,
+      "p": 0.00036,
+      "p_corrige": 0.06264
+    },
+    "22121": {
+      "train": 70,
+      "test": 46,
+      "matchs": 38,
+      "clubs": 12,
+      "chaines": 44,
+      "attendu_train": 55.909909909909906,
+      "attendu_test": 35.085541710834214,
+      "p": 0.03186,
+      "p_corrige": 1.0
+    },
+    "11221": {
+      "train": 69,
+      "test": 47,
+      "matchs": 37,
+      "clubs": 12,
+      "chaines": 46,
+      "attendu_train": 75.56256256256256,
+      "attendu_test": 53.28554571091422,
+      "p": 0.84222,
+      "p_corrige": 1.0
+    },
+    "21112": {
+      "train": 67,
+      "test": 47,
+      "matchs": 35,
+      "clubs": 12,
+      "chaines": 47,
+      "attendu_train": 75.68668668668668,
+      "attendu_test": 53.222464449288985,
+      "p": 0.83932,
+      "p_corrige": 1.0
+    },
+    "22122": {
+      "train": 61,
+      "test": 39,
+      "matchs": 30,
+      "clubs": 12,
+      "chaines": 37,
+      "attendu_train": 40.4024024024024,
+      "attendu_test": 27.41844836896738,
+      "p": 0.01092,
+      "p_corrige": 1.0
+    },
+    "11122": {
+      "train": 59,
+      "test": 39,
+      "matchs": 33,
+      "clubs": 11,
+      "chaines": 39,
+      "attendu_train": 76.23523523523524,
+      "attendu_test": 53.267585351707034,
+      "p": 0.98956,
+      "p_corrige": 1.0
+    },
+    "22212": {
+      "train": 51,
+      "test": 33,
+      "matchs": 28,
+      "clubs": 11,
+      "chaines": 33,
+      "attendu_train": 40.25625625625626,
+      "attendu_test": 27.4152483049661,
+      "p": 0.13424,
+      "p_corrige": 1.0
+    },
+    "12221": {
+      "train": 48,
+      "test": 45,
+      "matchs": 36,
+      "clubs": 12,
+      "chaines": 44,
+      "attendu_train": 55.72272272272272,
+      "attendu_test": 35.091001820036404,
+      "p": 0.04798,
+      "p_corrige": 1.0
+    },
+    "11110": {
+      "train": 48,
+      "test": 33,
+      "matchs": 25,
+      "clubs": 12,
+      "chaines": 33,
+      "attendu_train": 39.2952952952953,
+      "attendu_test": 27.321186423728474,
+      "p": 0.11422,
+      "p_corrige": 1.0
+    },
+    "21222": {
+      "train": 44,
+      "test": 31,
+      "matchs": 23,
+      "clubs": 12,
+      "chaines": 30,
+      "attendu_train": 40.13813813813814,
+      "attendu_test": 27.459409188183763,
+      "p": 0.24932,
+      "p_corrige": 1.0
+    },
+    "22221": {
+      "train": 40,
+      "test": 30,
+      "matchs": 24,
+      "clubs": 12,
+      "chaines": 30,
+      "attendu_train": 40.03603603603604,
+      "attendu_test": 27.416048320966418,
+      "p": 0.31744,
+      "p_corrige": 1.0
+    },
+    "11101": {
+      "train": 39,
+      "test": 22,
+      "matchs": 16,
+      "clubs": 8,
+      "chaines": 22,
+      "attendu_train": 39.613613613613616,
+      "attendu_test": 27.299185983719674,
+      "p": 0.91016,
+      "p_corrige": 1.0
+    },
+    "22112": {
+      "train": 39,
+      "test": 32,
+      "matchs": 27,
+      "clubs": 10,
+      "chaines": 32,
+      "attendu_train": 56.24024024024024,
+      "attendu_test": 35.12304246084922,
+      "p": 0.74076,
+      "p_corrige": 1.0
+    },
+    "22222": {
+      "train": 38,
+      "test": 14,
+      "matchs": 10,
+      "clubs": 7,
+      "chaines": 11,
+      "attendu_train": 39.13613613613614,
+      "attendu_test": 20.258565171303427,
+      "p": 0.96634,
+      "p_corrige": 1.0
+    },
+    "12222": {
+      "train": 36,
+      "test": 30,
+      "matchs": 27,
+      "clubs": 12,
+      "chaines": 30,
+      "attendu_train": 40.26526526526526,
+      "attendu_test": 27.426608532170643,
+      "p": 0.31636,
+      "p_corrige": 1.0
+    },
+    "22211": {
+      "train": 36,
+      "test": 24,
+      "matchs": 23,
+      "clubs": 9,
+      "chaines": 24,
+      "attendu_train": 55.8048048048048,
+      "attendu_test": 35.06466129322587,
+      "p": 0.98648,
+      "p_corrige": 1.0
+    },
+    "10000": {
+      "train": 36,
+      "test": 37,
+      "matchs": 30,
+      "clubs": 10,
+      "chaines": 35,
+      "attendu_train": 13.815815815815816,
+      "attendu_test": 16.282685653713074,
+      "p": 2e-05,
+      "p_corrige": 0.0034800000000000005,
+      "attendu_zone": 18.92569628481424,
+      "p_zone_corrige": 0.0087
+    },
+    "11222": {
+      "train": 33,
+      "test": 27,
+      "matchs": 23,
+      "clubs": 11,
+      "chaines": 27,
+      "attendu_train": 55.84284284284284,
+      "attendu_test": 35.11168223364467,
+      "p": 0.94652,
+      "p_corrige": 1.0
+    },
+    "21122": {
+      "train": 32,
+      "test": 32,
+      "matchs": 27,
+      "clubs": 11,
+      "chaines": 32,
+      "attendu_train": 55.88288288288288,
+      "attendu_test": 35.12758255165103,
+      "p": 0.73942,
+      "p_corrige": 1.0
+    },
+    "11100": {
+      "train": 30,
+      "test": 26,
+      "matchs": 22,
+      "clubs": 9,
+      "chaines": 25,
+      "attendu_train": 14.014014014014014,
+      "attendu_test": 10.096361927238545,
+      "p": 2e-05,
+      "p_corrige": 0.0034800000000000005,
+      "attendu_zone": 10.866193309665483,
+      "p_zone_corrige": 0.0087
+    },
+    "11011": {
+      "train": 26,
+      "test": 26,
+      "matchs": 20,
+      "clubs": 12,
+      "chaines": 25,
+      "attendu_train": 39.42142142142142,
+      "attendu_test": 27.32734654693094,
+      "p": 0.64512,
+      "p_corrige": 1.0
+    },
+    "01111": {
+      "train": 26,
+      "test": 34,
+      "matchs": 24,
+      "clubs": 11,
+      "chaines": 33,
+      "attendu_train": 39.386386386386384,
+      "attendu_test": 27.282585651713035,
+      "p": 0.0779,
+      "p_corrige": 1.0
+    },
+    "10111": {
+      "train": 26,
+      "test": 21,
+      "matchs": 19,
+      "clubs": 11,
+      "chaines": 21,
+      "attendu_train": 39.42142142142142,
+      "attendu_test": 27.30084601692034,
+      "p": 0.94314,
+      "p_corrige": 1.0
+    },
+    "11000": {
+      "train": 25,
+      "test": 42,
+      "matchs": 33,
+      "clubs": 11,
+      "chaines": 39,
+      "attendu_train": 9.591591591591591,
+      "attendu_test": 10.14940298805976,
+      "p": 2e-05,
+      "p_corrige": 0.0034800000000000005,
+      "attendu_zone": 12.868193409670484,
+      "p_zone_corrige": 0.0087
+    },
+    "11210": {
+      "train": 23,
+      "test": 8,
+      "matchs": 8,
+      "clubs": 6,
+      "chaines": 8,
+      "attendu_train": 16.58258258258258,
+      "attendu_test": 10.794135882717654,
+      "p": 0.85022,
+      "p_corrige": 1.0
+    },
+    "12101": {
+      "train": 21,
+      "test": 12,
+      "matchs": 12,
+      "clubs": 8,
+      "chaines": 12,
+      "attendu_train": 16.53053053053053,
+      "attendu_test": 10.79577591551831,
+      "p": 0.39482,
+      "p_corrige": 1.0
+    },
+    "21110": {
+      "train": 20,
+      "test": 15,
+      "matchs": 13,
+      "clubs": 9,
+      "chaines": 15,
+      "attendu_train": 16.76976976976977,
+      "attendu_test": 10.808096161923238,
+      "p": 0.12434,
+      "p_corrige": 1.0
+    },
+    "11012": {
+      "train": 20,
+      "test": 8,
+      "matchs": 8,
+      "clubs": 5,
+      "chaines": 8,
+      "attendu_train": 16.573573573573572,
+      "attendu_test": 10.813656273125462,
+      "p": 0.85308,
+      "p_corrige": 1.0
+    },
+    "10121": {
+      "train": 20,
+      "test": 6,
+      "matchs": 6,
+      "clubs": 4,
+      "chaines": 6,
+      "attendu_train": 16.583583583583582,
+      "attendu_test": 10.801916038320767,
+      "p": 0.96166,
+      "p_corrige": 1.0
+    },
+    "12110": {
+      "train": 20,
+      "test": 15,
+      "matchs": 15,
+      "clubs": 9,
+      "chaines": 15,
+      "attendu_train": 16.57157157157157,
+      "attendu_test": 10.808676173523471,
+      "p": 0.12576,
+      "p_corrige": 1.0
+    },
+    "111111": {
+      "train": 131,
+      "test": 137,
+      "matchs": 48,
+      "clubs": 11,
+      "chaines": 61,
+      "attendu_train": 124.1981981981982,
+      "attendu_test": 139.91335826716534,
+      "p": 0.62754,
+      "p_corrige": 1.0
+    },
+    "112111": {
+      "train": 65,
+      "test": 50,
+      "matchs": 41,
+      "clubs": 12,
+      "chaines": 48,
+      "attendu_train": 51.214214214214216,
+      "attendu_test": 45.48362967259345,
+      "p": 0.24162,
+      "p_corrige": 1.0
+    },
+    "000000": {
+      "train": 58,
+      "test": 51,
+      "matchs": 19,
+      "clubs": 9,
+      "chaines": 22,
+      "attendu_train": 35.746746746746744,
+      "attendu_test": 29.984059681193624,
+      "p": 6e-05,
+      "p_corrige": 0.01044,
+      "attendu_zone": 34.1859592979649,
+      "p_zone_corrige": 0.0435
+    },
+    "111211": {
+      "train": 55,
+      "test": 52,
+      "matchs": 44,
+      "clubs": 12,
+      "chaines": 50,
+      "attendu_train": 50.95995995995996,
+      "attendu_test": 45.48096961939239,
+      "p": 0.14654,
+      "p_corrige": 1.0
+    },
+    "121111": {
+      "train": 48,
+      "test": 42,
+      "matchs": 35,
+      "clubs": 12,
+      "chaines": 41,
+      "attendu_train": 51.21621621621622,
+      "attendu_test": 45.55685113702274,
+      "p": 0.76264,
+      "p_corrige": 1.0
+    },
+    "211211": {
+      "train": 44,
+      "test": 30,
+      "matchs": 26,
+      "clubs": 12,
+      "chaines": 29,
+      "attendu_train": 28.904904904904903,
+      "attendu_test": 21.42912858257165,
+      "p": 0.04128,
+      "p_corrige": 1.0
+    },
+    "121121": {
+      "train": 44,
+      "test": 31,
+      "matchs": 28,
+      "clubs": 12,
+      "chaines": 29,
+      "attendu_train": 28.71171171171171,
+      "attendu_test": 21.423608472169445,
+      "p": 0.02828,
+      "p_corrige": 1.0
+    },
+    "111112": {
+      "train": 43,
+      "test": 43,
+      "matchs": 32,
+      "clubs": 10,
+      "chaines": 42,
+      "attendu_train": 51.46446446446446,
+      "attendu_test": 45.47964959299186,
+      "p": 0.69914,
+      "p_corrige": 1.0
+    },
+    "121221": {
+      "train": 43,
+      "test": 19,
+      "matchs": 15,
+      "clubs": 8,
+      "chaines": 19,
+      "attendu_train": 20.75775775775776,
+      "attendu_test": 12.945378907578151,
+      "p": 0.06128,
+      "p_corrige": 1.0
+    },
+    "111121": {
+      "train": 42,
+      "test": 43,
+      "matchs": 34,
+      "clubs": 12,
+      "chaines": 42,
+      "attendu_train": 51.01901901901902,
+      "attendu_test": 45.51123022460449,
+      "p": 0.7006,
+      "p_corrige": 1.0
+    },
+    "211111": {
+      "train": 41,
+      "test": 31,
+      "matchs": 27,
+      "clubs": 11,
+      "chaines": 30,
+      "attendu_train": 51.386386386386384,
+      "attendu_test": 45.50089001780036,
+      "p": 0.9976,
+      "p_corrige": 1.0
+    },
+    "112112": {
+      "train": 38,
+      "test": 29,
+      "matchs": 24,
+      "clubs": 11,
+      "chaines": 28,
+      "attendu_train": 28.82082082082082,
+      "attendu_test": 21.40090801816036,
+      "p": 0.06276,
+      "p_corrige": 1.0
+    },
+    "122111": {
+      "train": 37,
+      "test": 16,
+      "matchs": 15,
+      "clubs": 9,
+      "chaines": 16,
+      "attendu_train": 29.01001001001001,
+      "attendu_test": 21.401388027760554,
+      "p": 0.91614,
+      "p_corrige": 1.0
+    },
+    "212211": {
+      "train": 35,
+      "test": 15,
+      "matchs": 15,
+      "clubs": 7,
+      "chaines": 15,
+      "attendu_train": 21.097097097097098,
+      "attendu_test": 12.951839036780736,
+      "p": 0.31476,
+      "p_corrige": 1.0
+    },
+    "211121": {
+      "train": 34,
+      "test": 22,
+      "matchs": 20,
+      "clubs": 11,
+      "chaines": 22,
+      "attendu_train": 28.92892892892893,
+      "attendu_test": 21.375887517750353,
+      "p": 0.47386,
+      "p_corrige": 1.0
+    },
+    "212112": {
+      "train": 31,
+      "test": 18,
+      "matchs": 16,
+      "clubs": 8,
+      "chaines": 18,
+      "attendu_train": 20.60960960960961,
+      "attendu_test": 12.968379367587351,
+      "p": 0.09846,
+      "p_corrige": 1.0
+    },
+    "121112": {
+      "train": 30,
+      "test": 23,
+      "matchs": 21,
+      "clubs": 11,
+      "chaines": 23,
+      "attendu_train": 28.905905905905907,
+      "attendu_test": 21.365927318546373,
+      "p": 0.38874,
+      "p_corrige": 1.0
+    },
+    "221221": {
+      "train": 30,
+      "test": 14,
+      "matchs": 13,
+      "clubs": 10,
+      "chaines": 14,
+      "attendu_train": 15.448448448448449,
+      "attendu_test": 9.568251365027301,
+      "p": 0.10062,
+      "p_corrige": 1.0
+    },
+    "111221": {
+      "train": 29,
+      "test": 14,
+      "matchs": 13,
+      "clubs": 8,
+      "chaines": 14,
+      "attendu_train": 29.236236236236238,
+      "attendu_test": 21.411468229364587,
+      "p": 0.97034,
+      "p_corrige": 1.0
+    },
+    "212121": {
+      "train": 29,
+      "test": 22,
+      "matchs": 17,
+      "clubs": 8,
+      "chaines": 19,
+      "attendu_train": 20.63063063063063,
+      "attendu_test": 12.967339346786936,
+      "p": 0.01898,
+      "p_corrige": 1.0
+    },
+    "212212": {
+      "train": 29,
+      "test": 18,
+      "matchs": 17,
+      "clubs": 10,
+      "chaines": 18,
+      "attendu_train": 15.295295295295295,
+      "attendu_test": 9.554491089821797,
+      "p": 0.00786,
+      "p_corrige": 1.0
+    },
+    "221111": {
+      "train": 28,
+      "test": 10,
+      "matchs": 10,
+      "clubs": 7,
+      "chaines": 10,
+      "attendu_train": 29.04904904904905,
+      "attendu_test": 21.35894717894358,
+      "p": 0.99858,
+      "p_corrige": 1.0
+    },
+    "121211": {
+      "train": 28,
+      "test": 22,
+      "matchs": 22,
+      "clubs": 10,
+      "chaines": 22,
+      "attendu_train": 28.724724724724723,
+      "attendu_test": 21.397227944558892,
+      "p": 0.47702,
+      "p_corrige": 1.0
+    },
+    "211112": {
+      "train": 28,
+      "test": 10,
+      "matchs": 10,
+      "clubs": 7,
+      "chaines": 10,
+      "attendu_train": 28.972972972972972,
+      "attendu_test": 21.438768775375507,
+      "p": 0.99858,
+      "p_corrige": 1.0
+    },
+    "111212": {
+      "train": 27,
+      "test": 23,
+      "matchs": 22,
+      "clubs": 9,
+      "chaines": 23,
+      "attendu_train": 28.814814814814813,
+      "attendu_test": 21.35142702854057,
+      "p": 0.38762,
+      "p_corrige": 1.0
+    },
+    "112122": {
+      "train": 27,
+      "test": 9,
+      "matchs": 8,
+      "clubs": 7,
+      "chaines": 9,
+      "attendu_train": 20.955955955955957,
+      "attendu_test": 12.954719094381888,
+      "p": 0.90616,
+      "p_corrige": 1.0
+    },
+    "121212": {
+      "train": 27,
+      "test": 29,
+      "matchs": 20,
+      "clubs": 10,
+      "chaines": 23,
+      "attendu_train": 20.57257257257257,
+      "attendu_test": 12.966519330386607,
+      "p": 0.0002,
+      "p_corrige": 0.034800000000000005,
+      "attendu_zone": 12.48052402620131,
+      "p_zone_corrige": 0.0261
+    },
+    "112121": {
+      "train": 27,
+      "test": 24,
+      "matchs": 21,
+      "clubs": 10,
+      "chaines": 24,
+      "attendu_train": 28.61261261261261,
+      "attendu_test": 21.389987799755996,
+      "p": 0.30744,
+      "p_corrige": 1.0
+    },
+    "222121": {
+      "train": 26,
+      "test": 10,
+      "matchs": 10,
+      "clubs": 6,
+      "chaines": 10,
+      "attendu_train": 15.20920920920921,
+      "attendu_test": 9.57405148102962,
+      "p": 0.49024,
+      "p_corrige": 1.0
+    },
+    "221212": {
+      "train": 26,
+      "test": 9,
+      "matchs": 9,
+      "clubs": 6,
+      "chaines": 9,
+      "attendu_train": 15.334334334334335,
+      "attendu_test": 9.579871597431948,
+      "p": 0.62576,
+      "p_corrige": 1.0
+    },
+    "111110": {
+      "train": 25,
+      "test": 16,
+      "matchs": 13,
+      "clubs": 8,
+      "chaines": 16,
+      "attendu_train": 16.38838838838839,
+      "attendu_test": 12.563911278225564,
+      "p": 0.16216,
+      "p_corrige": 1.0
+    },
+    "112211": {
+      "train": 24,
+      "test": 16,
+      "matchs": 15,
+      "clubs": 12,
+      "chaines": 16,
+      "attendu_train": 28.8008008008008,
+      "attendu_test": 21.425788515770314,
+      "p": 0.91688,
+      "p_corrige": 1.0
+    },
+    "122112": {
+      "train": 24,
+      "test": 10,
+      "matchs": 9,
+      "clubs": 8,
+      "chaines": 10,
+      "attendu_train": 20.98198198198198,
+      "attendu_test": 12.96819936398728,
+      "p": 0.84096,
+      "p_corrige": 1.0
+    },
+    "122121": {
+      "train": 24,
+      "test": 24,
+      "matchs": 22,
+      "clubs": 8,
+      "chaines": 23,
+      "attendu_train": 20.822822822822822,
+      "attendu_test": 12.956959139182784,
+      "p": 0.00262,
+      "p_corrige": 0.45588
+    },
+    "122122": {
+      "train": 23,
+      "test": 11,
+      "matchs": 10,
+      "clubs": 7,
+      "chaines": 11,
+      "attendu_train": 15.407407407407407,
+      "attendu_test": 9.594451889037781,
+      "p": 0.36632,
+      "p_corrige": 1.0
+    },
+    "221211": {
+      "train": 23,
+      "test": 19,
+      "matchs": 15,
+      "clubs": 9,
+      "chaines": 18,
+      "attendu_train": 20.865865865865867,
+      "attendu_test": 12.965379307586153,
+      "p": 0.05988,
+      "p_corrige": 1.0
+    },
+    "212111": {
+      "train": 22,
+      "test": 24,
+      "matchs": 21,
+      "clubs": 10,
+      "chaines": 24,
+      "attendu_train": 28.94194194194194,
+      "attendu_test": 21.428868577371546,
+      "p": 0.3101,
+      "p_corrige": 1.0
+    },
+    "112212": {
+      "train": 21,
+      "test": 14,
+      "matchs": 13,
+      "clubs": 7,
+      "chaines": 14,
+      "attendu_train": 21.237237237237238,
+      "attendu_test": 12.937138742774856,
+      "p": 0.4205,
+      "p_corrige": 1.0
+    },
+    "121122": {
+      "train": 20,
+      "test": 17,
+      "matchs": 16,
+      "clubs": 9,
+      "chaines": 17,
+      "attendu_train": 20.75275275275275,
+      "attendu_test": 12.951859037180744,
+      "p": 0.15172,
+      "p_corrige": 1.0
+    },
+    "111122": {
+      "train": 20,
+      "test": 13,
+      "matchs": 11,
+      "clubs": 5,
+      "chaines": 13,
+      "attendu_train": 29.37837837837838,
+      "attendu_test": 21.382647652953057,
+      "p": 0.98356,
+      "p_corrige": 1.0
+    },
+    "221112": {
+      "train": 20,
+      "test": 11,
+      "matchs": 11,
+      "clubs": 8,
+      "chaines": 11,
+      "attendu_train": 20.8978978978979,
+      "attendu_test": 12.920858417168343,
+      "p": 0.75348,
+      "p_corrige": 1.0
+    },
+    "1111111": {
+      "train": 65,
+      "test": 75,
+      "matchs": 31,
+      "clubs": 11,
+      "chaines": 34,
+      "attendu_train": 57.166166166166164,
+      "attendu_test": 76.20482409648193,
+      "p": 0.57536,
+      "p_corrige": 1.0
+    },
+    "1112111": {
+      "train": 27,
+      "test": 23,
+      "matchs": 21,
+      "clubs": 11,
+      "chaines": 22,
+      "attendu_train": 22.804804804804803,
+      "attendu_test": 21.469009380187604,
+      "p": 0.39404,
+      "p_corrige": 1.0
+    },
+    "1211211": {
+      "train": 26,
+      "test": 15,
+      "matchs": 14,
+      "clubs": 11,
+      "chaines": 14,
+      "attendu_train": 11.614614614614615,
+      "attendu_test": 8.689813796275926,
+      "p": 0.03168,
+      "p_corrige": 1.0
+    },
+    "1121111": {
+      "train": 24,
+      "test": 21,
+      "matchs": 19,
+      "clubs": 9,
+      "chaines": 20,
+      "attendu_train": 22.903903903903903,
+      "attendu_test": 21.501710034200684,
+      "p": 0.58918,
+      "p_corrige": 1.0
+    },
+    "1221111": {
+      "train": 22,
+      "test": 5,
+      "matchs": 5,
+      "clubs": 3,
+      "chaines": 5,
+      "attendu_train": 11.623623623623624,
+      "attendu_test": 8.674073481469629,
+      "p": 0.9395,
+      "p_corrige": 1.0
+    },
+    "2111111": {
+      "train": 22,
+      "test": 12,
+      "matchs": 12,
+      "clubs": 10,
+      "chaines": 12,
+      "attendu_train": 23.037037037037038,
+      "attendu_test": 21.496789935798716,
+      "p": 0.99674,
+      "p_corrige": 1.0
+    },
+    "1211111": {
+      "train": 21,
+      "test": 19,
+      "matchs": 18,
+      "clubs": 11,
+      "chaines": 19,
+      "attendu_train": 22.873873873873872,
+      "attendu_test": 21.512790255805115,
+      "p": 0.77432,
+      "p_corrige": 1.0
+    },
+    "11111111": {
+      "train": 36,
+      "test": 40,
+      "matchs": 14,
+      "clubs": 9,
+      "chaines": 14,
+      "attendu_train": 27.69069069069069,
+      "attendu_test": 41.45248904978099,
+      "p": 0.6027,
+      "p_corrige": 1.0
+    }
+  },
+  "2017": {
+    "0": {
+      "n": 1456,
+      "largeur_mediane": 3.0,
+      "proches": 739
+    },
+    "1": {
+      "n": 6551,
+      "largeur_mediane": 9.0,
+      "proches": 1116
+    },
+    "2": {
+      "n": 3922,
+      "largeur_mediane": 18.0,
+      "proches": 237
+    }
+  },
+  "2018": {
+    "0": {
+      "n": 1122,
+      "largeur_mediane": 3.0,
+      "proches": 658
+    },
+    "1": {
+      "n": 5392,
+      "largeur_mediane": 9.0,
+      "proches": 1104
+    },
+    "2": {
+      "n": 3038,
+      "largeur_mediane": 18.0,
+      "proches": 202
+    }
+  }
+}

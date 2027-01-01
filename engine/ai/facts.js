@@ -16,7 +16,7 @@
  */
 'use strict';
 
-const FACT_SCHEMA_VERSION = '1.0.0';
+const FACT_SCHEMA_VERSION = '1.1.0';
 
 // nom -> { scope, authority, implemented }
 const FACTS = Object.freeze({
@@ -45,6 +45,8 @@ const FACTS = Object.freeze({
   SCRUM_BALL_IN: { scope: 'phase', authority: 'authoritative', implemented: true },
   MAUL_BIND_LEGAL: { scope: 'phase', authority: 'future', implemented: false },
   KICK_CHASE_ONSIDE: { scope: 'individuel', authority: 'self', implemented: true },
+  // Tenir sa largeur ne modifie pas le marquage du 10 observé par le passeur.
+  SELF_WIDE: { scope: 'résultat', authority: 'event', implemented: false },
   RECEIVER_OPEN: { scope: 'individuel', authority: 'perceived', implemented: true },
   DISTRIBUTED: { scope: 'résultat', authority: 'event', implemented: false },
   POSSESSION_SECURED: { scope: 'équipe', authority: 'future', implemented: false },

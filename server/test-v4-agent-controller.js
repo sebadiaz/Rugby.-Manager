@@ -91,6 +91,7 @@ test('critère G08 : le 10 se couvre à la 3e étape -> A9 remplace PASS_TO_10 p
     }
   });
   const initial = a.events.find((e) => e.type === 'PLAN_CREATED');
+  assert.ok(!a.events.some(e => e.reason === 'START_GUARD:NO_TARGET'));
   assert.deepStrictEqual(initial.steps, ['MOVE_TO_RUCK', 'SECURE_BALL', 'PASS_TO_10']);
   assert.ok(ferme, 'la 3e étape n\'a jamais été atteinte');
   const re = a.events.find((e) => e.type === 'PLAN_REPLANNED');

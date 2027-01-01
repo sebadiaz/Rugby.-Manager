@@ -32,6 +32,7 @@ const { lirePorteur, lirePorteurParProjection, receveurPrefere } = require('./op
 const { LineoutMind } = require('./lineout-call.js');
 const { choixPenalite } = require('./penalty-choice.js');
 const { ScrumMind } = require('./scrum-call.js');
+const {styleRuck, zoneRuck} = require('./style-ruck.js');
 const { voix } = require('./personality.js');
 
 // Condition de succès (faits désirés) de chaque but planifiable. Les autres
@@ -45,7 +46,7 @@ const BUTS_PLANIFIABLES = Object.freeze({
   COUNTER_RUCK: { SELF_BOUND: true }, // contre-ruck : se lier (BIND_RUCK) et pousser ; le moteur résout la poussée (loi 15.10)
   DISTRIBUTE_BALL: { DISTRIBUTED: true },
   SUPPORT_CARRIER: { SAFE_SUPPORT_LANE: true },
-  BE_PASS_OPTION: { RECEIVER_OPEN: true },
+  // BE_PASS_OPTION relève du placement continu. Sans cible, ne pas lancer A15.
   PREVENT_TRY: { TRY_PREVENTED: true },
   GAIN_TERRITORY: { BALL_IN_FLIGHT: true },
 });
@@ -58,6 +59,7 @@ class GoalBasedRugbyAgent {
     if (!agent || (agent.team !== 'A' && agent.team !== 'B') || !Number.isInteger(agent.numero)) throw new TypeError('agent invalide');
     this.agent = { team: agent.team, numero: agent.numero };
     this.id = agent.team + agent.numero;
+    this.styleRuck = agent.numero === 9 ? styleRuck(options.profilsRuck?.[this.id],options.zonesRuck) : null;
     this.profile = profilePour(agent.numero, options.profile);
     // Sans délai imposé, chaque joueur réagit selon SA lecture du jeu (caractéristique individuelle).
     const auto = !(options.perception && options.perception.reactionDelay !== undefined);
@@ -160,6 +162,15 @@ class GoalBasedRugbyAgent {
     this._intent = null;
     const beliefs = this.context.update(state, comm);
     const sit = deriveSituation(beliefs);
+    if (this.styleRuck) {
+      // Uniquement si je récupère directement le ballon de mon propre ruck.
+      const porteur = state.phase === 'PORTE' && state.ball?.carrierTeam === this.agent.team
+        && state.ball.carrierNumber === this.agent.numero;
+      if (!porteur) this.sortieRuck = null;
+      else if (this.bandeRuck) this.sortieRuck = this.styleRuck[this.bandeRuck];
+      this.bandeRuck = state.phase === 'RUCK' && state.possession === this.agent.team
+        ? zoneRuck(state.ruck?.x,sit.sens) : null;
+    }
     this._beliefs = beliefs; this._sit = sit;
     if (beliefs.self && typeof beliefs.self.fatigue === 'number') this.profile.fatigue = beliefs.self.fatigue; // doc 22 : sa fatigue réelle
     if (Number.isFinite(beliefs.perteVitesseFatigue)) this.profile.perteVitesseFatigue = beliefs.perteVitesseFatigue; // physique du moteur, pas une copie
@@ -249,14 +260,19 @@ class GoalBasedRugbyAgent {
       this.plan = null;
     }
     if (this.openPlay) {
-      this.carrierDecision = (this.projection ? lirePorteurParProjection : lirePorteur)(beliefs, sit, this.profile, this.playbook);
+      this.carrierDecision = (this.projection ? lirePorteurParProjection : lirePorteur)(beliefs, sit, this.profile, this.playbook, this.sortieRuck);
+      if (this.carrierDecision) this.sortieRuck = null;
       if (this.carrierDecision) this._push('OPEN_PLAY_CHOSEN', t, { goal: this.goal, ...this.carrierDecision });
     }
     if (this.usePlacement) {
       this.placement = individualPlacement(beliefs, this.goal, this.playbook, this.profile, this.openPlay);
       if (this.placement && !sit.aLeBallon) this._push('PLACEMENT_CHOSEN', t, { goal: this.goal, placement: this.placement.placementGoal, target: this.placement.target });
     }
-    if ((this.carrierDecision || this.placement?.placementGoal === 'COVER_BREAK') && !this.executor.busy) this.plan = null;
+    // Une offre de passe est un déplacement continu choisi par cet agent.
+    // HOLD_WIDTH sans ordonnée échouait puis était banni pendant trois secondes.
+    // RECEIVER_OPEN décrit le 10 vu par un passeur, pas ma propre disponibilité.
+    const offre = this.goal === 'BE_PASS_OPTION' && this.placement && this.placementScope !== 'defense';
+    if ((offre || this.carrierDecision || this.placement?.placementGoal === 'COVER_BREAK') && !this.executor.busy) this.plan = null;
     else if (!this.plan) { const r = this.replanRaison || 'NEW'; this.replanRaison = null; this._planifier(beliefs, sit, r); }
     else if (!this.executor.busy && !this._etapeValide(this.plan.steps[this.plan.index], this._faits(beliefs, sit))) {
       // Précondition invalidée AVANT de démarrer l'étape : replanification depuis les faits actuels.
@@ -321,6 +337,8 @@ class GoalBasedRugbyAgent {
       }
       this._intent = Object.assign({}, this._intent, { ramasser: true });
     }
+    // Au ruck, ne pas écraser le replacement spécifique à la phase avec une
+    // cible de plein jeu. L'offre de passe prend effet au retour en phase PORTE.
     // DÉFENSE AU RUCK (G54) : le défenseur se place lui-même (zones de garde, ligne, trou à boucher) au lieu du créneau que
     // lui attribuait le moteur. Ses cibles sont toutes derrière la ligne de hors-jeu (placement) ; hors-jeu, il n'a pas de
     // placement de défense mais le but BECOME_ONSIDE. Le moteur garde son placement pour qui n'a pas d'intention.

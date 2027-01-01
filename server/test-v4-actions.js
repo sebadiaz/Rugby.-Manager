@@ -121,9 +121,10 @@ test('PASS_TO_10 échoue à la planification si le 10 est couvert ; si le couloi
   // Le 10 est marqué de près : RECEIVER_OPEN faux.
   const marque = copie(e);
   const dix = joueur(marque, 'A', 10); const b6 = joueur(marque, 'B', 6);
-  b6.x = dix.x + 1; b6.y = dix.y;
+  b6.x = dix.x; b6.y = dix.y + 2.5;
   const a = plan(marque, 'A', 9, { DISTRIBUTED: true });
   assert.strictEqual(a.faits.RECEIVER_OPEN, false);
+  assert.strictEqual(a.faits.PASS_LANE_10_OPEN, true, "isoler le marquage du 10 avec un couloir libre");
   assert.strictEqual(a.resultat.status, 'NO_PLAN');
   // Couloir barré par un adversaire sur la trajectoire.
   const barre = copie(e);

@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="685" viewBox="0 0 1040 685">
+<title>Persistance des gestes après ajustement sur les huit autres gestes</title>
+<rect width="1040" height="685" fill="#f7faf9"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#143346">
+<text x="32" y="46" font-size="29" font-weight="bold">Quels gestes persistent chez les mêmes joueurs ?</text>
+<text x="32" y="82" font-size="18">131 joueurs · Coefficients standardisés ajustés sur les huit autres gestes</text>
+<g font-size="16" font-weight="bold">
+<text x="32" y="135">Geste en 2017–18</text>
+<text x="300" y="135">Effet en 2018–19 et IC à 95 %</text>
+<text x="793" y="135">β</text><text x="875" y="135">p de Holm</text></g>
+<path d="M252 155 V575" stroke="#d7e2e4"/>
+<text x="252" y="601" text-anchor="middle" font-size="16">-0,2</text>
+<path d="M352 155 V575" stroke="#637985"/>
+<text x="352" y="601" text-anchor="middle" font-size="16">0,0</text>
+<path d="M452 155 V575" stroke="#d7e2e4"/>
+<text x="452" y="601" text-anchor="middle" font-size="16">0,2</text>
+<path d="M552 155 V575" stroke="#d7e2e4"/>
+<text x="552" y="601" text-anchor="middle" font-size="16">0,4</text>
+<path d="M652 155 V575" stroke="#d7e2e4"/>
+<text x="652" y="601" text-anchor="middle" font-size="16">0,6</text>
+<path d="M752 155 V575" stroke="#d7e2e4"/>
+<text x="752" y="601" text-anchor="middle" font-size="16">0,8</text>
+<text x="32" y="186" font-size="17">Pick and go</text>
+<path d="M493.8633 180 H723.20615" stroke="#006b60" stroke-width="3"/>
+<circle cx="608.5346999999999" cy="180" r="7" fill="#006b60"/>
+<text x="790" y="186" font-size="18">0,513</text>
+<text x="878" y="186" font-size="18" fill="#006b60">&lt; 0,001</text>
+<text x="32" y="232" font-size="17">Passe après contact</text>
+<path d="M502.15305 226 H681.2914000000001" stroke="#006b60" stroke-width="3"/>
+<circle cx="591.72225" cy="226" r="7" fill="#006b60"/>
+<text x="790" y="232" font-size="18">0,479</text>
+<text x="878" y="232" font-size="18" fill="#006b60">&lt; 0,001</text>
+<text x="32" y="278" font-size="17">Gain de ligne</text>
+<path d="M498.1746 272 H648.79895" stroke="#006b60" stroke-width="3"/>
+<circle cx="573.4868" cy="272" r="7" fill="#006b60"/>
+<text x="790" y="278" font-size="18">0,443</text>
+<text x="878" y="278" font-size="18" fill="#006b60">&lt; 0,001</text>
+<text x="32" y="324" font-size="17">Soutien</text>
+<path d="M436.42135 318 H638.3934" stroke="#006b60" stroke-width="3"/>
+<circle cx="537.4074" cy="318" r="7" fill="#006b60"/>
+<text x="790" y="324" font-size="18">0,371</text>
+<text x="878" y="324" font-size="18" fill="#006b60">0,0025</text>
+<text x="32" y="370" font-size="17">Couverture</text>
+<path d="M401.06564000000003 364 H585.30175" stroke="#006b60" stroke-width="3"/>
+<circle cx="493.1837" cy="364" r="7" fill="#006b60"/>
+<text x="790" y="370" font-size="18">0,282</text>
+<text x="878" y="370" font-size="18" fill="#006b60">0,0148</text>
+<text x="32" y="416" font-size="17">Plaquage dominant</text>
+<path d="M361.05521 410 H534.48865" stroke="#596877" stroke-width="3"/>
+<circle cx="447.77195" cy="410" r="7" fill="#596877"/>
+<text x="790" y="416" font-size="18">0,192</text>
+<text x="878" y="416" font-size="18" fill="#596877">0,1228</text>
+<text x="32" y="462" font-size="17">Assistance au plaquage</text>
+<path d="M346.159305 456 H542.3581" stroke="#596877" stroke-width="3"/>
+<circle cx="444.2587" cy="456" r="7" fill="#596877"/>
+<text x="790" y="462" font-size="18">0,185</text>
+<text x="878" y="462" font-size="18" fill="#596877">0,1951</text>
+<text x="32" y="508" font-size="17">Passe incomplète</text>
+<path d="M338.26641 502 H536.1774" stroke="#596877" stroke-width="3"/>
+<circle cx="437.2219" cy="502" r="7" fill="#596877"/>
+<text x="790" y="508" font-size="18">0,170</text>
+<text x="878" y="508" font-size="18" fill="#596877">0,1951</text>
+<text x="32" y="554" font-size="17">Erreur en course</text>
+<path d="M327.866865 548 H506.18305" stroke="#596877" stroke-width="3"/>
+<circle cx="417.02495" cy="548" r="7" fill="#596877"/>
+<text x="790" y="554" font-size="18">0,130</text>
+<text x="878" y="554" font-size="18" fill="#596877">0,1951</text>
+<text x="32" y="650" font-size="16">Vert · p corrigée &lt; 0,05. Les intervalles HC3 sont individuels et sans correction multiple.</text>
+</g></svg>
