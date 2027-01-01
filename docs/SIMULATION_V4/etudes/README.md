@@ -1,10 +1,10 @@
 # Rugby Manager • Études de simulation
 
-Les 111 études sont classées par numéro. Pour suivre la décision du demi de mêlée, commencer par [les automatismes](etude109.md), puis [la décision du 8](etude110.md), [les préférences de passe](etude119.md) et [le choix sous pression](etude120.md).
+Les 118 études sont classées par numéro. Pour suivre la décision du demi de mêlée, commencer par [les automatismes](etude109.md), puis [la décision du 8](etude110.md), [les préférences de passe](etude119.md) et [le choix sous pression](etude120.md).
 
 ## Portée des résultats
 
-Les comptes rendus distinguent observations de match et expériences synthétiques. Les fréquences issues des simulations dépendent des hypothèses de chaque étude. Les études 12 à 120 sont documentaires. Les études 121 et 122 incluent [le code, les tests et les résultats](../../../server/etudes/tempo).
+Les comptes rendus distinguent observations de match et expériences synthétiques. Les fréquences issues des simulations dépendent des hypothèses de chaque étude. Les études 12 à 120 sont documentaires. Les études 121 à 129 incluent [le code, les tests et les résultats](../../../server/etudes/tempo).
 
 Dans l’étude 120, à deux points de retard, le modèle choisit le drop dans 0,82 % des situations à la 78e minute et 39,88 % lors de la dernière possession. Le changement de formule explique une partie de cet écart. Avant toute intégration, estimer en continu les occasions restantes et tester séparément les erreurs de lecture et l’aversion à la perte.
 
@@ -143,3 +143,13 @@ Dans l’étude 120, à deux points de retard, le modèle choisit le drop dans 0
 - [120 — Le choix du 9 sous pression](etude120.md)
 - [121 — Combien de temps reste-t-il pour une autre occasion ?](etude121.md)
 - [122 — Le 9 lit-il correctement le rythme du match ?](etude122.md)
+- [123 — Le 9 peut-il apprendre le rythme du match ?](etude123.md)
+- [124 — Quand le 9 doit-il revoir son estimation ?](etude124.md)
+- [125 — Le 9 peut-il détecter un changement de rythme ?](etude125.md)
+- [126 — Détecter le changement aide-t-il à choisir la bonne action ?](etude126.md)
+
+## Lecture de la défense
+
+- [127 — Après un duel, faut-il surveiller le même défenseur ?](etude127.md)
+- [128 — Montée défensive ou ralentissement accidentel ?](etude128.md)
+- [129 — Que faire quand le deuxième défenseur est masqué ?](etude129.md)

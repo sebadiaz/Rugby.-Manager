@@ -16,9 +16,9 @@ def logistic(x):
     return 1 / (1 + exp(-x))
 
 
-def scenarios():
+def scenarios(seed=SEED):
     """Un groupe partage le niveau du jeu à la main et du buteur."""
-    rng = Random(SEED)
+    rng = Random(seed)
     for _ in range(GROUPS):
         hand, boot = rng.gauss(0, .35), rng.gauss(0, .55)
         for _ in range(PER_GROUP):
