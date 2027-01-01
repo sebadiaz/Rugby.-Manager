@@ -1,0 +1,20 @@
+RUGBY À XV  |  Enchaînements et vidéo
+CSV UTF-8 séparés par des points-virgules. Les deux corpus sont indépendants.
+
+1. Rugby-242-matchs.csv
+Une ligne par rencontre, équipes cumulées. Le suffixe numérique est le code action.
+Source historique de James Londal, retirée de la branche actuelle
+https://github.com/jlondal/pyrugga/tree/716af4ee92eb899cce0e0a92a0ece86457a7e750/jupyter/tuts/Data
+Dictionnaire https://github.com/jlondal/pyrugga/blob/master/pyrugga/lookup.py
+Les lignes Opta comprennent des résumés, des actions simultanées et des contributions individuelles. Les codes 2 et 12 peuvent se recouvrir. Ne pas les additionner pour obtenir un total de tentatives. Chaque ruck (23) a deux bornes identiques dans ces 242 XML.
+Les cinq colonnes apres_ruck retiennent le premier code 3, 1, 4 ou 23 de la même équipe en ordre de fichier après un 23, avant changement de period, SetNum ou sequence_id. Les autres codes sont ignorés. Indéterminé si aucun candidat. C’est une mesure descriptive, sans identification automatique du décideur.
+
+2. chronologie.py
+Python 3 standard, sur XML locaux de confiance. Exemple après téléchargement du fichier de démonstration depuis
+https://github.com/jlondal/pyrugga/blob/master/jupyter/tuts/2961_RSAFvNEWZ_advanced_superscout.xml
+python chronologie.py 2961_RSAFvNEWZ_advanced_superscout.xml > actions.csv
+Les libellés sont partiels, les codes sont conservés. MatchTime est lu en minutes et secondes compactées. Préserver ordre pour départager les événements simultanés. Les horloges peuvent reculer dans le fichier, notamment pour les résumés. Vérifier le sens des coordonnées par équipe. Les XML ne sont pas inclus. Vérifier les droits Opta avant intégration ou redistribution.
+
+3. Rugby-balises-video.csv
+Source https://github.com/CodeProcessor/rugby-events-dataset/tree/dd2a21d/video-annotations
+Licence jointe. Les droits vidéo sont distincts. Marquage partiel, 38 fichiers. Les espaces des libellés sont retirés. Cinq lignes sans catégorie reconnue. Temps vidéo en mm.ss ou h.mm.ss, dernier chiffre isolé interprété comme dizaine de secondes (par exemple 34.5 donne 34 min 50 s). Cette hypothèse est à vérifier à l’image. Les bornes -1 indiquent un format invalide ou une durée hors de 1 à 89 secondes (filtre exploratoire). Liens construits à partir des identifiants du dépôt, sans contrôle de disponibilité ni de synchronisation. Ne pas assimiler ces temps au chronomètre du match.
